@@ -1,7 +1,1035 @@
-//! Tests for `slides::scroller`. Port the matching ramka unit tests and spec appendix vectors here (PLAN §1.1 rule 9).
-#[allow(unused_imports)]
+//! Tests for `slides::scroller` (C-SCROLLER). ramka has no unit tests for this module: the carousel motion is the
+//! browser's (GES-150…161, Appendix D R1). Vectors come from the spec (GES-151…158, AT-E02, AT-E24/E25/E28,
+//! GES-V3/V4/V5) and from docs/LIVE-MEASUREMENTS.md §1 (Chromium profile, frozen).
 use super::*;
+use crate::slides::profile::{measured, profile};
+
+const FRAME: f64 = 1000.0 / 60.0;
+const MOVE_MS: f64 = 8.0;
+
+fn close(a: f64, b: f64) -> bool {
+    let tol = if b.abs() < 1.0 { 1e-9 } else { b.abs() * 1e-9 };
+    (a - b).abs() <= tol
+}
+
+macro_rules! assert_close {
+    ($a:expr, $b:expr) => {{
+        let (a, b): (f64, f64) = ($a, $b);
+        assert!(close(a, b), "{} = {} != {}", stringify!($a), a, b);
+    }};
+    ($a:expr, $b:expr, $tol:expr) => {{
+        let (a, b, tol): (f64, f64, f64) = ($a, $b, $tol);
+        assert!(
+            (a - b).abs() <= tol,
+            "{} = {} != {} (±{})",
+            stringify!($a),
+            a,
+            b,
+            tol
+        );
+    }};
+}
+
+fn uniform(n: usize, stride: f64) -> SnapSet {
+    SnapSet {
+        snaps: (0..n).map(|i| i as f64 * stride).collect(),
+        pmax: (n - 1) as f64 * stride,
+        client_width: stride,
+    }
+}
+
+/// Drives a scroller on a 60 Hz frame clock and records every event with its frame time.
+struct Run {
+    s: Scroller,
+    frame: u64,
+    now: f64,
+    log: Vec<(f64, ScrollerEvent)>,
+}
+
+impl Run {
+    fn new(p: ScrollProfile, dir: Dir, snaps: SnapSet) -> Run {
+        let mut s = Scroller::new(p, dir);
+        s.set_snaps(snaps);
+        Run {
+            s,
+            frame: 0,
+            now: 0.0,
+            log: Vec::new(),
+        }
+    }
+    fn chromium(n: usize, stride: f64) -> Run {
+        Run::new(ScrollProfile::Chromium, Dir::Ltr, uniform(n, stride))
+    }
+    fn webkit(n: usize, stride: f64) -> Run {
+        Run::new(ScrollProfile::WebKit, Dir::Ltr, uniform(n, stride))
+    }
+    fn frame(&mut self) -> Vec<ScrollerEvent> {
+        self.frame += 1;
+        self.now += FRAME;
+        let ev = self.s.on_frame(FrameClock {
+            frame: self.frame,
+            now: self.now,
+        });
+        for e in &ev {
+            self.log.push((self.now, *e));
+        }
+        ev
+    }
+    /// Runs every frame whose time is ≤ t.
+    fn advance_to(&mut self, t: f64) {
+        while self.now + FRAME <= t {
+            self.frame();
+        }
+    }
+    /// Frames until the scroller no longer wants one (bounded).
+    fn settle(&mut self) {
+        for _ in 0..2000 {
+            if !self.s.wants_frame() {
+                return;
+            }
+            self.frame();
+        }
+        panic!("scroller never settled");
+    }
+    /// Programmatic jump to snap `i` and flush its events.
+    fn rest_at(&mut self, p: f64) {
+        self.s.jump_to(p);
+        self.settle();
+        self.log.clear();
+    }
+    /// Touch drag at constant speed from (x0, y0) by (dx, dy) over `duration` ms (moves every 8 ms), finger held
+    /// `hold` ms, then lifted. Returns (claims, touchend time).
+    fn drag(
+        &mut self,
+        x0: f64,
+        y0: f64,
+        dx: f64,
+        dy: f64,
+        duration: f64,
+        hold: f64,
+    ) -> (Vec<Claim>, f64) {
+        let t0 = self.now + 1.0;
+        self.s.touch_start(1, x0, y0, t0);
+        let steps = (duration / MOVE_MS).ceil().max(1.0) as usize;
+        let mut claims = Vec::new();
+        let mut t = t0;
+        for i in 1..=steps {
+            t = t0 + duration * i as f64 / steps as f64;
+            self.advance_to(t);
+            let f = i as f64 / steps as f64;
+            claims.push(self.s.touch_move(1, x0 + dx * f, y0 + dy * f, t, true));
+        }
+        let t_end = t + hold;
+        self.advance_to(t_end);
+        self.s.touch_end(1, t_end);
+        (claims, t_end)
+    }
+    fn positions(&self) -> Vec<f64> {
+        self.log
+            .iter()
+            .filter_map(|(_, e)| match e {
+                ScrollerEvent::Position(p) => Some(*p),
+                ScrollerEvent::ScrollEnd => None,
+            })
+            .collect()
+    }
+    fn scroll_ends(&self) -> usize {
+        self.log
+            .iter()
+            .filter(|(_, e)| *e == ScrollerEvent::ScrollEnd)
+            .count()
+    }
+}
+
+// ---- profiles (GES-151…156, LIVE-MEASUREMENTS §1.1) -----------------------------------------------------
 
 #[test]
-#[ignore = "W0 stub: owner package replaces this with real tests"]
-fn placeholder() {}
+fn profile_webkit_spec_values_ges_151_to_154() {
+    let p = profile(ScrollProfile::WebKit);
+    assert_eq!(p.touch_slop, 10.0);
+    assert!(p.rubber_band);
+    assert_eq!(
+        p.projection,
+        Projection::WebKitDeceleration { rate_per_ms: 0.998 }
+    );
+    assert_eq!(p.stop_rule, StopRule::GestureStartNeighbour);
+    assert_eq!(
+        p.snap_curve,
+        SnapCurve::WebKitExponential {
+            r_min: 0.990,
+            r_max: 0.998,
+            r_default: 0.995,
+            finish_px: 0.5
+        }
+    );
+    assert_eq!(p.release_curve, ReleaseCurve::SameAsSnap);
+    assert_eq!(p.fling_threshold, 0.0);
+    assert_eq!(p.trackpad_snap_max_ms, 1000.0);
+    assert_eq!(p.line_px, 40.0);
+    let m = measured(ScrollProfile::WebKit);
+    assert_eq!(m.look_ahead_s, 0.0);
+    assert!(m.inverse_delta.is_none() && m.native_fling.is_none());
+}
+
+#[test]
+fn profile_chromium_live_measurements_1_1() {
+    let p = profile(ScrollProfile::Chromium);
+    assert_eq!(p.touch_slop, 15.0);
+    assert!(!p.rubber_band);
+    assert_eq!(p.stop_rule, StopRule::FirstBeyondRelease);
+    assert_eq!(
+        p.snap_curve,
+        SnapCurve::ChromiumFling {
+            rho: 0.92,
+            frame_ms: 16.0,
+            max_ms: 5000.0
+        }
+    );
+    assert_eq!(p.fling_threshold, 0.0);
+    assert_eq!(p.trackpad_snap_max_ms, 200.0);
+    assert_eq!(p.line_px, 40.0);
+    let m = measured(ScrollProfile::Chromium);
+    assert_eq!(m.look_ahead_s, 0.055);
+    let id = m.inverse_delta.unwrap();
+    assert_eq!(
+        (
+            id.ramp_start_px,
+            id.ramp_end_px,
+            id.min_frames,
+            id.max_frames
+        ),
+        (120.0, 480.0, 6.0, 12.0)
+    );
+    let nf = m.native_fling.unwrap();
+    assert_eq!((nf.alpha, nf.beta, nf.gamma), (-5707.62, 172.0, 3.7));
+    assert_eq!((nf.start_delay_ms, nf.duration_ms), (15.0, 50.0));
+}
+
+// ---- curve math (GES-152/153/154) ------------------------------------------------------------------------
+
+#[test]
+fn ges_152_rubber_band_vectors() {
+    // u = −100, d = 400: −(1 − 1/(100·0.55/400 + 1))·400
+    assert_close!(
+        rubber_band(-100.0, 1000.0, 400.0),
+        -(1.0 - 1.0 / 1.1375) * 400.0
+    );
+    assert_close!(rubber_band(-100.0, 1000.0, 400.0), -48.35164835164835, 1e-9);
+    assert_close!(rubber_band(1100.0, 1000.0, 400.0), 1048.3516483516482, 1e-9);
+    assert_eq!(rubber_band(500.0, 1000.0, 400.0), 500.0);
+    // displayed overshoot never reaches d
+    assert!(rubber_band(-1e9, 1000.0, 400.0) > -400.0);
+    // inverse round-trips
+    for raw in [-350.0, -100.0, -1.0, 0.0, 10.0, 1000.0, 1001.0, 1500.0] {
+        let shown = rubber_band(raw, 1000.0, 400.0);
+        assert_close!(rubber_band_inverse(shown, 1000.0, 400.0), raw, 1e-6);
+    }
+    // no client width → clamp
+    assert_eq!(rubber_band(-50.0, 1000.0, 0.0), 0.0);
+}
+
+#[test]
+fn ges_153_webkit_projection_is_0_499_v() {
+    let s = Scroller::new(ScrollProfile::WebKit, Dir::Ltr);
+    assert_close!(s.projection(1000.0), 499.0, 1e-9);
+    assert_close!(s.projection(-2000.0), -998.0, 1e-9);
+}
+
+#[test]
+fn ges_154_webkit_ratio() {
+    // r = exp(−|v| / |S − p| / 1000) within [0.990, 0.998]
+    assert_close!(
+        webkit_ratio(1000.0, 0.0, 200.0, 0.99, 0.998, 0.995),
+        (-0.005f64).exp()
+    );
+    // too slow (r > 0.998) / too fast (r < 0.990) → default
+    assert_eq!(webkit_ratio(100.0, 0.0, 200.0, 0.99, 0.998, 0.995), 0.995);
+    assert_eq!(webkit_ratio(10000.0, 0.0, 200.0, 0.99, 0.998, 0.995), 0.995);
+    // velocity pointing away from the target → default
+    assert_eq!(webkit_ratio(-1000.0, 0.0, 200.0, 0.99, 0.998, 0.995), 0.995);
+    assert_eq!(webkit_ratio(0.0, 0.0, 200.0, 0.99, 0.998, 0.995), 0.995);
+}
+
+#[test]
+fn ges_154_snap_fling_curve_vectors() {
+    // Δ = 100 px, ρ = 0.92: n = ceil(−ln(1 − 100(1 − 1/0.92)) / ln 0.92) = 28 frames (448 ms)
+    let n = snap_fling_frames(100.0, 0.92);
+    assert_eq!(n, 28.0);
+    let first = snap_fling_first_delta(100.0, 0.92, n);
+    assert_close!(first, 100.0 * 0.08 / (1.0 - 0.92f64.powi(28)));
+    assert_close!(first, 8.857_8, 1e-4);
+    // the last delta is ≤ 1 px, one frame fewer would not be
+    assert!(first * 0.92f64.powi(27) <= 1.0);
+    let first27 = snap_fling_first_delta(100.0, 0.92, 27.0);
+    assert!(first27 * 0.92f64.powi(26) > 1.0);
+    // distance(t) = first·(1 − ρ^(t/16 + 1))/(1 − ρ), capped at Δ
+    assert_close!(snap_fling_distance(first, 0.92, 0.0, 16.0, 100.0), first);
+    assert_close!(
+        snap_fling_distance(first, 0.92, 16.0, 16.0, 100.0),
+        first + first * 0.92
+    );
+    assert_eq!(
+        snap_fling_distance(first, 0.92, 10_000.0, 16.0, 100.0),
+        100.0
+    );
+}
+
+#[test]
+fn ges_154_chromium_inverse_delta_duration() {
+    let c = measured(ScrollProfile::Chromium).inverse_delta.unwrap();
+    // clamp(14 − |Δ|/60, 6, 12)/60 s
+    assert_close!(inverse_delta_ms(50.0, &c), 200.0);
+    assert_close!(inverse_delta_ms(120.0, &c), 200.0);
+    assert_close!(inverse_delta_ms(300.0, &c), 150.0);
+    assert_close!(inverse_delta_ms(-300.0, &c), 150.0);
+    assert_close!(
+        inverse_delta_ms(280.0, &c),
+        (14.0 - 280.0 / 60.0) / 60.0 * 1000.0
+    );
+    assert_close!(inverse_delta_ms(480.0, &c), 100.0);
+    assert_close!(inverse_delta_ms(5000.0, &c), 100.0);
+    // GES-154 spec curve (kept for ReleaseCurve::EaseInOutSqrt without the measured override)
+    assert_close!(sqrt_delta_ms(400.0, 42.0), 20.0 / 60.0 * 1000.0);
+    assert_close!(sqrt_delta_ms(10_000.0, 42.0), 700.0);
+}
+
+#[test]
+fn chromium_native_fling_curve() {
+    let nf = measured(ScrollProfile::Chromium).native_fling.unwrap();
+    // v(0) = −αγ − β = 20 946.194 px/s (LIVE-MEASUREMENTS §1.5 "min(v, 20 946 px/s)")
+    assert_close!(native_velocity(&nf, 0.0), 5707.62 * 3.7 - 172.0);
+    assert_close!(
+        native_time_at_velocity(&nf, native_velocity(&nf, 0.123)),
+        0.123,
+        1e-12
+    );
+    // 4000 px/s for 50 ms: α(e^(−γ(t+0.05)) − e^(−γt)) − 0.05β with e^(−γt) = (v + β)/(−αγ)
+    let e = (4000.0 + 172.0) / (5707.62 * 3.7);
+    let expected = -5707.62 * e * ((-3.7f64 * 0.05).exp() - 1.0) - 172.0 * 0.05;
+    assert_close!(native_displacement(&nf, 4000.0, 50.0), expected, 1e-9);
+    assert!(native_displacement(&nf, 4000.0, 50.0) < 4000.0 * 0.05);
+    // capped at the curve's v(0); stops at velocity 0; nothing before the phase starts
+    assert_close!(
+        native_displacement(&nf, 1e9, 50.0),
+        native_position(&nf, 0.05) - native_position(&nf, 0.0)
+    );
+    let t_end = native_time_at_velocity(&nf, 0.0);
+    assert_close!(
+        native_displacement(&nf, 150.0, 10_000.0),
+        native_position(&nf, t_end) - native_position(&nf, native_time_at_velocity(&nf, 150.0))
+    );
+    assert_eq!(native_displacement(&nf, 2000.0, -5.0), 0.0);
+}
+
+#[test]
+fn velocity_window_is_100_ms_before_release() {
+    let samples = [(0.0, 0.0), (50.0, -50.0), (100.0, -100.0), (150.0, -150.0)];
+    assert_close!(velocity(&samples, 150.0), -1000.0);
+    // hold ≥ 100 ms ⇒ v = 0 (LIVE-MEASUREMENTS §1.5)
+    assert_eq!(velocity(&samples, 300.0), 0.0);
+    // one sample in the window ⇒ 0
+    assert_eq!(velocity(&samples, 240.0), 0.0);
+}
+
+// ---- touch drag (GES-151/152, GES-V3) --------------------------------------------------------------------
+
+#[test]
+fn ges_v3_chromium_slop_15_px_subtracted() {
+    // GES-V3-slop-pixel: 1 px / 8 ms from x = 300; first delivered move at x = 284.
+    let mut r = Run::chromium(10, 412.0);
+    r.s.touch_start(1, 300.0, 400.0, 0.0);
+    for i in 1..=15 {
+        let c =
+            r.s.touch_move(1, 300.0 - i as f64, 400.0, i as f64 * MOVE_MS, true);
+        assert_eq!(c, Claim::Pending, "travel {i}");
+        assert_eq!(r.s.position(), 0.0);
+    }
+    assert_eq!(r.s.touch_move(1, 284.0, 400.0, 128.0, true), Claim::Claimed);
+    // scroll travel = finger travel − 15 (no jump)
+    assert_eq!(r.s.position(), 1.0);
+    for i in 17..=60 {
+        r.s.touch_move(1, 300.0 - i as f64, 400.0, i as f64 * MOVE_MS, true);
+        assert_close!(r.s.position(), i as f64 - 15.0);
+    }
+    assert!(r.s.has_contact());
+}
+
+#[test]
+fn ges_151_slop_is_euclidean_and_y_is_ignored() {
+    let mut r = Run::chromium(10, 412.0);
+    r.s.touch_start(1, 300.0, 400.0, 0.0);
+    // (−12, 12): distance 16.97 > 15 ⇒ claim; the slop is subtracted along the travel vector.
+    assert_eq!(r.s.touch_move(1, 288.0, 412.0, 8.0, true), Claim::Claimed);
+    let dist = (12.0f64 * 12.0 + 12.0 * 12.0).sqrt();
+    assert_close!(r.s.position(), 12.0 * (1.0 - 15.0 / dist));
+    let p = r.s.position();
+    // y movement is ignored
+    r.s.touch_move(1, 288.0, 500.0, 16.0, true);
+    assert_eq!(r.s.position(), p);
+    r.s.touch_move(1, 278.0, 300.0, 24.0, true);
+    assert_close!(r.s.position(), p + 10.0);
+}
+
+#[test]
+fn ges_151_webkit_slop_10() {
+    let mut r = Run::webkit(10, 400.0);
+    r.s.touch_start(1, 300.0, 400.0, 0.0);
+    assert_eq!(r.s.touch_move(1, 290.0, 400.0, 8.0, true), Claim::Pending);
+    assert_eq!(r.s.touch_move(1, 289.0, 400.0, 16.0, true), Claim::Claimed);
+    assert_close!(r.s.position(), 1.0);
+}
+
+#[test]
+fn ges_151_rtl_follows_the_finger_the_other_way() {
+    let mut r = Run::new(ScrollProfile::Chromium, Dir::Rtl, uniform(10, 412.0));
+    r.s.touch_start(1, 100.0, 400.0, 0.0);
+    // RTL: p = p_claim + (x − x_claim): the finger moves right to advance.
+    r.s.touch_move(1, 120.0, 400.0, 8.0, true);
+    assert_close!(r.s.position(), 5.0);
+    r.s.touch_move(1, 220.0, 400.0, 16.0, true);
+    assert_close!(r.s.position(), 105.0);
+    // fast rightward flick in RTL flings toward higher indices: v = 200 px / 24 ms = 8333 px/s ⇒ look-ahead
+    // 185 + 458 = 643 ⇒ first snap beyond is S_2
+    r.s.touch_move(1, 300.0, 400.0, 24.0, true);
+    assert_close!(r.s.position(), 185.0);
+    r.s.touch_end(1, 24.0);
+    r.settle();
+    assert_eq!(r.s.position(), 824.0);
+}
+
+#[test]
+fn ges_203_204_refusals() {
+    // arbitration refuses ⇒ sticky Refused, no motion
+    let mut r = Run::chromium(10, 412.0);
+    r.s.touch_start(1, 300.0, 400.0, 0.0);
+    assert_eq!(r.s.touch_move(1, 280.0, 400.0, 8.0, false), Claim::Refused);
+    assert_eq!(r.s.touch_move(1, 200.0, 400.0, 16.0, true), Claim::Refused);
+    assert_eq!(r.s.position(), 0.0);
+    assert!(!r.s.has_contact());
+    r.s.touch_end(1, 24.0);
+    assert!(!r.s.wants_frame());
+
+    // purely vertical travel has no horizontal motion ⇒ refused
+    let mut r = Run::chromium(10, 412.0);
+    r.s.touch_start(1, 300.0, 400.0, 0.0);
+    assert_eq!(r.s.touch_move(1, 300.0, 430.0, 8.0, true), Claim::Refused);
+
+    // GES-204: a second finger before the claim ⇒ no claim for the rest of the sequence
+    let mut r = Run::chromium(10, 412.0);
+    r.s.touch_start(1, 300.0, 400.0, 0.0);
+    r.s.touch_start(2, 200.0, 400.0, 4.0);
+    assert_eq!(r.s.touch_move(1, 250.0, 400.0, 8.0, true), Claim::Refused);
+    assert_eq!(r.s.position(), 0.0);
+
+    // a second finger after the claim keeps the claim
+    let mut r = Run::chromium(10, 412.0);
+    r.s.touch_start(1, 300.0, 400.0, 0.0);
+    assert_eq!(r.s.touch_move(1, 250.0, 400.0, 8.0, true), Claim::Claimed);
+    r.s.touch_start(2, 200.0, 400.0, 12.0);
+    assert_eq!(r.s.touch_move(1, 240.0, 400.0, 16.0, true), Claim::Claimed);
+    assert_close!(r.s.position(), 45.0);
+
+    // GES-129: user scrolling disabled ⇒ refused
+    let mut r = Run::chromium(10, 412.0);
+    r.s.set_user_scroll_enabled(false);
+    assert!(!r.s.user_scroll_enabled());
+    r.s.touch_start(1, 300.0, 400.0, 0.0);
+    assert_eq!(r.s.touch_move(1, 250.0, 400.0, 8.0, true), Claim::Refused);
+}
+
+#[test]
+fn ges_152_chromium_hard_clamp_no_rubber_band() {
+    // GES-152-edge: dragging 200 px toward −inline at index 0 keeps p = 0 on every frame; nothing moves on release.
+    let mut r = Run::chromium(10, 412.0);
+    let (claims, _) = r.drag(100.0, 400.0, 200.0, 0.0, 400.0, 250.0);
+    assert!(claims.contains(&Claim::Claimed));
+    r.settle();
+    assert!(r.positions().is_empty());
+    assert_eq!(r.s.position(), 0.0);
+    assert_eq!(r.scroll_ends(), 0);
+
+    // deltas are incremental: reversing at the edge scrolls back immediately
+    let mut r = Run::chromium(10, 412.0);
+    r.s.touch_start(1, 100.0, 400.0, 0.0);
+    r.s.touch_move(1, 300.0, 400.0, 8.0, true);
+    assert_eq!(r.s.position(), 0.0);
+    r.s.touch_move(1, 250.0, 400.0, 16.0, true);
+    assert_eq!(r.s.position(), 50.0);
+}
+
+#[test]
+fn ges_152_webkit_rubber_band_and_spring_back() {
+    let mut r = Run::webkit(10, 400.0);
+    r.s.touch_start(1, 100.0, 400.0, 0.0);
+    // slop 10, then 100 px of raw overshoot below 0
+    r.s.touch_move(1, 210.0, 400.0, 8.0, true);
+    assert_close!(r.s.position(), -48.35164835164835, 1e-9);
+    r.frame();
+    assert_eq!(r.positions(), vec![r.s.position()]);
+    // hold, lift: springs back to S_0 with the exponential curve, ends exactly on it
+    r.advance_to(400.0);
+    r.s.touch_end(1, 400.0);
+    r.settle();
+    assert_eq!(r.s.position(), 0.0);
+    let ps = r.positions();
+    assert!(ps.windows(2).all(|w| w[1] >= w[0]));
+    assert_eq!(r.scroll_ends(), 1);
+}
+
+// ---- release targets (GES-153, GES-V4) -------------------------------------------------------------------
+
+/// Chromium, Pixel stride 432, rest at index 5, drag `f` widths of scroll travel, hold 250 ms, lift.
+fn chromium_slow_drag(f: f64) -> f64 {
+    let mut r = Run::chromium(12, 432.0);
+    r.rest_at(5.0 * 432.0);
+    let travel = f * 432.0 + 15.0;
+    r.drag(380.0, 400.0, -travel, 0.0, travel / 0.5, 250.0);
+    assert_close!(r.s.position(), 2160.0 + f * 432.0, 1e-6);
+    r.settle();
+    r.s.position()
+}
+
+#[test]
+fn ges_v4a_chromium_slow_drags_go_to_the_nearest_snap() {
+    // LIVE-MEASUREMENTS §1.4: nearest, no snap-stop limit (1.9 ⇒ 5 → 7).
+    assert_eq!(chromium_slow_drag(0.4), 5.0 * 432.0);
+    assert_eq!(chromium_slow_drag(0.6), 6.0 * 432.0);
+    assert_eq!(chromium_slow_drag(1.4), 6.0 * 432.0);
+    assert_eq!(chromium_slow_drag(1.6), 7.0 * 432.0);
+    assert_eq!(chromium_slow_drag(1.9), 7.0 * 432.0);
+}
+
+/// Chromium flick: rest at 5, scroll travel `travel` px at `speed` px/s (finger leftward), lift without hold.
+fn chromium_flick(travel: f64, speed: f64) -> (f64, Run) {
+    let mut r = Run::chromium(12, 432.0);
+    r.rest_at(5.0 * 432.0);
+    let finger = travel + 15.0;
+    r.drag(380.0, 400.0, -finger, 0.0, finger / speed * 1000.0, 0.0);
+    r.settle();
+    (r.s.position(), r)
+}
+
+#[test]
+fn ges_v4_chromium_fling_targets_first_snap_beyond_look_ahead() {
+    // GES-V4s-sweep-150: 150 px/s released at 24 % of the step still advances.
+    assert_eq!(chromium_flick(0.24 * 432.0, 150.0).0, 6.0 * 432.0);
+    // GES-V4b-flick-4000: release 250 px past S_5: 2410 + 4000·0.055 = 2630 > S_6 ⇒ two slides (5 → 7).
+    assert_eq!(chromium_flick(250.0, 4000.0).0, 7.0 * 432.0);
+    // same release at 2000 px/s: 2410 + 110 = 2520 < S_6 ⇒ 6.
+    assert_eq!(chromium_flick(250.0, 2000.0).0, 6.0 * 432.0);
+}
+
+#[test]
+fn ges_v4c_chromium_reverse_flick_goes_past_the_start_slide() {
+    // 0.6 drag forward, then a fast flick back: the target is the first snap below p + v·0.055 (5 → 4).
+    let mut r = Run::chromium(12, 432.0);
+    r.rest_at(5.0 * 432.0);
+    let t0 = r.now + 1.0;
+    r.s.touch_start(1, 380.0, 400.0, t0);
+    let mut x = 380.0;
+    let mut t = t0;
+    // forward 0.6·432 + 15 px at 1000 px/s
+    while x > 380.0 - (0.6 * 432.0 + 15.0) {
+        x -= 8.0;
+        t += MOVE_MS;
+        r.advance_to(t);
+        r.s.touch_move(1, x, 400.0, t, true);
+    }
+    // back 416 px at 4000 px/s (the whole 100 ms velocity window is the reverse motion)
+    for _ in 0..13 {
+        x += 32.0;
+        t += MOVE_MS;
+        r.advance_to(t);
+        r.s.touch_move(1, x, 400.0, t, true);
+    }
+    // released between S_4 and S_5, moving backward: first snap below p + v·0.055
+    let p_rel = r.s.position();
+    assert!(p_rel > 1728.0 && p_rel < 2160.0);
+    assert_close!(
+        r.s.touch
+            .as_ref()
+            .map_or(0.0, |_| velocity(&r.s.touch.as_ref().unwrap().samples, t)),
+        4000.0,
+        1e-6
+    );
+    r.s.touch_end(1, t);
+    r.settle();
+    assert_eq!(r.s.position(), 4.0 * 432.0);
+}
+
+#[test]
+fn ges_154_chromium_fling_motion_native_phase_then_snap_fling_curve() {
+    let mut r = Run::chromium(12, 432.0);
+    r.rest_at(5.0 * 432.0);
+    let finger = 250.0 + 15.0;
+    let (_, t_end) = r.drag(380.0, 400.0, -finger, 0.0, finger / 4000.0 * 1000.0, 0.0);
+    let p_rel = r.s.position();
+    r.log.clear();
+    assert!(r.s.is_moving() && r.s.wants_frame());
+    let nf = measured(ScrollProfile::Chromium).native_fling.unwrap();
+    // sample frame by frame against the model
+    let p1 = p_rel + native_displacement(&nf, 4000.0, 50.0);
+    let total = 7.0 * 432.0 - p1;
+    let n = snap_fling_frames(total, 0.92);
+    let first = snap_fling_first_delta(total, 0.92, n);
+    loop {
+        if !r.s.is_moving() {
+            break;
+        }
+        r.frame();
+        let now = r.now;
+        let p = r.s.position();
+        if !r.s.is_moving() {
+            assert_eq!(p, 7.0 * 432.0);
+            break;
+        }
+        let expected = if now < t_end + 15.0 {
+            p_rel
+        } else if now < t_end + 65.0 {
+            p_rel + native_displacement(&nf, 4000.0, now - (t_end + 15.0))
+        } else {
+            p1 + snap_fling_distance(first, 0.92, now - (t_end + 65.0), 16.0, total)
+        };
+        assert_close!(p, expected, 1e-9);
+    }
+    // ends at the target within the curve's duration
+    assert!(r.now <= t_end + 65.0 + n * 16.0 + FRAME);
+    r.settle();
+    let ps = r.positions();
+    assert!(ps.windows(2).all(|w| w[1] > w[0]));
+    assert_eq!(*ps.last().unwrap(), 7.0 * 432.0);
+    // GES-158: one scroll end, on the frame after the last position change
+    assert_eq!(r.scroll_ends(), 1);
+    assert_eq!(r.log.last().unwrap().1, ScrollerEvent::ScrollEnd);
+    let last_pos_t = r
+        .log
+        .iter()
+        .rev()
+        .find(|(_, e)| matches!(e, ScrollerEvent::Position(_)))
+        .unwrap()
+        .0;
+    assert_close!(r.log.last().unwrap().0 - last_pos_t, FRAME, 1e-9);
+}
+
+#[test]
+fn ges_154_chromium_release_without_fling_ease_in_out() {
+    let mut r = Run::chromium(12, 432.0);
+    r.rest_at(5.0 * 432.0);
+    let travel = 100.0;
+    r.drag(380.0, 400.0, -(travel + 15.0), 0.0, 230.0, 250.0);
+    let from = r.s.position();
+    assert_close!(from, 2260.0, 1e-9);
+    r.log.clear();
+    // first frame after touchend: the animation starts (no motion yet)
+    assert!(r.frame().is_empty());
+    let start = r.now;
+    let duration = inverse_delta_ms(
+        2160.0 - from,
+        &measured(ScrollProfile::Chromium).inverse_delta.unwrap(),
+    );
+    assert_close!(duration, 200.0);
+    while r.s.is_moving() {
+        r.frame();
+        let t = r.now - start;
+        if t >= duration {
+            assert_eq!(r.s.position(), 2160.0);
+        } else {
+            assert_close!(
+                r.s.position(),
+                from + (2160.0 - from) * EASE_IN_OUT.eval(t / duration),
+                1e-9
+            );
+        }
+    }
+    r.settle();
+    assert_eq!(r.s.position(), 2160.0);
+    assert_eq!(r.scroll_ends(), 1);
+}
+
+#[test]
+fn ges_153_webkit_limits_to_gesture_start_neighbours() {
+    // fast flick: D = 0.499·v ≫ one slide, limited to i0 + 1
+    let mut r = Run::webkit(12, 400.0);
+    r.rest_at(2000.0);
+    r.drag(380.0, 400.0, -110.0, 0.0, 110.0 / 4.0, 0.0);
+    r.settle();
+    assert_eq!(r.s.position(), 2400.0);
+
+    // slow drag of 1.9 widths: nearest is i0 + 2, limited to i0 + 1
+    let mut r = Run::webkit(12, 400.0);
+    r.rest_at(2000.0);
+    r.drag(380.0, 400.0, -(1.9 * 400.0 + 10.0), 0.0, 1000.0, 250.0);
+    assert_close!(r.s.position(), 2760.0, 1e-9);
+    r.settle();
+    assert_eq!(r.s.position(), 2400.0);
+
+    // slow drag of 0.4 widths: back to i0
+    let mut r = Run::webkit(12, 400.0);
+    r.rest_at(2000.0);
+    r.drag(380.0, 400.0, -(0.4 * 400.0 + 10.0), 0.0, 400.0, 250.0);
+    r.settle();
+    assert_eq!(r.s.position(), 2000.0);
+
+    // small flick: p* = p + 0.499·v crosses the midpoint
+    let mut r = Run::webkit(12, 400.0);
+    r.rest_at(2000.0);
+    r.drag(380.0, 400.0, -(60.0 + 10.0), 0.0, 70.0 / 0.4, 0.0);
+    // v = 400 px/s ⇒ D = 199.6, p* = 2259.6 ⇒ 6
+    r.settle();
+    assert_eq!(r.s.position(), 2400.0);
+}
+
+#[test]
+fn ges_154_webkit_exponential_curve() {
+    let mut r = Run::webkit(12, 400.0);
+    r.rest_at(2000.0);
+    // v = 1000 px/s, p_rel = 2100: r = exp(−1000/300/1000)
+    let (_, _) = r.drag(380.0, 400.0, -110.0, 0.0, 110.0, 0.0);
+    let from = r.s.position();
+    assert_close!(from, 2100.0, 1e-9);
+    r.log.clear();
+    // first frame after touchend: the animation starts (no motion yet)
+    r.frame();
+    assert_eq!(r.s.position(), from);
+    let start = r.now;
+    let ratio = (-1000.0f64 / 300.0 / 1000.0).exp();
+    assert!((0.99..=0.998).contains(&ratio));
+    while r.s.is_moving() {
+        r.frame();
+        let expected = 2400.0 - (2400.0 - from) * ratio.powf(r.now - start);
+        if r.s.is_moving() {
+            assert_close!(r.s.position(), expected, 1e-6);
+        } else {
+            // finish when |S − p| < 0.5, then p = S
+            assert!((2400.0 - expected).abs() < 0.5);
+            assert_eq!(r.s.position(), 2400.0);
+        }
+    }
+}
+
+// ---- interruption (GES-155) ------------------------------------------------------------------------------
+
+#[test]
+fn ges_155_touch_stops_the_fling_and_lift_snaps_to_nearest() {
+    let mut r = Run::chromium(12, 432.0);
+    r.rest_at(5.0 * 432.0);
+    let finger = 100.0 + 15.0;
+    let (_, t_end) = r.drag(380.0, 400.0, -finger, 0.0, finger / 2000.0 * 1000.0, 0.0);
+    // second touch 80 ms after the release
+    r.advance_to(t_end + 80.0);
+    r.s.touch_start(1, 200.0, 400.0, t_end + 80.0);
+    assert!(!r.s.is_moving());
+    assert!(r.s.has_contact());
+    let frozen = r.s.position();
+    r.frame();
+    r.log.clear();
+    // frozen while the finger is down: no motion, no scroll end
+    for _ in 0..10 {
+        assert!(r.frame().is_empty());
+    }
+    assert_eq!(r.s.position(), frozen);
+    // lift without motion (v = 0): nearest snap with the release curve
+    let nearest = if frozen - 2160.0 < 216.0 {
+        2160.0
+    } else {
+        2592.0
+    };
+    r.s.touch_end(1, r.now + 1.0);
+    r.settle();
+    assert_eq!(r.s.position(), nearest);
+    assert_eq!(r.scroll_ends(), 1);
+}
+
+#[test]
+fn ges_155_webkit_interrupt_uses_the_animation_target_as_i0() {
+    let mut r = Run::webkit(12, 400.0);
+    r.rest_at(2000.0);
+    r.drag(380.0, 400.0, -110.0, 0.0, 110.0, 0.0);
+    r.frame();
+    r.frame();
+    let t = r.now + 1.0;
+    r.s.touch_start(1, 300.0, 400.0, t);
+    assert_eq!(r.s.touch.as_ref().unwrap().i0, 6);
+    r.s.touch_end(1, t + 50.0);
+    r.settle();
+    // v = 0 ⇒ nearest of the frozen position (still before the midpoint ⇒ 5), within i0 ± 1
+    assert_eq!(r.s.position(), 2000.0);
+}
+
+// ---- wheel / trackpad (GES-156, GES-160, AT-E02, GES-V5) ---------------------------------------------------
+
+#[test]
+fn at_e02_horizontal_wheel_1000_advances_one_step() {
+    // stride 1280, midpoint 640: one pixel-precise wheel Δx = +1000 ⇒ index 1.
+    let mut r = Run::chromium(48, 1280.0);
+    r.advance_to(100.0);
+    assert!(r.s.wheel(1000.0, ScrollPhase::Unknown, 100.0));
+    assert!(r.s.has_contact());
+    // applied instantly: raised on the next frame
+    assert_eq!(r.frame(), vec![ScrollerEvent::Position(1000.0)]);
+    // the frame after the last wheel-driven frame starts the snap (no motion yet)
+    assert!(r.frame().is_empty());
+    assert!(r.s.is_moving() && !r.s.has_contact());
+    let start = r.now;
+    let duration = (14.0 - 280.0 / 60.0) / 60.0 * 1000.0;
+    while r.s.is_moving() {
+        r.frame();
+        let t = r.now - start;
+        if t < duration {
+            assert_close!(
+                r.s.position(),
+                1000.0 + 280.0 * EASE_IN_OUT.eval(t / duration),
+                1e-9
+            );
+        }
+    }
+    r.settle();
+    assert_eq!(r.s.position(), 1280.0);
+    assert_eq!(r.scroll_ends(), 1);
+}
+
+#[test]
+fn ges_v5_precise_wheel_snaps_to_nearest_no_snap_stop() {
+    // GES-156-wheel-notch-100: 5 → 5 (snaps back)
+    let mut r = Run::chromium(12, 1280.0);
+    r.rest_at(5.0 * 1280.0);
+    r.s.wheel(100.0, ScrollPhase::Unknown, r.now + 1.0);
+    r.settle();
+    assert_eq!(r.s.position(), 5.0 * 1280.0);
+    // UI-711-wheel-1000 from index 2: passes index 3's stop, nearest is 3
+    let mut r = Run::chromium(12, 1280.0);
+    r.rest_at(2.0 * 1280.0);
+    r.s.wheel(1000.0, ScrollPhase::Unknown, r.now + 1.0);
+    r.settle();
+    assert_eq!(r.s.position(), 3.0 * 1280.0);
+    // a 1200 px stream crosses three slides of 432 (4 → 7)
+    let mut r = Run::chromium(12, 432.0);
+    r.rest_at(4.0 * 432.0);
+    for _ in 0..12 {
+        let t = r.now + 1.0;
+        r.s.wheel(100.0, ScrollPhase::Contact, t);
+        r.frame();
+        assert!(!r.s.is_moving());
+    }
+    r.settle();
+    assert_eq!(r.s.position(), 7.0 * 432.0);
+}
+
+#[test]
+fn ges_156_wheel_interrupts_a_snap_and_clamps_at_the_ends() {
+    let mut r = Run::chromium(4, 1000.0);
+    r.s.wheel(300.0, ScrollPhase::Unknown, 1.0);
+    r.frame();
+    r.frame();
+    r.frame();
+    assert!(r.s.is_moving());
+    let p = r.s.position();
+    assert!(p < 300.0 && p > 0.0);
+    // a new wheel stops the snap and scrolls from the current position
+    assert!(r.s.wheel(-5000.0, ScrollPhase::Unknown, r.now + 1.0));
+    assert!(!r.s.is_moving());
+    assert_eq!(r.s.position(), 0.0);
+    r.settle();
+    assert_eq!(r.s.position(), 0.0);
+    assert!(r.s.wheel(1e6, ScrollPhase::Unknown, r.now + 1.0));
+    assert_eq!(r.s.position(), 3000.0);
+    // zero deltas are not consumed
+    assert!(!r.s.wheel(0.0, ScrollPhase::Unknown, r.now + 2.0));
+}
+
+#[test]
+fn ges_160_chromium_momentum_is_replaced_by_a_snap() {
+    let mut r = Run::chromium(12, 432.0);
+    r.rest_at(5.0 * 432.0);
+    // fingers down: 20 px per frame (1200 px/s), followed 1:1
+    for _ in 0..8 {
+        let t = r.now + 1.0;
+        r.s.wheel(20.0, ScrollPhase::Contact, t);
+        r.frame();
+    }
+    let p = r.s.position();
+    assert_eq!(p, 2160.0 + 160.0);
+    // first momentum event: snap to the first snap beyond p + v·0.055, momentum deltas not applied
+    let t = r.now + 1.0;
+    assert!(r.s.wheel(19.0, ScrollPhase::Momentum, t));
+    assert_eq!(r.s.position(), p);
+    assert!(r.s.is_moving());
+    let mut steps = 0;
+    while r.s.is_moving() {
+        let t = r.now + 1.0;
+        assert!(r.s.wheel(15.0, ScrollPhase::Momentum, t));
+        r.frame();
+        steps += 1;
+    }
+    assert_eq!(r.s.position(), 6.0 * 432.0);
+    // release curve: inverse-delta duration (Δ = 272 ⇒ ≈ 158 ms)
+    assert!(
+        steps as f64 * FRAME
+            <= inverse_delta_ms(
+                272.0,
+                &measured(ScrollProfile::Chromium).inverse_delta.unwrap()
+            ) + 2.0 * FRAME
+    );
+    // later momentum events are swallowed
+    assert!(r.s.wheel(10.0, ScrollPhase::Momentum, r.now + 1.0));
+    r.settle();
+    assert_eq!(r.s.position(), 6.0 * 432.0);
+    assert_eq!(r.scroll_ends(), 1);
+    // a new contact gesture scrolls again
+    assert!(r.s.wheel(-10.0, ScrollPhase::Contact, r.now + 1.0));
+    assert_eq!(r.s.position(), 6.0 * 432.0 - 10.0);
+}
+
+#[test]
+fn ges_154_webkit_trackpad_snap_is_capped_at_1_s() {
+    let mut r = Run::webkit(12, 400.0);
+    r.rest_at(2000.0);
+    r.s.wheel(150.0, ScrollPhase::Unknown, r.now + 1.0);
+    r.frame();
+    r.frame();
+    let start = r.now;
+    while r.s.is_moving() {
+        r.frame();
+    }
+    assert_eq!(r.s.position(), 2000.0);
+    assert!(r.now - start <= 1000.0 + FRAME);
+    // r_default 0.995 from 150 px would need ~1100 ms to reach 0.5 px: the cap ends it
+    assert!(r.now - start >= 1000.0);
+}
+
+#[test]
+fn ges_129_user_scroll_disabled_preserves_position() {
+    let mut r = Run::chromium(12, 432.0);
+    r.rest_at(432.0);
+    r.s.wheel(100.0, ScrollPhase::Unknown, r.now + 1.0);
+    r.frame();
+    r.frame();
+    r.frame();
+    let p = r.s.position();
+    r.s.set_user_scroll_enabled(false);
+    assert!(!r.s.is_moving());
+    assert!(!r.s.wheel(50.0, ScrollPhase::Unknown, r.now + 1.0));
+    assert!(!r.s.wheel(50.0, ScrollPhase::Momentum, r.now + 1.0));
+    r.settle();
+    assert_eq!(r.s.position(), p);
+    r.s.set_user_scroll_enabled(true);
+    assert!(r.s.wheel(50.0, ScrollPhase::Unknown, r.now + 1.0));
+}
+
+// ---- events (GES-158, GES-121) -----------------------------------------------------------------------------
+
+#[test]
+fn ges_158_programmatic_jump_raises_position_then_scroll_end() {
+    let mut r = Run::chromium(12, 432.0);
+    r.s.jump_to(864.0);
+    assert_eq!(r.s.position(), 864.0);
+    assert!(r.s.wants_frame());
+    assert_eq!(r.frame(), vec![ScrollerEvent::Position(864.0)]);
+    assert_eq!(r.frame(), vec![ScrollerEvent::ScrollEnd]);
+    assert!(r.frame().is_empty());
+    assert!(!r.s.wants_frame());
+    // same position: nothing
+    r.s.jump_to(864.0);
+    assert!(!r.s.wants_frame());
+    assert!(r.frame().is_empty());
+    // clamped to the scroll range
+    r.s.jump_to(1e9);
+    assert_eq!(r.s.position(), 11.0 * 432.0);
+    r.s.jump_to(-5.0);
+    assert_eq!(r.s.position(), 0.0);
+    // two writes in one frame raise one event
+    assert_eq!(r.frame(), vec![ScrollerEvent::Position(0.0)]);
+}
+
+#[test]
+fn ges_158_one_position_per_frame_during_drag_and_no_end_while_touching() {
+    let mut r = Run::chromium(12, 432.0);
+    r.s.touch_start(1, 300.0, 400.0, 0.0);
+    r.s.touch_move(1, 250.0, 400.0, 2.0, true);
+    r.s.touch_move(1, 240.0, 400.0, 4.0, true);
+    assert_eq!(r.frame(), vec![ScrollerEvent::Position(45.0)]);
+    // finger still down: no scroll end
+    for _ in 0..5 {
+        assert!(r.frame().is_empty());
+    }
+    assert!(r.s.has_contact());
+    assert!(!r.s.wants_frame());
+}
+
+#[test]
+fn set_snaps_clamps_and_stops() {
+    let mut r = Run::chromium(12, 432.0);
+    r.rest_at(11.0 * 432.0);
+    r.s.set_snaps(uniform(5, 432.0));
+    assert_eq!(r.s.position(), 4.0 * 432.0);
+    assert_eq!(r.frame(), vec![ScrollerEvent::Position(4.0 * 432.0)]);
+    // unchanged snaps are a no-op (an animation keeps running)
+    r.s.wheel(-100.0, ScrollPhase::Unknown, r.now + 1.0);
+    r.frame();
+    r.frame();
+    assert!(r.s.is_moving());
+    r.s.set_snaps(uniform(5, 432.0));
+    assert!(r.s.is_moving());
+    r.s.stop();
+    assert!(!r.s.is_moving());
+    // no snaps: releases do nothing
+    let mut r = Run::chromium(1, 432.0);
+    r.s.set_snaps(SnapSet::default());
+    r.drag(300.0, 400.0, -100.0, 0.0, 50.0, 0.0);
+    r.settle();
+    assert_eq!(r.s.position(), 0.0);
+}
+
+// ---- acceptance at scroller level (AT-E24/E25/E28) -----------------------------------------------------------
+
+#[test]
+fn at_e24_e25_e28_swipes_on_pixel_7() {
+    // Pixel 7: 432 px stride; touchDrag(centre, (∓330, dy)).
+    let mut r = Run::chromium(48, 432.0);
+    r.drag(206.0, 400.0, -330.0, 0.0, 160.0, 0.0);
+    r.settle();
+    assert_eq!(r.s.position(), 432.0, "AT-E24");
+    r.drag(206.0, 400.0, 330.0, 0.0, 160.0, 0.0);
+    r.settle();
+    assert_eq!(r.s.position(), 0.0, "AT-E25");
+    let (claims, _) = r.drag(206.0, 400.0, -330.0, 40.0, 160.0, 0.0);
+    assert!(claims.contains(&Claim::Claimed));
+    r.settle();
+    assert_eq!(r.s.position(), 432.0, "AT-E28");
+    // without fling velocity (hold) the 315 px release is past the midpoint too
+    let mut r = Run::chromium(48, 432.0);
+    r.drag(206.0, 400.0, -330.0, 0.0, 160.0, 300.0);
+    r.settle();
+    assert_eq!(r.s.position(), 432.0);
+    // and on the WebKit profile
+    let mut r = Run::webkit(48, 432.0);
+    r.drag(206.0, 400.0, -330.0, 0.0, 160.0, 0.0);
+    r.settle();
+    assert_eq!(r.s.position(), 432.0);
+    r.drag(206.0, 400.0, 330.0, 0.0, 160.0, 0.0);
+    r.settle();
+    assert_eq!(r.s.position(), 0.0);
+}
+
+#[test]
+fn ges_150_rest_is_always_on_a_snap() {
+    // a sweep of drags/flicks always rests exactly on one S_i
+    for profile in [ScrollProfile::Chromium, ScrollProfile::WebKit] {
+        for travel in [-500.0, -260.0, -120.0, -30.0, 30.0, 140.0, 333.0, 700.0] {
+            for duration in [40.0, 200.0, 900.0] {
+                for hold in [0.0, 300.0] {
+                    let mut r = Run::new(profile, Dir::Ltr, uniform(8, 400.0));
+                    r.rest_at(1600.0);
+                    r.drag(500.0, 400.0, travel, 0.0, duration, hold);
+                    r.settle();
+                    let p = r.s.position();
+                    assert!(
+                        r.s.snaps.snaps.contains(&p),
+                        "{profile:?} {travel} {duration} {hold}: {p}"
+                    );
+                    assert!(!r.s.has_contact() && !r.s.is_moving());
+                }
+            }
+        }
+    }
+}
