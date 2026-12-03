@@ -1,0 +1,5213 @@
+{
+ "module": "strip_geometry",
+ "source": "reference/ramka",
+ "cases": [
+  {
+   "fn": "measure_thumb_travels",
+   "args": {
+    "measure": {
+     "root_client_width": 800,
+     "thumbs": [
+      {
+       "index": 0,
+       "left": 0,
+       "width": 72
+      },
+      {
+       "index": 1,
+       "left": 82,
+       "width": 72
+      },
+      {
+       "index": 2,
+       "left": 164,
+       "width": 72
+      },
+      {
+       "index": 3,
+       "left": 246,
+       "width": 72
+      }
+     ]
+    },
+    "dir": "ltr"
+   },
+   "expect": {
+    "travels": [
+     0,
+     82,
+     164,
+     246
+    ],
+    "widths": [
+     72,
+     72,
+     72,
+     72
+    ]
+   },
+   "spec": "UI-501"
+  },
+  {
+   "fn": "thumb_travels_are_uniform",
+   "args": {
+    "travels": [
+     0,
+     82,
+     164,
+     246
+    ]
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [
+     0,
+     82,
+     164,
+     246
+    ],
+    "b": [
+     0,
+     82,
+     164,
+     246
+    ]
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     82,
+     164,
+     246
+    ],
+    "progress": 0
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     82,
+     164,
+     246
+    ],
+    "progress": 0.25
+   },
+   "expect": 61.5,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     82,
+     164,
+     246
+    ],
+    "progress": 0.5
+   },
+   "expect": 123,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     82,
+     164,
+     246
+    ],
+    "progress": 0.75
+   },
+   "expect": 184.5,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     82,
+     164,
+     246
+    ],
+    "progress": 1
+   },
+   "expect": 246,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     82,
+     164,
+     246
+    ],
+    "progress": -0.5
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     82,
+     164,
+     246
+    ],
+    "progress": 1.5
+   },
+   "expect": 246,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    0,
+    "ltr"
+   ],
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    50,
+    "ltr"
+   ],
+   "expect": -50,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    -50,
+    "ltr"
+   ],
+   "expect": 50,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    1000,
+    "ltr"
+   ],
+   "expect": -1000,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "measure_thumb_travels",
+   "args": {
+    "measure": {
+     "root_client_width": 800,
+     "thumbs": [
+      {
+       "index": 0,
+       "left": 0,
+       "width": 72
+      },
+      {
+       "index": 1,
+       "left": 82,
+       "width": 72
+      },
+      {
+       "index": 2,
+       "left": 164,
+       "width": 72
+      },
+      {
+       "index": 3,
+       "left": 246,
+       "width": 72
+      }
+     ]
+    },
+    "dir": "rtl"
+   },
+   "expect": {
+    "travels": [
+     0,
+     -82,
+     -164,
+     -246
+    ],
+    "widths": [
+     72,
+     72,
+     72,
+     72
+    ]
+   },
+   "spec": "UI-501"
+  },
+  {
+   "fn": "thumb_travels_are_uniform",
+   "args": {
+    "travels": [
+     0,
+     -82,
+     -164,
+     -246
+    ]
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [
+     0,
+     -82,
+     -164,
+     -246
+    ],
+    "b": [
+     0,
+     -82,
+     -164,
+     -246
+    ]
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -82,
+     -164,
+     -246
+    ],
+    "progress": 0
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -82,
+     -164,
+     -246
+    ],
+    "progress": 0.25
+   },
+   "expect": -61.5,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -82,
+     -164,
+     -246
+    ],
+    "progress": 0.5
+   },
+   "expect": -123,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -82,
+     -164,
+     -246
+    ],
+    "progress": 0.75
+   },
+   "expect": -184.5,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -82,
+     -164,
+     -246
+    ],
+    "progress": 1
+   },
+   "expect": -246,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -82,
+     -164,
+     -246
+    ],
+    "progress": -0.5
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -82,
+     -164,
+     -246
+    ],
+    "progress": 1.5
+   },
+   "expect": -246,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    0,
+    "rtl"
+   ],
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    50,
+    "rtl"
+   ],
+   "expect": 50,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    -50,
+    "rtl"
+   ],
+   "expect": -50,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    1000,
+    "rtl"
+   ],
+   "expect": 1000,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "measure_thumb_travels",
+   "args": {
+    "measure": {
+     "root_client_width": 800,
+     "thumbs": [
+      {
+       "index": 0,
+       "left": 0,
+       "width": 72
+      },
+      {
+       "index": 1,
+       "left": 82,
+       "width": 120
+      },
+      {
+       "index": 2,
+       "left": 212,
+       "width": 72
+      }
+     ]
+    },
+    "dir": "ltr"
+   },
+   "expect": {
+    "travels": [
+     0,
+     106,
+     212
+    ],
+    "widths": [
+     72,
+     120,
+     72
+    ]
+   },
+   "spec": "UI-501"
+  },
+  {
+   "fn": "thumb_travels_are_uniform",
+   "args": {
+    "travels": [
+     0,
+     106,
+     212
+    ]
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [
+     0,
+     106,
+     212
+    ],
+    "b": [
+     0,
+     106,
+     212
+    ]
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     106,
+     212
+    ],
+    "progress": 0
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     106,
+     212
+    ],
+    "progress": 0.25
+   },
+   "expect": 53,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     106,
+     212
+    ],
+    "progress": 0.5
+   },
+   "expect": 106,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     106,
+     212
+    ],
+    "progress": 0.75
+   },
+   "expect": 159,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     106,
+     212
+    ],
+    "progress": 1
+   },
+   "expect": 212,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     106,
+     212
+    ],
+    "progress": -0.5
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     106,
+     212
+    ],
+    "progress": 1.5
+   },
+   "expect": 212,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    0,
+    "ltr"
+   ],
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    50,
+    "ltr"
+   ],
+   "expect": -50,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    -50,
+    "ltr"
+   ],
+   "expect": 50,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    1000,
+    "ltr"
+   ],
+   "expect": -1000,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "measure_thumb_travels",
+   "args": {
+    "measure": {
+     "root_client_width": 800,
+     "thumbs": [
+      {
+       "index": 0,
+       "left": 0,
+       "width": 72
+      },
+      {
+       "index": 1,
+       "left": 82,
+       "width": 120
+      },
+      {
+       "index": 2,
+       "left": 212,
+       "width": 72
+      }
+     ]
+    },
+    "dir": "rtl"
+   },
+   "expect": {
+    "travels": [
+     0,
+     -106,
+     -212
+    ],
+    "widths": [
+     72,
+     120,
+     72
+    ]
+   },
+   "spec": "UI-501"
+  },
+  {
+   "fn": "thumb_travels_are_uniform",
+   "args": {
+    "travels": [
+     0,
+     -106,
+     -212
+    ]
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [
+     0,
+     -106,
+     -212
+    ],
+    "b": [
+     0,
+     -106,
+     -212
+    ]
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -106,
+     -212
+    ],
+    "progress": 0
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -106,
+     -212
+    ],
+    "progress": 0.25
+   },
+   "expect": -53,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -106,
+     -212
+    ],
+    "progress": 0.5
+   },
+   "expect": -106,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -106,
+     -212
+    ],
+    "progress": 0.75
+   },
+   "expect": -159,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -106,
+     -212
+    ],
+    "progress": 1
+   },
+   "expect": -212,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -106,
+     -212
+    ],
+    "progress": -0.5
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -106,
+     -212
+    ],
+    "progress": 1.5
+   },
+   "expect": -212,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    0,
+    "rtl"
+   ],
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    50,
+    "rtl"
+   ],
+   "expect": 50,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    -50,
+    "rtl"
+   ],
+   "expect": -50,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    1000,
+    "rtl"
+   ],
+   "expect": 1000,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "measure_thumb_travels",
+   "args": {
+    "measure": {
+     "root_client_width": 800,
+     "thumbs": []
+    },
+    "dir": "ltr"
+   },
+   "expect": {
+    "travels": [],
+    "widths": []
+   },
+   "spec": "UI-501"
+  },
+  {
+   "fn": "thumb_travels_are_uniform",
+   "args": {
+    "travels": []
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [],
+    "b": []
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [],
+    "progress": 0
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [],
+    "progress": 0.25
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [],
+    "progress": 0.5
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [],
+    "progress": 0.75
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [],
+    "progress": 1
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [],
+    "progress": -0.5
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [],
+    "progress": 1.5
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    0,
+    "ltr"
+   ],
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    50,
+    "ltr"
+   ],
+   "expect": -50,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    -50,
+    "ltr"
+   ],
+   "expect": 50,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    1000,
+    "ltr"
+   ],
+   "expect": -1000,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "measure_thumb_travels",
+   "args": {
+    "measure": {
+     "root_client_width": 800,
+     "thumbs": []
+    },
+    "dir": "rtl"
+   },
+   "expect": {
+    "travels": [],
+    "widths": []
+   },
+   "spec": "UI-501"
+  },
+  {
+   "fn": "thumb_travels_are_uniform",
+   "args": {
+    "travels": []
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [],
+    "b": []
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [],
+    "progress": 0
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [],
+    "progress": 0.25
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [],
+    "progress": 0.5
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [],
+    "progress": 0.75
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [],
+    "progress": 1
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [],
+    "progress": -0.5
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [],
+    "progress": 1.5
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    0,
+    "rtl"
+   ],
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    50,
+    "rtl"
+   ],
+   "expect": 50,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    -50,
+    "rtl"
+   ],
+   "expect": -50,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    1000,
+    "rtl"
+   ],
+   "expect": 1000,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "measure_thumb_travels",
+   "args": {
+    "measure": {
+     "root_client_width": 800,
+     "thumbs": [
+      {
+       "index": 0,
+       "left": 0,
+       "width": 0
+      }
+     ]
+    },
+    "dir": "ltr"
+   },
+   "expect": {
+    "travels": [
+     0
+    ],
+    "widths": [
+     0
+    ]
+   },
+   "spec": "UI-501"
+  },
+  {
+   "fn": "thumb_travels_are_uniform",
+   "args": {
+    "travels": [
+     0
+    ]
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [
+     0
+    ],
+    "b": [
+     0
+    ]
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0
+    ],
+    "progress": 0
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0
+    ],
+    "progress": 0.25
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0
+    ],
+    "progress": 0.5
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0
+    ],
+    "progress": 0.75
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0
+    ],
+    "progress": 1
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0
+    ],
+    "progress": -0.5
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0
+    ],
+    "progress": 1.5
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    0,
+    "ltr"
+   ],
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    50,
+    "ltr"
+   ],
+   "expect": -50,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    -50,
+    "ltr"
+   ],
+   "expect": 50,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    1000,
+    "ltr"
+   ],
+   "expect": -1000,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "measure_thumb_travels",
+   "args": {
+    "measure": {
+     "root_client_width": 800,
+     "thumbs": [
+      {
+       "index": 0,
+       "left": 0,
+       "width": 0
+      }
+     ]
+    },
+    "dir": "rtl"
+   },
+   "expect": {
+    "travels": [
+     0
+    ],
+    "widths": [
+     0
+    ]
+   },
+   "spec": "UI-501"
+  },
+  {
+   "fn": "thumb_travels_are_uniform",
+   "args": {
+    "travels": [
+     0
+    ]
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [
+     0
+    ],
+    "b": [
+     0
+    ]
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0
+    ],
+    "progress": 0
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0
+    ],
+    "progress": 0.25
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0
+    ],
+    "progress": 0.5
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0
+    ],
+    "progress": 0.75
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0
+    ],
+    "progress": 1
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0
+    ],
+    "progress": -0.5
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0
+    ],
+    "progress": 1.5
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    0,
+    "rtl"
+   ],
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    50,
+    "rtl"
+   ],
+   "expect": 50,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    -50,
+    "rtl"
+   ],
+   "expect": -50,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    1000,
+    "rtl"
+   ],
+   "expect": 1000,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "measure_thumb_travels",
+   "args": {
+    "measure": {
+     "root_client_width": 800,
+     "thumbs": [
+      {
+       "index": 0,
+       "left": 16.27291820012033,
+       "width": 54.97198071097955
+      },
+      {
+       "index": 1,
+       "left": 87.91383268660866,
+       "width": 58.37638746481389
+      },
+      {
+       "index": 2,
+       "left": 157.92918061604723,
+       "width": 110.53331373026595
+      },
+      {
+       "index": 3,
+       "left": 280.41173148551024,
+       "width": 135.77820036327466
+      },
+      {
+       "index": 4,
+       "left": 425.0667410995811,
+       "width": 142.52532199490815
+      }
+     ]
+    },
+    "dir": "ltr"
+   },
+   "expect": {
+    "travels": [
+     0,
+     73.3431178634055,
+     169.4369289255701,
+     304.54192311153747,
+     452.5704935414251
+    ],
+    "widths": [
+     54.97198071097955,
+     58.37638746481389,
+     110.53331373026595,
+     135.77820036327466,
+     142.52532199490815
+    ]
+   },
+   "spec": "UI-501"
+  },
+  {
+   "fn": "thumb_travels_are_uniform",
+   "args": {
+    "travels": [
+     0,
+     73.3431178634055,
+     169.4369289255701,
+     304.54192311153747,
+     452.5704935414251
+    ]
+   },
+   "expect": false,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [
+     0,
+     73.3431178634055,
+     169.4369289255701,
+     304.54192311153747,
+     452.5704935414251
+    ],
+    "b": [
+     0,
+     73.3431178634055,
+     169.4369289255701,
+     304.54192311153747,
+     452.5704935414251
+    ]
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     73.3431178634055,
+     169.4369289255701,
+     304.54192311153747,
+     452.5704935414251
+    ],
+    "progress": 0
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     73.3431178634055,
+     169.4369289255701,
+     304.54192311153747,
+     452.5704935414251
+    ],
+    "progress": 0.25
+   },
+   "expect": 73.3431178634055,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     73.3431178634055,
+     169.4369289255701,
+     304.54192311153747,
+     452.5704935414251
+    ],
+    "progress": 0.5
+   },
+   "expect": 169.4369289255701,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     73.3431178634055,
+     169.4369289255701,
+     304.54192311153747,
+     452.5704935414251
+    ],
+    "progress": 0.75
+   },
+   "expect": 304.54192311153747,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     73.3431178634055,
+     169.4369289255701,
+     304.54192311153747,
+     452.5704935414251
+    ],
+    "progress": 1
+   },
+   "expect": 452.5704935414251,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     73.3431178634055,
+     169.4369289255701,
+     304.54192311153747,
+     452.5704935414251
+    ],
+    "progress": -0.5
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     73.3431178634055,
+     169.4369289255701,
+     304.54192311153747,
+     452.5704935414251
+    ],
+    "progress": 1.5
+   },
+   "expect": 452.5704935414251,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    0,
+    "ltr"
+   ],
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    50,
+    "ltr"
+   ],
+   "expect": -50,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    -50,
+    "ltr"
+   ],
+   "expect": 50,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    1000,
+    "ltr"
+   ],
+   "expect": -1000,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "measure_thumb_travels",
+   "args": {
+    "measure": {
+     "root_client_width": 800,
+     "thumbs": [
+      {
+       "index": 0,
+       "left": 16.27291820012033,
+       "width": 54.97198071097955
+      },
+      {
+       "index": 1,
+       "left": 87.91383268660866,
+       "width": 58.37638746481389
+      },
+      {
+       "index": 2,
+       "left": 157.92918061604723,
+       "width": 110.53331373026595
+      },
+      {
+       "index": 3,
+       "left": 280.41173148551024,
+       "width": 135.77820036327466
+      },
+      {
+       "index": 4,
+       "left": 425.0667410995811,
+       "width": 142.52532199490815
+      }
+     ]
+    },
+    "dir": "rtl"
+   },
+   "expect": {
+    "travels": [
+     0,
+     -73.3431178634055,
+     -169.4369289255701,
+     -304.54192311153747,
+     -452.5704935414251
+    ],
+    "widths": [
+     54.97198071097955,
+     58.37638746481389,
+     110.53331373026595,
+     135.77820036327466,
+     142.52532199490815
+    ]
+   },
+   "spec": "UI-501"
+  },
+  {
+   "fn": "thumb_travels_are_uniform",
+   "args": {
+    "travels": [
+     0,
+     -73.3431178634055,
+     -169.4369289255701,
+     -304.54192311153747,
+     -452.5704935414251
+    ]
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [
+     0,
+     -73.3431178634055,
+     -169.4369289255701,
+     -304.54192311153747,
+     -452.5704935414251
+    ],
+    "b": [
+     0,
+     -73.3431178634055,
+     -169.4369289255701,
+     -304.54192311153747,
+     -452.5704935414251
+    ]
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -73.3431178634055,
+     -169.4369289255701,
+     -304.54192311153747,
+     -452.5704935414251
+    ],
+    "progress": 0
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -73.3431178634055,
+     -169.4369289255701,
+     -304.54192311153747,
+     -452.5704935414251
+    ],
+    "progress": 0.25
+   },
+   "expect": -73.3431178634055,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -73.3431178634055,
+     -169.4369289255701,
+     -304.54192311153747,
+     -452.5704935414251
+    ],
+    "progress": 0.5
+   },
+   "expect": -169.4369289255701,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -73.3431178634055,
+     -169.4369289255701,
+     -304.54192311153747,
+     -452.5704935414251
+    ],
+    "progress": 0.75
+   },
+   "expect": -304.54192311153747,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -73.3431178634055,
+     -169.4369289255701,
+     -304.54192311153747,
+     -452.5704935414251
+    ],
+    "progress": 1
+   },
+   "expect": -452.5704935414251,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -73.3431178634055,
+     -169.4369289255701,
+     -304.54192311153747,
+     -452.5704935414251
+    ],
+    "progress": -0.5
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -73.3431178634055,
+     -169.4369289255701,
+     -304.54192311153747,
+     -452.5704935414251
+    ],
+    "progress": 1.5
+   },
+   "expect": -452.5704935414251,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    0,
+    "rtl"
+   ],
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    50,
+    "rtl"
+   ],
+   "expect": 50,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    -50,
+    "rtl"
+   ],
+   "expect": -50,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    1000,
+    "rtl"
+   ],
+   "expect": 1000,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "measure_thumb_travels",
+   "args": {
+    "measure": {
+     "root_client_width": 800,
+     "thumbs": [
+      {
+       "index": 0,
+       "left": 7.112826474476606,
+       "width": 149.52252303948626
+      },
+      {
+       "index": 1,
+       "left": 163.60266724368557,
+       "width": 135.40966948727146
+      },
+      {
+       "index": 2,
+       "left": 308.8379049941432,
+       "width": 148.63690911326557
+      },
+      {
+       "index": 3,
+       "left": 463.31420643487945,
+       "width": 98.33626163192093
+      }
+     ]
+    },
+    "dir": "ltr"
+   },
+   "expect": {
+    "travels": [
+     0,
+     149.43341399310157,
+     301.2822715565562,
+     430.6082492566202
+    ],
+    "widths": [
+     149.52252303948626,
+     135.40966948727146,
+     148.63690911326557,
+     98.33626163192093
+    ]
+   },
+   "spec": "UI-501"
+  },
+  {
+   "fn": "thumb_travels_are_uniform",
+   "args": {
+    "travels": [
+     0,
+     149.43341399310157,
+     301.2822715565562,
+     430.6082492566202
+    ]
+   },
+   "expect": false,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [
+     0,
+     149.43341399310157,
+     301.2822715565562,
+     430.6082492566202
+    ],
+    "b": [
+     0,
+     149.43341399310157,
+     301.2822715565562,
+     430.6082492566202
+    ]
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     149.43341399310157,
+     301.2822715565562,
+     430.6082492566202
+    ],
+    "progress": 0
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     149.43341399310157,
+     301.2822715565562,
+     430.6082492566202
+    ],
+    "progress": 0.25
+   },
+   "expect": 112.07506049482618,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     149.43341399310157,
+     301.2822715565562,
+     430.6082492566202
+    ],
+    "progress": 0.5
+   },
+   "expect": 225.3578427748289,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     149.43341399310157,
+     301.2822715565562,
+     430.6082492566202
+    ],
+    "progress": 0.75
+   },
+   "expect": 333.6137659815722,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     149.43341399310157,
+     301.2822715565562,
+     430.6082492566202
+    ],
+    "progress": 1
+   },
+   "expect": 430.6082492566202,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     149.43341399310157,
+     301.2822715565562,
+     430.6082492566202
+    ],
+    "progress": -0.5
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     149.43341399310157,
+     301.2822715565562,
+     430.6082492566202
+    ],
+    "progress": 1.5
+   },
+   "expect": 430.6082492566202,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    0,
+    "ltr"
+   ],
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    50,
+    "ltr"
+   ],
+   "expect": -50,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    -50,
+    "ltr"
+   ],
+   "expect": 50,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    1000,
+    "ltr"
+   ],
+   "expect": -1000,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "measure_thumb_travels",
+   "args": {
+    "measure": {
+     "root_client_width": 800,
+     "thumbs": [
+      {
+       "index": 0,
+       "left": 7.112826474476606,
+       "width": 149.52252303948626
+      },
+      {
+       "index": 1,
+       "left": 163.60266724368557,
+       "width": 135.40966948727146
+      },
+      {
+       "index": 2,
+       "left": 308.8379049941432,
+       "width": 148.63690911326557
+      },
+      {
+       "index": 3,
+       "left": 463.31420643487945,
+       "width": 98.33626163192093
+      }
+     ]
+    },
+    "dir": "rtl"
+   },
+   "expect": {
+    "travels": [
+     0,
+     -149.43341399310157,
+     -301.2822715565562,
+     -430.6082492566202
+    ],
+    "widths": [
+     149.52252303948626,
+     135.40966948727146,
+     148.63690911326557,
+     98.33626163192093
+    ]
+   },
+   "spec": "UI-501"
+  },
+  {
+   "fn": "thumb_travels_are_uniform",
+   "args": {
+    "travels": [
+     0,
+     -149.43341399310157,
+     -301.2822715565562,
+     -430.6082492566202
+    ]
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [
+     0,
+     -149.43341399310157,
+     -301.2822715565562,
+     -430.6082492566202
+    ],
+    "b": [
+     0,
+     -149.43341399310157,
+     -301.2822715565562,
+     -430.6082492566202
+    ]
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -149.43341399310157,
+     -301.2822715565562,
+     -430.6082492566202
+    ],
+    "progress": 0
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -149.43341399310157,
+     -301.2822715565562,
+     -430.6082492566202
+    ],
+    "progress": 0.25
+   },
+   "expect": -112.07506049482618,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -149.43341399310157,
+     -301.2822715565562,
+     -430.6082492566202
+    ],
+    "progress": 0.5
+   },
+   "expect": -225.3578427748289,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -149.43341399310157,
+     -301.2822715565562,
+     -430.6082492566202
+    ],
+    "progress": 0.75
+   },
+   "expect": -333.6137659815722,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -149.43341399310157,
+     -301.2822715565562,
+     -430.6082492566202
+    ],
+    "progress": 1
+   },
+   "expect": -430.6082492566202,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -149.43341399310157,
+     -301.2822715565562,
+     -430.6082492566202
+    ],
+    "progress": -0.5
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -149.43341399310157,
+     -301.2822715565562,
+     -430.6082492566202
+    ],
+    "progress": 1.5
+   },
+   "expect": -430.6082492566202,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    0,
+    "rtl"
+   ],
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    50,
+    "rtl"
+   ],
+   "expect": 50,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    -50,
+    "rtl"
+   ],
+   "expect": -50,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    1000,
+    "rtl"
+   ],
+   "expect": 1000,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "measure_thumb_travels",
+   "args": {
+    "measure": {
+     "root_client_width": 800,
+     "thumbs": [
+      {
+       "index": 0,
+       "left": 17.90723771089688,
+       "width": 91.77149088587612
+      }
+     ]
+    },
+    "dir": "ltr"
+   },
+   "expect": {
+    "travels": [
+     0
+    ],
+    "widths": [
+     91.77149088587612
+    ]
+   },
+   "spec": "UI-501"
+  },
+  {
+   "fn": "thumb_travels_are_uniform",
+   "args": {
+    "travels": [
+     0
+    ]
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [
+     0
+    ],
+    "b": [
+     0
+    ]
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0
+    ],
+    "progress": 0
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0
+    ],
+    "progress": 0.25
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0
+    ],
+    "progress": 0.5
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0
+    ],
+    "progress": 0.75
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0
+    ],
+    "progress": 1
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0
+    ],
+    "progress": -0.5
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0
+    ],
+    "progress": 1.5
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    0,
+    "ltr"
+   ],
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    50,
+    "ltr"
+   ],
+   "expect": -50,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    -50,
+    "ltr"
+   ],
+   "expect": 50,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    1000,
+    "ltr"
+   ],
+   "expect": -1000,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "measure_thumb_travels",
+   "args": {
+    "measure": {
+     "root_client_width": 800,
+     "thumbs": [
+      {
+       "index": 0,
+       "left": 17.90723771089688,
+       "width": 91.77149088587612
+      }
+     ]
+    },
+    "dir": "rtl"
+   },
+   "expect": {
+    "travels": [
+     0
+    ],
+    "widths": [
+     91.77149088587612
+    ]
+   },
+   "spec": "UI-501"
+  },
+  {
+   "fn": "thumb_travels_are_uniform",
+   "args": {
+    "travels": [
+     0
+    ]
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [
+     0
+    ],
+    "b": [
+     0
+    ]
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0
+    ],
+    "progress": 0
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0
+    ],
+    "progress": 0.25
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0
+    ],
+    "progress": 0.5
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0
+    ],
+    "progress": 0.75
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0
+    ],
+    "progress": 1
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0
+    ],
+    "progress": -0.5
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0
+    ],
+    "progress": 1.5
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    0,
+    "rtl"
+   ],
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    50,
+    "rtl"
+   ],
+   "expect": 50,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    -50,
+    "rtl"
+   ],
+   "expect": -50,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    1000,
+    "rtl"
+   ],
+   "expect": 1000,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "measure_thumb_travels",
+   "args": {
+    "measure": {
+     "root_client_width": 800,
+     "thumbs": [
+      {
+       "index": 0,
+       "left": 24.832234263885766,
+       "width": 72.18032332137227
+      },
+      {
+       "index": 1,
+       "left": 106.06745372759178,
+       "width": 69.03253968572244
+      },
+      {
+       "index": 2,
+       "left": 191.9393897021655,
+       "width": 137.58115202188492
+      },
+      {
+       "index": 3,
+       "left": 346.9596936949529,
+       "width": 119.88159791799262
+      }
+     ]
+    },
+    "dir": "ltr"
+   },
+   "expect": {
+    "travels": [
+     0,
+     79.6613276458811,
+     199.80756978853606,
+     345.9780967293773
+    ],
+    "widths": [
+     72.18032332137227,
+     69.03253968572244,
+     137.58115202188492,
+     119.88159791799262
+    ]
+   },
+   "spec": "UI-501"
+  },
+  {
+   "fn": "thumb_travels_are_uniform",
+   "args": {
+    "travels": [
+     0,
+     79.6613276458811,
+     199.80756978853606,
+     345.9780967293773
+    ]
+   },
+   "expect": false,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [
+     0,
+     79.6613276458811,
+     199.80756978853606,
+     345.9780967293773
+    ],
+    "b": [
+     0,
+     79.6613276458811,
+     199.80756978853606,
+     345.9780967293773
+    ]
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     79.6613276458811,
+     199.80756978853606,
+     345.9780967293773
+    ],
+    "progress": 0
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     79.6613276458811,
+     199.80756978853606,
+     345.9780967293773
+    ],
+    "progress": 0.25
+   },
+   "expect": 59.745995734410826,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     79.6613276458811,
+     199.80756978853606,
+     345.9780967293773
+    ],
+    "progress": 0.5
+   },
+   "expect": 139.73444871720858,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     79.6613276458811,
+     199.80756978853606,
+     345.9780967293773
+    ],
+    "progress": 0.75
+   },
+   "expect": 236.35020152374636,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     79.6613276458811,
+     199.80756978853606,
+     345.9780967293773
+    ],
+    "progress": 1
+   },
+   "expect": 345.9780967293773,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     79.6613276458811,
+     199.80756978853606,
+     345.9780967293773
+    ],
+    "progress": -0.5
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     79.6613276458811,
+     199.80756978853606,
+     345.9780967293773
+    ],
+    "progress": 1.5
+   },
+   "expect": 345.9780967293773,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    0,
+    "ltr"
+   ],
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    50,
+    "ltr"
+   ],
+   "expect": -50,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    -50,
+    "ltr"
+   ],
+   "expect": 50,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    1000,
+    "ltr"
+   ],
+   "expect": -1000,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "measure_thumb_travels",
+   "args": {
+    "measure": {
+     "root_client_width": 800,
+     "thumbs": [
+      {
+       "index": 0,
+       "left": 24.832234263885766,
+       "width": 72.18032332137227
+      },
+      {
+       "index": 1,
+       "left": 106.06745372759178,
+       "width": 69.03253968572244
+      },
+      {
+       "index": 2,
+       "left": 191.9393897021655,
+       "width": 137.58115202188492
+      },
+      {
+       "index": 3,
+       "left": 346.9596936949529,
+       "width": 119.88159791799262
+      }
+     ]
+    },
+    "dir": "rtl"
+   },
+   "expect": {
+    "travels": [
+     0,
+     -79.6613276458811,
+     -199.80756978853606,
+     -345.9780967293773
+    ],
+    "widths": [
+     72.18032332137227,
+     69.03253968572244,
+     137.58115202188492,
+     119.88159791799262
+    ]
+   },
+   "spec": "UI-501"
+  },
+  {
+   "fn": "thumb_travels_are_uniform",
+   "args": {
+    "travels": [
+     0,
+     -79.6613276458811,
+     -199.80756978853606,
+     -345.9780967293773
+    ]
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [
+     0,
+     -79.6613276458811,
+     -199.80756978853606,
+     -345.9780967293773
+    ],
+    "b": [
+     0,
+     -79.6613276458811,
+     -199.80756978853606,
+     -345.9780967293773
+    ]
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -79.6613276458811,
+     -199.80756978853606,
+     -345.9780967293773
+    ],
+    "progress": 0
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -79.6613276458811,
+     -199.80756978853606,
+     -345.9780967293773
+    ],
+    "progress": 0.25
+   },
+   "expect": -59.745995734410826,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -79.6613276458811,
+     -199.80756978853606,
+     -345.9780967293773
+    ],
+    "progress": 0.5
+   },
+   "expect": -139.73444871720858,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -79.6613276458811,
+     -199.80756978853606,
+     -345.9780967293773
+    ],
+    "progress": 0.75
+   },
+   "expect": -236.35020152374636,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -79.6613276458811,
+     -199.80756978853606,
+     -345.9780967293773
+    ],
+    "progress": 1
+   },
+   "expect": -345.9780967293773,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -79.6613276458811,
+     -199.80756978853606,
+     -345.9780967293773
+    ],
+    "progress": -0.5
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -79.6613276458811,
+     -199.80756978853606,
+     -345.9780967293773
+    ],
+    "progress": 1.5
+   },
+   "expect": -345.9780967293773,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    0,
+    "rtl"
+   ],
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    50,
+    "rtl"
+   ],
+   "expect": 50,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    -50,
+    "rtl"
+   ],
+   "expect": -50,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    1000,
+    "rtl"
+   ],
+   "expect": 1000,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "measure_thumb_travels",
+   "args": {
+    "measure": {
+     "root_client_width": 800,
+     "thumbs": [
+      {
+       "index": 0,
+       "left": 5.512071519624442,
+       "width": 79.17636542581022
+      },
+      {
+       "index": 1,
+       "left": 93.8300400832668,
+       "width": 56.2232880294323
+      },
+      {
+       "index": 2,
+       "left": 162.37472175620496,
+       "width": 143.6553597287275
+      },
+      {
+       "index": 3,
+       "left": 320.9117420122493,
+       "width": 64.25668047042564
+      },
+      {
+       "index": 4,
+       "left": 395.0870114204008,
+       "width": 140.95025257905945
+      }
+     ]
+    },
+    "dir": "ltr"
+   },
+   "expect": {
+    "travels": [
+     0,
+     76.84142986545339,
+     189.10214738803916,
+     307.9398280149326,
+     420.461883477401
+    ],
+    "widths": [
+     79.17636542581022,
+     56.2232880294323,
+     143.6553597287275,
+     64.25668047042564,
+     140.95025257905945
+    ]
+   },
+   "spec": "UI-501"
+  },
+  {
+   "fn": "thumb_travels_are_uniform",
+   "args": {
+    "travels": [
+     0,
+     76.84142986545339,
+     189.10214738803916,
+     307.9398280149326,
+     420.461883477401
+    ]
+   },
+   "expect": false,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [
+     0,
+     76.84142986545339,
+     189.10214738803916,
+     307.9398280149326,
+     420.461883477401
+    ],
+    "b": [
+     0,
+     76.84142986545339,
+     189.10214738803916,
+     307.9398280149326,
+     420.461883477401
+    ]
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     76.84142986545339,
+     189.10214738803916,
+     307.9398280149326,
+     420.461883477401
+    ],
+    "progress": 0
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     76.84142986545339,
+     189.10214738803916,
+     307.9398280149326,
+     420.461883477401
+    ],
+    "progress": 0.25
+   },
+   "expect": 76.84142986545339,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     76.84142986545339,
+     189.10214738803916,
+     307.9398280149326,
+     420.461883477401
+    ],
+    "progress": 0.5
+   },
+   "expect": 189.10214738803916,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     76.84142986545339,
+     189.10214738803916,
+     307.9398280149326,
+     420.461883477401
+    ],
+    "progress": 0.75
+   },
+   "expect": 307.9398280149326,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     76.84142986545339,
+     189.10214738803916,
+     307.9398280149326,
+     420.461883477401
+    ],
+    "progress": 1
+   },
+   "expect": 420.461883477401,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     76.84142986545339,
+     189.10214738803916,
+     307.9398280149326,
+     420.461883477401
+    ],
+    "progress": -0.5
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     76.84142986545339,
+     189.10214738803916,
+     307.9398280149326,
+     420.461883477401
+    ],
+    "progress": 1.5
+   },
+   "expect": 420.461883477401,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    0,
+    "ltr"
+   ],
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    50,
+    "ltr"
+   ],
+   "expect": -50,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    -50,
+    "ltr"
+   ],
+   "expect": 50,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    1000,
+    "ltr"
+   ],
+   "expect": -1000,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "measure_thumb_travels",
+   "args": {
+    "measure": {
+     "root_client_width": 800,
+     "thumbs": [
+      {
+       "index": 0,
+       "left": 5.512071519624442,
+       "width": 79.17636542581022
+      },
+      {
+       "index": 1,
+       "left": 93.8300400832668,
+       "width": 56.2232880294323
+      },
+      {
+       "index": 2,
+       "left": 162.37472175620496,
+       "width": 143.6553597287275
+      },
+      {
+       "index": 3,
+       "left": 320.9117420122493,
+       "width": 64.25668047042564
+      },
+      {
+       "index": 4,
+       "left": 395.0870114204008,
+       "width": 140.95025257905945
+      }
+     ]
+    },
+    "dir": "rtl"
+   },
+   "expect": {
+    "travels": [
+     0,
+     -76.84142986545339,
+     -189.10214738803916,
+     -307.9398280149326,
+     -420.461883477401
+    ],
+    "widths": [
+     79.17636542581022,
+     56.2232880294323,
+     143.6553597287275,
+     64.25668047042564,
+     140.95025257905945
+    ]
+   },
+   "spec": "UI-501"
+  },
+  {
+   "fn": "thumb_travels_are_uniform",
+   "args": {
+    "travels": [
+     0,
+     -76.84142986545339,
+     -189.10214738803916,
+     -307.9398280149326,
+     -420.461883477401
+    ]
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [
+     0,
+     -76.84142986545339,
+     -189.10214738803916,
+     -307.9398280149326,
+     -420.461883477401
+    ],
+    "b": [
+     0,
+     -76.84142986545339,
+     -189.10214738803916,
+     -307.9398280149326,
+     -420.461883477401
+    ]
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -76.84142986545339,
+     -189.10214738803916,
+     -307.9398280149326,
+     -420.461883477401
+    ],
+    "progress": 0
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -76.84142986545339,
+     -189.10214738803916,
+     -307.9398280149326,
+     -420.461883477401
+    ],
+    "progress": 0.25
+   },
+   "expect": -76.84142986545339,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -76.84142986545339,
+     -189.10214738803916,
+     -307.9398280149326,
+     -420.461883477401
+    ],
+    "progress": 0.5
+   },
+   "expect": -189.10214738803916,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -76.84142986545339,
+     -189.10214738803916,
+     -307.9398280149326,
+     -420.461883477401
+    ],
+    "progress": 0.75
+   },
+   "expect": -307.9398280149326,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -76.84142986545339,
+     -189.10214738803916,
+     -307.9398280149326,
+     -420.461883477401
+    ],
+    "progress": 1
+   },
+   "expect": -420.461883477401,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -76.84142986545339,
+     -189.10214738803916,
+     -307.9398280149326,
+     -420.461883477401
+    ],
+    "progress": -0.5
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -76.84142986545339,
+     -189.10214738803916,
+     -307.9398280149326,
+     -420.461883477401
+    ],
+    "progress": 1.5
+   },
+   "expect": -420.461883477401,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    0,
+    "rtl"
+   ],
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    50,
+    "rtl"
+   ],
+   "expect": 50,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    -50,
+    "rtl"
+   ],
+   "expect": -50,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    1000,
+    "rtl"
+   ],
+   "expect": 1000,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "measure_thumb_travels",
+   "args": {
+    "measure": {
+     "root_client_width": 800,
+     "thumbs": [
+      {
+       "index": 0,
+       "left": 25.647380319423974,
+       "width": 93.21328899823129
+      },
+      {
+       "index": 1,
+       "left": 134.25021328497678,
+       "width": 117.94160363031551
+      },
+      {
+       "index": 2,
+       "left": 264.5687378803268,
+       "width": 109.13578768959269
+      }
+     ]
+    },
+    "dir": "ltr"
+   },
+   "expect": {
+    "travels": [
+     0,
+     120.96699028159492,
+     246.88260690658353
+    ],
+    "widths": [
+     93.21328899823129,
+     117.94160363031551,
+     109.13578768959269
+    ]
+   },
+   "spec": "UI-501"
+  },
+  {
+   "fn": "thumb_travels_are_uniform",
+   "args": {
+    "travels": [
+     0,
+     120.96699028159492,
+     246.88260690658353
+    ]
+   },
+   "expect": false,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [
+     0,
+     120.96699028159492,
+     246.88260690658353
+    ],
+    "b": [
+     0,
+     120.96699028159492,
+     246.88260690658353
+    ]
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     120.96699028159492,
+     246.88260690658353
+    ],
+    "progress": 0
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     120.96699028159492,
+     246.88260690658353
+    ],
+    "progress": 0.25
+   },
+   "expect": 60.48349514079746,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     120.96699028159492,
+     246.88260690658353
+    ],
+    "progress": 0.5
+   },
+   "expect": 120.96699028159492,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     120.96699028159492,
+     246.88260690658353
+    ],
+    "progress": 0.75
+   },
+   "expect": 183.92479859408922,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     120.96699028159492,
+     246.88260690658353
+    ],
+    "progress": 1
+   },
+   "expect": 246.88260690658353,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     120.96699028159492,
+     246.88260690658353
+    ],
+    "progress": -0.5
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     120.96699028159492,
+     246.88260690658353
+    ],
+    "progress": 1.5
+   },
+   "expect": 246.88260690658353,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    0,
+    "ltr"
+   ],
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    50,
+    "ltr"
+   ],
+   "expect": -50,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    -50,
+    "ltr"
+   ],
+   "expect": 50,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    1000,
+    "ltr"
+   ],
+   "expect": -1000,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "measure_thumb_travels",
+   "args": {
+    "measure": {
+     "root_client_width": 800,
+     "thumbs": [
+      {
+       "index": 0,
+       "left": 25.647380319423974,
+       "width": 93.21328899823129
+      },
+      {
+       "index": 1,
+       "left": 134.25021328497678,
+       "width": 117.94160363031551
+      },
+      {
+       "index": 2,
+       "left": 264.5687378803268,
+       "width": 109.13578768959269
+      }
+     ]
+    },
+    "dir": "rtl"
+   },
+   "expect": {
+    "travels": [
+     0,
+     -120.96699028159492,
+     -246.88260690658353
+    ],
+    "widths": [
+     93.21328899823129,
+     117.94160363031551,
+     109.13578768959269
+    ]
+   },
+   "spec": "UI-501"
+  },
+  {
+   "fn": "thumb_travels_are_uniform",
+   "args": {
+    "travels": [
+     0,
+     -120.96699028159492,
+     -246.88260690658353
+    ]
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [
+     0,
+     -120.96699028159492,
+     -246.88260690658353
+    ],
+    "b": [
+     0,
+     -120.96699028159492,
+     -246.88260690658353
+    ]
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -120.96699028159492,
+     -246.88260690658353
+    ],
+    "progress": 0
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -120.96699028159492,
+     -246.88260690658353
+    ],
+    "progress": 0.25
+   },
+   "expect": -60.48349514079746,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -120.96699028159492,
+     -246.88260690658353
+    ],
+    "progress": 0.5
+   },
+   "expect": -120.96699028159492,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -120.96699028159492,
+     -246.88260690658353
+    ],
+    "progress": 0.75
+   },
+   "expect": -183.92479859408922,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -120.96699028159492,
+     -246.88260690658353
+    ],
+    "progress": 1
+   },
+   "expect": -246.88260690658353,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -120.96699028159492,
+     -246.88260690658353
+    ],
+    "progress": -0.5
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -120.96699028159492,
+     -246.88260690658353
+    ],
+    "progress": 1.5
+   },
+   "expect": -246.88260690658353,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    0,
+    "rtl"
+   ],
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    50,
+    "rtl"
+   ],
+   "expect": 50,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    -50,
+    "rtl"
+   ],
+   "expect": -50,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    1000,
+    "rtl"
+   ],
+   "expect": 1000,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "measure_thumb_travels",
+   "args": {
+    "measure": {
+     "root_client_width": 800,
+     "thumbs": [
+      {
+       "index": 0,
+       "left": 2.066420540213585,
+       "width": 45.997249020729214
+      },
+      {
+       "index": 1,
+       "left": 54.80027312529273,
+       "width": 87.81274383654818
+      }
+     ]
+    },
+    "dir": "ltr"
+   },
+   "expect": {
+    "travels": [
+     0,
+     73.64159999298863
+    ],
+    "widths": [
+     45.997249020729214,
+     87.81274383654818
+    ]
+   },
+   "spec": "UI-501"
+  },
+  {
+   "fn": "thumb_travels_are_uniform",
+   "args": {
+    "travels": [
+     0,
+     73.64159999298863
+    ]
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [
+     0,
+     73.64159999298863
+    ],
+    "b": [
+     0,
+     73.64159999298863
+    ]
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     73.64159999298863
+    ],
+    "progress": 0
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     73.64159999298863
+    ],
+    "progress": 0.25
+   },
+   "expect": 18.410399998247158,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     73.64159999298863
+    ],
+    "progress": 0.5
+   },
+   "expect": 36.820799996494316,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     73.64159999298863
+    ],
+    "progress": 0.75
+   },
+   "expect": 55.23119999474147,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     73.64159999298863
+    ],
+    "progress": 1
+   },
+   "expect": 73.64159999298863,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     73.64159999298863
+    ],
+    "progress": -0.5
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     73.64159999298863
+    ],
+    "progress": 1.5
+   },
+   "expect": 73.64159999298863,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    0,
+    "ltr"
+   ],
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    50,
+    "ltr"
+   ],
+   "expect": -50,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    -50,
+    "ltr"
+   ],
+   "expect": 50,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    1000,
+    "ltr"
+   ],
+   "expect": -1000,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "measure_thumb_travels",
+   "args": {
+    "measure": {
+     "root_client_width": 800,
+     "thumbs": [
+      {
+       "index": 0,
+       "left": 2.066420540213585,
+       "width": 45.997249020729214
+      },
+      {
+       "index": 1,
+       "left": 54.80027312529273,
+       "width": 87.81274383654818
+      }
+     ]
+    },
+    "dir": "rtl"
+   },
+   "expect": {
+    "travels": [
+     0,
+     -73.64159999298863
+    ],
+    "widths": [
+     45.997249020729214,
+     87.81274383654818
+    ]
+   },
+   "spec": "UI-501"
+  },
+  {
+   "fn": "thumb_travels_are_uniform",
+   "args": {
+    "travels": [
+     0,
+     -73.64159999298863
+    ]
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [
+     0,
+     -73.64159999298863
+    ],
+    "b": [
+     0,
+     -73.64159999298863
+    ]
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -73.64159999298863
+    ],
+    "progress": 0
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -73.64159999298863
+    ],
+    "progress": 0.25
+   },
+   "expect": -18.410399998247158,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -73.64159999298863
+    ],
+    "progress": 0.5
+   },
+   "expect": -36.820799996494316,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -73.64159999298863
+    ],
+    "progress": 0.75
+   },
+   "expect": -55.23119999474147,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -73.64159999298863
+    ],
+    "progress": 1
+   },
+   "expect": -73.64159999298863,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -73.64159999298863
+    ],
+    "progress": -0.5
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [
+     0,
+     -73.64159999298863
+    ],
+    "progress": 1.5
+   },
+   "expect": -73.64159999298863,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    0,
+    "rtl"
+   ],
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    50,
+    "rtl"
+   ],
+   "expect": 50,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    -50,
+    "rtl"
+   ],
+   "expect": -50,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    1000,
+    "rtl"
+   ],
+   "expect": 1000,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "measure_thumb_travels",
+   "args": {
+    "measure": {
+     "root_client_width": 800,
+     "thumbs": []
+    },
+    "dir": "ltr"
+   },
+   "expect": {
+    "travels": [],
+    "widths": []
+   },
+   "spec": "UI-501"
+  },
+  {
+   "fn": "thumb_travels_are_uniform",
+   "args": {
+    "travels": []
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [],
+    "b": []
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [],
+    "progress": 0
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [],
+    "progress": 0.25
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [],
+    "progress": 0.5
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [],
+    "progress": 0.75
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [],
+    "progress": 1
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [],
+    "progress": -0.5
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [],
+    "progress": 1.5
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    0,
+    "ltr"
+   ],
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    50,
+    "ltr"
+   ],
+   "expect": -50,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    -50,
+    "ltr"
+   ],
+   "expect": 50,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    1000,
+    "ltr"
+   ],
+   "expect": -1000,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "measure_thumb_travels",
+   "args": {
+    "measure": {
+     "root_client_width": 800,
+     "thumbs": []
+    },
+    "dir": "rtl"
+   },
+   "expect": {
+    "travels": [],
+    "widths": []
+   },
+   "spec": "UI-501"
+  },
+  {
+   "fn": "thumb_travels_are_uniform",
+   "args": {
+    "travels": []
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [],
+    "b": []
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [],
+    "progress": 0
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [],
+    "progress": 0.25
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [],
+    "progress": 0.5
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [],
+    "progress": 0.75
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [],
+    "progress": 1
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [],
+    "progress": -0.5
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travel_at_progress",
+   "args": {
+    "travels": [],
+    "progress": 1.5
+   },
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    0,
+    "rtl"
+   ],
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    50,
+    "rtl"
+   ],
+   "expect": 50,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    -50,
+    "rtl"
+   ],
+   "expect": -50,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "track_translate_x",
+   "args": [
+    1000,
+    "rtl"
+   ],
+   "expect": 1000,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "thumb_travels_are_uniform",
+   "args": {
+    "travels": [
+     0,
+     100,
+     200,
+     200.9
+    ]
+   },
+   "expect": false,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [
+     0,
+     100,
+     200,
+     200.9
+    ],
+    "b": [
+     0,
+     100,
+     200,
+     200.9
+    ]
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [
+     0,
+     100,
+     200,
+     200.9
+    ],
+    "b": [
+     0,
+     100,
+     200,
+     201
+    ]
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [
+     0,
+     100,
+     200,
+     200.9
+    ],
+    "b": [
+     0,
+     -100,
+     -200
+    ]
+   },
+   "expect": false,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [
+     0,
+     100,
+     200,
+     200.9
+    ],
+    "b": [
+     10
+    ]
+   },
+   "expect": false,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [
+     0,
+     100,
+     200,
+     200.9
+    ],
+    "b": []
+   },
+   "expect": false,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [
+     0,
+     100,
+     200,
+     200.9
+    ],
+    "b": [
+     0,
+     0.4
+    ]
+   },
+   "expect": false,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_are_uniform",
+   "args": {
+    "travels": [
+     0,
+     100,
+     200,
+     201
+    ]
+   },
+   "expect": false,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [
+     0,
+     100,
+     200,
+     201
+    ],
+    "b": [
+     0,
+     100,
+     200,
+     200.9
+    ]
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [
+     0,
+     100,
+     200,
+     201
+    ],
+    "b": [
+     0,
+     100,
+     200,
+     201
+    ]
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [
+     0,
+     100,
+     200,
+     201
+    ],
+    "b": [
+     0,
+     -100,
+     -200
+    ]
+   },
+   "expect": false,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [
+     0,
+     100,
+     200,
+     201
+    ],
+    "b": [
+     10
+    ]
+   },
+   "expect": false,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [
+     0,
+     100,
+     200,
+     201
+    ],
+    "b": []
+   },
+   "expect": false,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [
+     0,
+     100,
+     200,
+     201
+    ],
+    "b": [
+     0,
+     0.4
+    ]
+   },
+   "expect": false,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_are_uniform",
+   "args": {
+    "travels": [
+     0,
+     -100,
+     -200
+    ]
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [
+     0,
+     -100,
+     -200
+    ],
+    "b": [
+     0,
+     100,
+     200,
+     200.9
+    ]
+   },
+   "expect": false,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [
+     0,
+     -100,
+     -200
+    ],
+    "b": [
+     0,
+     100,
+     200,
+     201
+    ]
+   },
+   "expect": false,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [
+     0,
+     -100,
+     -200
+    ],
+    "b": [
+     0,
+     -100,
+     -200
+    ]
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [
+     0,
+     -100,
+     -200
+    ],
+    "b": [
+     10
+    ]
+   },
+   "expect": false,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [
+     0,
+     -100,
+     -200
+    ],
+    "b": []
+   },
+   "expect": false,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [
+     0,
+     -100,
+     -200
+    ],
+    "b": [
+     0,
+     0.4
+    ]
+   },
+   "expect": false,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_are_uniform",
+   "args": {
+    "travels": [
+     10
+    ]
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [
+     10
+    ],
+    "b": [
+     0,
+     100,
+     200,
+     200.9
+    ]
+   },
+   "expect": false,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [
+     10
+    ],
+    "b": [
+     0,
+     100,
+     200,
+     201
+    ]
+   },
+   "expect": false,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [
+     10
+    ],
+    "b": [
+     0,
+     -100,
+     -200
+    ]
+   },
+   "expect": false,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [
+     10
+    ],
+    "b": [
+     10
+    ]
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [
+     10
+    ],
+    "b": []
+   },
+   "expect": false,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [
+     10
+    ],
+    "b": [
+     0,
+     0.4
+    ]
+   },
+   "expect": false,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_are_uniform",
+   "args": {
+    "travels": []
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [],
+    "b": [
+     0,
+     100,
+     200,
+     200.9
+    ]
+   },
+   "expect": false,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [],
+    "b": [
+     0,
+     100,
+     200,
+     201
+    ]
+   },
+   "expect": false,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [],
+    "b": [
+     0,
+     -100,
+     -200
+    ]
+   },
+   "expect": false,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [],
+    "b": [
+     10
+    ]
+   },
+   "expect": false,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [],
+    "b": []
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [],
+    "b": [
+     0,
+     0.4
+    ]
+   },
+   "expect": false,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_are_uniform",
+   "args": {
+    "travels": [
+     0,
+     0.4
+    ]
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [
+     0,
+     0.4
+    ],
+    "b": [
+     0,
+     100,
+     200,
+     200.9
+    ]
+   },
+   "expect": false,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [
+     0,
+     0.4
+    ],
+    "b": [
+     0,
+     100,
+     200,
+     201
+    ]
+   },
+   "expect": false,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [
+     0,
+     0.4
+    ],
+    "b": [
+     0,
+     -100,
+     -200
+    ]
+   },
+   "expect": false,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [
+     0,
+     0.4
+    ],
+    "b": [
+     10
+    ]
+   },
+   "expect": false,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [
+     0,
+     0.4
+    ],
+    "b": []
+   },
+   "expect": false,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "thumb_travels_equal",
+   "args": {
+    "a": [
+     0,
+     0.4
+    ],
+    "b": [
+     0,
+     0.4
+    ]
+   },
+   "expect": true,
+   "spec": "UI-504"
+  },
+  {
+   "fn": "midline_padding",
+   "args": {
+    "root_client_width": 800,
+    "widths": [
+     72,
+     72,
+     72
+    ]
+   },
+   "expect": [
+    364,
+    364
+   ],
+   "spec": "UI-503"
+  },
+  {
+   "fn": "midline_padding",
+   "args": {
+    "root_client_width": 800,
+    "widths": [
+     60,
+     80
+    ]
+   },
+   "expect": [
+    370,
+    360
+   ],
+   "spec": "UI-503"
+  },
+  {
+   "fn": "midline_padding",
+   "args": {
+    "root_client_width": 100,
+    "widths": [
+     200
+    ]
+   },
+   "expect": [
+    0,
+    0
+   ],
+   "spec": "UI-503"
+  },
+  {
+   "fn": "midline_padding",
+   "args": {
+    "root_client_width": 800,
+    "widths": []
+   },
+   "expect": null,
+   "spec": "UI-503"
+  },
+  {
+   "fn": "midline_padding",
+   "args": {
+    "root_client_width": 800,
+    "widths": [
+     0,
+     72
+    ]
+   },
+   "expect": null,
+   "spec": "UI-503"
+  },
+  {
+   "fn": "midline_padding",
+   "args": {
+    "root_client_width": 320,
+    "widths": [
+     40
+    ]
+   },
+   "expect": [
+    140,
+    140
+   ],
+   "spec": "UI-503"
+  },
+  {
+   "fn": "midline_padding",
+   "args": {
+    "root_client_width": 320,
+    "widths": [
+     80,
+     40,
+     80
+    ]
+   },
+   "expect": [
+    120,
+    120
+   ],
+   "spec": "UI-503"
+  }
+ ]
+}

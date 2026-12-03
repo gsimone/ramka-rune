@@ -1,0 +1,1052 @@
+{
+ "module": "zoom_session",
+ "source": "reference/ramka",
+ "cases": [
+  {
+   "fn": "scenario",
+   "args": {
+    "name": "discrete-in-out",
+    "min_zoom": 1,
+    "max_zoom": 8,
+    "zoom_step": 2,
+    "reduced_motion": false,
+    "layout": null,
+    "ops": [
+     {
+      "op": "zoom_in"
+     },
+     {
+      "op": "frame",
+      "t": 0
+     },
+     {
+      "op": "frame",
+      "t": 75
+     },
+     {
+      "op": "zoom_in"
+     },
+     {
+      "op": "frame",
+      "t": 100
+     },
+     {
+      "op": "frame",
+      "t": 200
+     },
+     {
+      "op": "frame",
+      "t": 375
+     },
+     {
+      "op": "frame",
+      "t": 500
+     }
+    ]
+   },
+   "expect": {
+    "samples": [
+     {
+      "phase": "discrete",
+      "pose": {
+       "zoom": 2,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 2,
+      "live_zoom": 1,
+      "discrete": true,
+      "settling": false
+     },
+     {
+      "phase": "discrete",
+      "pose": {
+       "zoom": 2,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 2,
+      "live_zoom": 1,
+      "discrete": true,
+      "settling": false
+     },
+     {
+      "phase": "discrete",
+      "pose": {
+       "zoom": 2,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 2,
+      "live_zoom": 1.1294883035109393,
+      "discrete": true,
+      "settling": false
+     },
+     {
+      "phase": "discrete",
+      "pose": {
+       "zoom": 4,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 4,
+      "live_zoom": 1.1294883035109393,
+      "discrete": true,
+      "settling": false
+     },
+     {
+      "phase": "discrete",
+      "pose": {
+       "zoom": 4,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 4,
+      "live_zoom": 1.2568267203256605,
+      "discrete": true,
+      "settling": false
+     },
+     {
+      "phase": "discrete",
+      "pose": {
+       "zoom": 4,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 4,
+      "live_zoom": 2.350455077356286,
+      "discrete": true,
+      "settling": false
+     },
+     {
+      "phase": "idle",
+      "pose": {
+       "zoom": 4,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 4,
+      "live_zoom": null,
+      "discrete": false,
+      "settling": false
+     },
+     {
+      "phase": "idle",
+      "pose": {
+       "zoom": 4,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 4,
+      "live_zoom": null,
+      "discrete": false,
+      "settling": false
+     }
+    ]
+   },
+   "spec": "GES-500"
+  },
+  {
+   "fn": "scenario",
+   "args": {
+    "name": "discrete-out",
+    "min_zoom": 1,
+    "max_zoom": 8,
+    "zoom_step": 2,
+    "reduced_motion": false,
+    "layout": null,
+    "ops": [
+     {
+      "op": "zoom_in"
+     },
+     {
+      "op": "frame",
+      "t": 150
+     },
+     {
+      "op": "zoom_out"
+     },
+     {
+      "op": "frame",
+      "t": 160
+     },
+     {
+      "op": "frame",
+      "t": 300
+     },
+     {
+      "op": "frame",
+      "t": 450
+     }
+    ]
+   },
+   "expect": {
+    "samples": [
+     {
+      "phase": "discrete",
+      "pose": {
+       "zoom": 2,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 2,
+      "live_zoom": 1,
+      "discrete": true,
+      "settling": false
+     },
+     {
+      "phase": "discrete",
+      "pose": {
+       "zoom": 2,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 2,
+      "live_zoom": 1.5,
+      "discrete": true,
+      "settling": false
+     },
+     {
+      "phase": "discrete",
+      "pose": {
+       "zoom": 1,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 1,
+      "live_zoom": 1.5,
+      "discrete": true,
+      "settling": false
+     },
+     {
+      "phase": "discrete",
+      "pose": {
+       "zoom": 1,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 1,
+      "live_zoom": 1.551693589328409,
+      "discrete": true,
+      "settling": false
+     },
+     {
+      "phase": "discrete",
+      "pose": {
+       "zoom": 1,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 1,
+      "live_zoom": 1.4651110612519629,
+      "discrete": true,
+      "settling": false
+     },
+     {
+      "phase": "idle",
+      "pose": {
+       "zoom": 1,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 1,
+      "live_zoom": null,
+      "discrete": false,
+      "settling": false
+     }
+    ]
+   },
+   "spec": "GES-500"
+  },
+  {
+   "fn": "scenario",
+   "args": {
+    "name": "reduced-motion",
+    "min_zoom": 1,
+    "max_zoom": 8,
+    "zoom_step": 2,
+    "reduced_motion": true,
+    "layout": null,
+    "ops": [
+     {
+      "op": "zoom_in"
+     },
+     {
+      "op": "zoom_out"
+     },
+     {
+      "op": "frame",
+      "t": 0
+     }
+    ]
+   },
+   "expect": {
+    "samples": [
+     {
+      "phase": "idle",
+      "pose": {
+       "zoom": 2,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 2,
+      "live_zoom": null,
+      "discrete": false,
+      "settling": false
+     },
+     {
+      "phase": "idle",
+      "pose": {
+       "zoom": 1,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 1,
+      "live_zoom": null,
+      "discrete": false,
+      "settling": false
+     },
+     {
+      "phase": "idle",
+      "pose": {
+       "zoom": 1,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 1,
+      "live_zoom": null,
+      "discrete": false,
+      "settling": false
+     }
+    ]
+   },
+   "spec": "GES-500"
+  },
+  {
+   "fn": "scenario",
+   "args": {
+    "name": "pinch-pan-overflow",
+    "min_zoom": 1,
+    "max_zoom": 8,
+    "zoom_step": 2,
+    "reduced_motion": true,
+    "layout": {
+     "stage": {
+      "left": 0,
+      "top": 0,
+      "width": 400,
+      "height": 400,
+      "right": 400,
+      "bottom": 400
+     },
+     "viewport": {
+      "left": 0,
+      "top": 0,
+      "width": 400,
+      "height": 400,
+      "right": 400,
+      "bottom": 400
+     },
+     "content_width": 400,
+     "content_height": 400
+    },
+    "ops": [
+     {
+      "op": "change_zoom",
+      "target": 2,
+      "rapid": true
+     },
+     {
+      "op": "apply_pinch_pan",
+      "target": 2,
+      "origin": {
+       "zoom": 2,
+       "offset_x": 0,
+       "offset_y": 0,
+       "cx": 0,
+       "cy": 0
+      },
+      "centroid": {
+       "x": 60,
+       "y": 0
+      },
+      "overflow_axes_only": true
+     },
+     {
+      "op": "apply_pinch_pan",
+      "target": 4,
+      "origin": {
+       "zoom": 2,
+       "offset_x": 0,
+       "offset_y": 0,
+       "cx": 0,
+       "cy": 0
+      },
+      "centroid": {
+       "x": 40,
+       "y": 0
+      },
+      "overflow_axes_only": true
+     },
+     {
+      "op": "change_zoom",
+      "target": 1,
+      "rapid": true
+     },
+     {
+      "op": "apply_pinch_pan",
+      "target": 1,
+      "origin": {
+       "zoom": 1,
+       "offset_x": 0,
+       "offset_y": 0,
+       "cx": 0,
+       "cy": 0
+      },
+      "centroid": {
+       "x": 80,
+       "y": 40
+      },
+      "overflow_axes_only": true
+     }
+    ]
+   },
+   "expect": {
+    "samples": [
+     {
+      "phase": "idle",
+      "pose": {
+       "zoom": 2,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 2,
+      "live_zoom": null,
+      "discrete": false,
+      "settling": false
+     },
+     {
+      "phase": "idle",
+      "pose": {
+       "zoom": 2,
+       "offset_x": 30,
+       "offset_y": 0
+      },
+      "zoom": 2,
+      "live_zoom": null,
+      "discrete": false,
+      "settling": false
+     },
+     {
+      "phase": "idle",
+      "pose": {
+       "zoom": 4,
+       "offset_x": 10,
+       "offset_y": 0
+      },
+      "zoom": 4,
+      "live_zoom": null,
+      "discrete": false,
+      "settling": false
+     },
+     {
+      "phase": "idle",
+      "pose": {
+       "zoom": 1,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 1,
+      "live_zoom": null,
+      "discrete": false,
+      "settling": false
+     },
+     {
+      "phase": "idle",
+      "pose": {
+       "zoom": 1,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 1,
+      "live_zoom": null,
+      "discrete": false,
+      "settling": false
+     }
+    ]
+   },
+   "spec": "GES-500"
+  },
+  {
+   "fn": "scenario",
+   "args": {
+    "name": "pinch-asym-centered",
+    "min_zoom": 1,
+    "max_zoom": 8,
+    "zoom_step": 2,
+    "reduced_motion": true,
+    "layout": {
+     "stage": {
+      "left": 0,
+      "top": 0,
+      "width": 400,
+      "height": 360,
+      "right": 400,
+      "bottom": 360
+     },
+     "viewport": {
+      "left": 0,
+      "top": 0,
+      "width": 400,
+      "height": 400,
+      "right": 400,
+      "bottom": 400
+     },
+     "content_width": 200,
+     "content_height": 200
+    },
+    "ops": [
+     {
+      "op": "change_zoom",
+      "target": 1,
+      "rapid": true
+     },
+     {
+      "op": "apply_pinch_pan",
+      "target": 1.5,
+      "origin": {
+       "zoom": 1,
+       "offset_x": 0,
+       "offset_y": 0,
+       "cx": 0,
+       "cy": 0
+      },
+      "centroid": {
+       "x": 0,
+       "y": 0
+      },
+      "overflow_axes_only": true
+     },
+     {
+      "op": "apply_pinch_pan",
+      "target": 2,
+      "origin": {
+       "zoom": 1,
+       "offset_x": 0,
+       "offset_y": 0,
+       "cx": 0,
+       "cy": 0
+      },
+      "centroid": {
+       "x": 0,
+       "y": 0
+      },
+      "overflow_axes_only": true
+     },
+     {
+      "op": "apply_pinch_pan",
+      "target": 2.5,
+      "origin": {
+       "zoom": 1,
+       "offset_x": 0,
+       "offset_y": 0,
+       "cx": 0,
+       "cy": 0
+      },
+      "centroid": {
+       "x": 0,
+       "y": 0
+      },
+      "overflow_axes_only": true
+     }
+    ]
+   },
+   "expect": {
+    "samples": [
+     {
+      "phase": "idle",
+      "pose": {
+       "zoom": 1,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 1,
+      "live_zoom": null,
+      "discrete": false,
+      "settling": false
+     },
+     {
+      "phase": "idle",
+      "pose": {
+       "zoom": 1.5,
+       "offset_x": 0,
+       "offset_y": 5
+      },
+      "zoom": 1.5,
+      "live_zoom": null,
+      "discrete": false,
+      "settling": false
+     },
+     {
+      "phase": "idle",
+      "pose": {
+       "zoom": 2,
+       "offset_x": 0,
+       "offset_y": 10
+      },
+      "zoom": 2,
+      "live_zoom": null,
+      "discrete": false,
+      "settling": false
+     },
+     {
+      "phase": "idle",
+      "pose": {
+       "zoom": 2.5,
+       "offset_x": 0,
+       "offset_y": 10
+      },
+      "zoom": 2.5,
+      "live_zoom": null,
+      "discrete": false,
+      "settling": false
+     }
+    ]
+   },
+   "spec": "GES-500"
+  },
+  {
+   "fn": "scenario",
+   "args": {
+    "name": "pinch-asym-offcenter",
+    "min_zoom": 1,
+    "max_zoom": 8,
+    "zoom_step": 2,
+    "reduced_motion": true,
+    "layout": {
+     "stage": {
+      "left": 0,
+      "top": 0,
+      "width": 400,
+      "height": 360,
+      "right": 400,
+      "bottom": 360
+     },
+     "viewport": {
+      "left": 0,
+      "top": 0,
+      "width": 400,
+      "height": 400,
+      "right": 400,
+      "bottom": 400
+     },
+     "content_width": 200,
+     "content_height": 200
+    },
+    "ops": [
+     {
+      "op": "apply_pinch_pan",
+      "target": 2,
+      "origin": {
+       "zoom": 1,
+       "offset_x": 0,
+       "offset_y": 0,
+       "cx": 0,
+       "cy": 40
+      },
+      "centroid": {
+       "x": 0,
+       "y": 40
+      },
+      "overflow_axes_only": true
+     },
+     {
+      "op": "apply_pinch_pan",
+      "target": 2.5,
+      "origin": {
+       "zoom": 1,
+       "offset_x": 0,
+       "offset_y": 0,
+       "cx": 0,
+       "cy": 40
+      },
+      "centroid": {
+       "x": 0,
+       "y": 40
+      },
+      "overflow_axes_only": true
+     }
+    ]
+   },
+   "expect": {
+    "samples": [
+     {
+      "phase": "idle",
+      "pose": {
+       "zoom": 2,
+       "offset_x": 0,
+       "offset_y": 10
+      },
+      "zoom": 2,
+      "live_zoom": null,
+      "discrete": false,
+      "settling": false
+     },
+     {
+      "phase": "idle",
+      "pose": {
+       "zoom": 2.5,
+       "offset_x": 0,
+       "offset_y": 6
+      },
+      "zoom": 2.5,
+      "live_zoom": null,
+      "discrete": false,
+      "settling": false
+     }
+    ]
+   },
+   "spec": "GES-500"
+  },
+  {
+   "fn": "scenario",
+   "args": {
+    "name": "pinch-asym-rebase-reset",
+    "min_zoom": 1,
+    "max_zoom": 8,
+    "zoom_step": 2,
+    "reduced_motion": true,
+    "layout": {
+     "stage": {
+      "left": 0,
+      "top": 0,
+      "width": 400,
+      "height": 360,
+      "right": 400,
+      "bottom": 360
+     },
+     "viewport": {
+      "left": 0,
+      "top": 0,
+      "width": 400,
+      "height": 400,
+      "right": 400,
+      "bottom": 400
+     },
+     "content_width": 200,
+     "content_height": 200
+    },
+    "ops": [
+     {
+      "op": "apply_pinch_pan",
+      "target": 2,
+      "origin": {
+       "zoom": 1,
+       "offset_x": 0,
+       "offset_y": 0,
+       "cx": 0,
+       "cy": 0
+      },
+      "centroid": {
+       "x": 0,
+       "y": 0
+      },
+      "overflow_axes_only": true
+     },
+     {
+      "op": "set_dragging",
+      "value": true
+     },
+     {
+      "op": "replace_pose",
+      "pose": {
+       "zoom": 2.5,
+       "offset_x": 0,
+       "offset_y": 0
+      }
+     },
+     {
+      "op": "apply_pinch_pan",
+      "target": 2.5,
+      "origin": {
+       "zoom": 2.5,
+       "offset_x": 0,
+       "offset_y": 0,
+       "cx": 0,
+       "cy": 0
+      },
+      "centroid": {
+       "x": 0,
+       "y": 0
+      },
+      "overflow_axes_only": true
+     }
+    ]
+   },
+   "expect": {
+    "samples": [
+     {
+      "phase": "idle",
+      "pose": {
+       "zoom": 2,
+       "offset_x": 0,
+       "offset_y": 10
+      },
+      "zoom": 2,
+      "live_zoom": null,
+      "discrete": false,
+      "settling": false
+     },
+     {
+      "phase": "tracking",
+      "pose": {
+       "zoom": 2,
+       "offset_x": 0,
+       "offset_y": 10
+      },
+      "zoom": 2,
+      "live_zoom": null,
+      "discrete": false,
+      "settling": false
+     },
+     {
+      "phase": "idle",
+      "pose": {
+       "zoom": 2.5,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 2.5,
+      "live_zoom": null,
+      "discrete": false,
+      "settling": false
+     },
+     {
+      "phase": "idle",
+      "pose": {
+       "zoom": 2.5,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 2.5,
+      "live_zoom": null,
+      "discrete": false,
+      "settling": false
+     }
+    ]
+   },
+   "spec": "GES-500"
+  },
+  {
+   "fn": "scenario",
+   "args": {
+    "name": "change-offsets-overflow",
+    "min_zoom": 1,
+    "max_zoom": 8,
+    "zoom_step": 2,
+    "reduced_motion": true,
+    "layout": {
+     "stage": {
+      "left": 0,
+      "top": 0,
+      "width": 400,
+      "height": 400,
+      "right": 400,
+      "bottom": 400
+     },
+     "viewport": {
+      "left": 0,
+      "top": 0,
+      "width": 400,
+      "height": 400,
+      "right": 400,
+      "bottom": 400
+     },
+     "content_width": 400,
+     "content_height": 400
+    },
+    "ops": [
+     {
+      "op": "change_zoom",
+      "target": 2,
+      "rapid": true
+     },
+     {
+      "op": "set_dragging",
+      "value": true
+     },
+     {
+      "op": "change_offsets",
+      "dx": 30,
+      "dy": -20,
+      "overscroll": false,
+      "overflow_axes_only": false
+     },
+     {
+      "op": "change_offsets",
+      "dx": 500,
+      "dy": 500,
+      "overscroll": false,
+      "overflow_axes_only": false
+     }
+    ]
+   },
+   "expect": {
+    "samples": [
+     {
+      "phase": "idle",
+      "pose": {
+       "zoom": 2,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 2,
+      "live_zoom": null,
+      "discrete": false,
+      "settling": false
+     },
+     {
+      "phase": "tracking",
+      "pose": {
+       "zoom": 2,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 2,
+      "live_zoom": null,
+      "discrete": false,
+      "settling": false
+     },
+     {
+      "phase": "tracking",
+      "pose": {
+       "zoom": 2,
+       "offset_x": -30,
+       "offset_y": 20
+      },
+      "zoom": 2,
+      "live_zoom": null,
+      "discrete": false,
+      "settling": false
+     },
+     {
+      "phase": "tracking",
+      "pose": {
+       "zoom": 2,
+       "offset_x": -100,
+       "offset_y": -100
+      },
+      "zoom": 2,
+      "live_zoom": null,
+      "discrete": false,
+      "settling": false
+     }
+    ]
+   },
+   "spec": "GES-500"
+  },
+  {
+   "fn": "scenario",
+   "args": {
+    "name": "pan-by",
+    "min_zoom": 1,
+    "max_zoom": 8,
+    "zoom_step": 2,
+    "reduced_motion": true,
+    "layout": {
+     "stage": {
+      "left": 0,
+      "top": 0,
+      "width": 400,
+      "height": 400,
+      "right": 400,
+      "bottom": 400
+     },
+     "viewport": {
+      "left": 0,
+      "top": 0,
+      "width": 400,
+      "height": 400,
+      "right": 400,
+      "bottom": 400
+     },
+     "content_width": 400,
+     "content_height": 400
+    },
+    "ops": [
+     {
+      "op": "change_zoom",
+      "target": 2,
+      "rapid": true
+     },
+     {
+      "op": "set_dragging",
+      "value": true
+     },
+     {
+      "op": "pan_by",
+      "dx": 20,
+      "dy": 0
+     },
+     {
+      "op": "frame",
+      "t": 16
+     }
+    ]
+   },
+   "expect": {
+    "samples": [
+     {
+      "phase": "idle",
+      "pose": {
+       "zoom": 2,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 2,
+      "live_zoom": null,
+      "discrete": false,
+      "settling": false
+     },
+     {
+      "phase": "tracking",
+      "pose": {
+       "zoom": 2,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 2,
+      "live_zoom": null,
+      "discrete": false,
+      "settling": false
+     },
+     {
+      "phase": "tracking",
+      "pose": {
+       "zoom": 2,
+       "offset_x": -20,
+       "offset_y": 0
+      },
+      "zoom": 2,
+      "live_zoom": null,
+      "discrete": false,
+      "settling": false
+     },
+     {
+      "phase": "tracking",
+      "pose": {
+       "zoom": 2,
+       "offset_x": -20,
+       "offset_y": 0
+      },
+      "zoom": 2,
+      "live_zoom": null,
+      "discrete": false,
+      "settling": false
+     }
+    ]
+   },
+   "spec": "GES-500"
+  }
+ ]
+}

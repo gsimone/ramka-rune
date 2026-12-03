@@ -1,0 +1,3057 @@
+{
+ "module": "pose",
+ "source": "reference/ramka",
+ "cases": [
+  {
+   "fn": "lerp_pose_matrix",
+   "args": [
+    {
+     "zoom": 1,
+     "offset_x": 0,
+     "offset_y": 0
+    },
+    {
+     "zoom": 2,
+     "offset_x": -50,
+     "offset_y": 0
+    },
+    0.5
+   ],
+   "expect": {
+    "zoom": 1.5,
+    "offset_x": -33.333333333333336,
+    "offset_y": 0
+   },
+   "spec": "GES-402"
+  },
+  {
+   "fn": "lerp_pose_matrix",
+   "args": [
+    {
+     "zoom": 1,
+     "offset_x": 0,
+     "offset_y": 0
+    },
+    {
+     "zoom": -1,
+     "offset_x": 5,
+     "offset_y": 0
+    },
+    1
+   ],
+   "expect": {
+    "zoom": -1,
+    "offset_x": 5,
+    "offset_y": 0
+   },
+   "spec": "GES-402"
+  },
+  {
+   "fn": "lerp_pose_matrix",
+   "args": [
+    {
+     "zoom": 2,
+     "offset_x": 10,
+     "offset_y": -5
+    },
+    {
+     "zoom": 4,
+     "offset_x": 20,
+     "offset_y": 5
+    },
+    0.25
+   ],
+   "expect": {
+    "zoom": 2.5,
+    "offset_x": 14,
+    "offset_y": -1
+   },
+   "spec": "GES-402"
+  },
+  {
+   "fn": "lerp_pose_matrix",
+   "args": [
+    {
+     "zoom": 2.751764695812017,
+     "offset_x": 56.838419334962964,
+     "offset_y": -70.14373233541846
+    },
+    {
+     "zoom": 0.7359122917521745,
+     "offset_x": -67.71586313843727,
+     "offset_y": -76.55193698592484
+    },
+    0.8221647158730776
+   ],
+   "expect": {
+    "zoom": 1.0944019767860964,
+    "offset_x": -12.02152810563755,
+    "offset_y": -73.68651405805187
+   },
+   "spec": "GES-402"
+  },
+  {
+   "fn": "lerp_pose_matrix",
+   "args": [
+    {
+     "zoom": 1.2543219448532907,
+     "offset_x": -30.38915805518627,
+     "offset_y": 18.128306325525045
+    },
+    {
+     "zoom": 1.1471524547319858,
+     "offset_x": 91.94157565943897,
+     "offset_y": -12.383215222507715
+    },
+    0.6215240838937461
+   ],
+   "expect": {
+    "zoom": 1.1877135256842868,
+    "offset_x": 43.04582165029712,
+    "offset_y": -0.18772021683295606
+   },
+   "spec": "GES-402"
+  },
+  {
+   "fn": "lerp_pose_matrix",
+   "args": [
+    {
+     "zoom": 0.2967194707132876,
+     "offset_x": 21.775051159784198,
+     "offset_y": 26.343823270872235
+    },
+    {
+     "zoom": 1.091085672331974,
+     "offset_x": 10.7690101955086,
+     "offset_y": 50.82437084056437
+    },
+    1.15817604502663
+   ],
+   "expect": {
+    "zoom": 1.2167353764068443,
+    "offset_x": 10.34446713375315,
+    "offset_y": 51.76867466901838
+   },
+   "spec": "GES-402"
+  },
+  {
+   "fn": "lerp_pose_matrix",
+   "args": [
+    {
+     "zoom": 3.5218664350919426,
+     "offset_x": 39.30609836243093,
+     "offset_y": 90.72871818207204
+    },
+    {
+     "zoom": 0.44176922058686613,
+     "offset_x": 58.151745703071356,
+     "offset_y": 70.81302427686751
+    },
+    0.5658350354991852
+   ],
+   "expect": {
+    "zoom": 1.779039518381521,
+    "offset_x": 41.954054294743386,
+    "offset_y": 87.93041261744011
+   },
+   "spec": "GES-402"
+  },
+  {
+   "fn": "lerp_pose_matrix",
+   "args": [
+    {
+     "zoom": 1.7922519396059213,
+     "offset_x": -82.94988418929279,
+     "offset_y": 62.99860584549606
+    },
+    {
+     "zoom": 1.7182000644039361,
+     "offset_x": 59.836326632648706,
+     "offset_y": -0.6322895642369986
+    },
+    0.5141475236508994
+   ],
+   "expect": {
+    "zoom": 1.7541783513491152,
+    "offset_x": -11.042415460903818,
+    "offset_y": 30.95393853836656
+   },
+   "spec": "GES-402"
+  },
+  {
+   "fn": "lerp_pose_matrix",
+   "args": [
+    {
+     "zoom": 1.899020790774375,
+     "offset_x": 38.995454693213105,
+     "offset_y": -57.150286342948675
+    },
+    {
+     "zoom": 0.9739425510633737,
+     "offset_x": 81.42765928059816,
+     "offset_y": -99.22824115492404
+    },
+    0.9638397386297584
+   ],
+   "expect": {
+    "zoom": 1.0073936219992465,
+    "offset_x": 78.53526376286132,
+    "offset_y": -96.35999310896052
+   },
+   "spec": "GES-402"
+  },
+  {
+   "fn": "lerp_pose_matrix",
+   "args": [
+    {
+     "zoom": 2.352644086768851,
+     "offset_x": 16.796413995325565,
+     "offset_y": 71.26919780857861
+    },
+    {
+     "zoom": 2.585265299957246,
+     "offset_x": 13.106408575549722,
+     "offset_y": -1.6363865230232477
+    },
+    0.17153827934525906
+   ],
+   "expect": {
+    "zoom": 2.392547529418395,
+    "offset_x": 16.1124510143413,
+    "offset_y": 57.75574318799667
+   },
+   "spec": "GES-402"
+  },
+  {
+   "fn": "lerp_pose_matrix",
+   "args": [
+    {
+     "zoom": 2.517803153581917,
+     "offset_x": -38.43898829072714,
+     "offset_y": 46.67406138032675
+    },
+    {
+     "zoom": 2.3666471261531115,
+     "offset_x": 44.14293393492699,
+     "offset_y": 36.82731441222131
+    },
+    0.7599438807461409
+   ],
+   "expect": {
+    "zoom": 2.4029330554995005,
+    "offset_x": 23.370955167958115,
+    "offset_y": 39.30408430849847
+   },
+   "spec": "GES-402"
+  },
+  {
+   "fn": "lerp_pose_matrix",
+   "args": [
+    {
+     "zoom": 3.480199554003775,
+     "offset_x": -5.436603212729096,
+     "offset_y": 29.469864908605814
+    },
+    {
+     "zoom": 0.6565703108906746,
+     "offset_x": -81.83670318685472,
+     "offset_y": 80.01470318995416
+    },
+    0.3174274407792836
+   ],
+   "expect": {
+    "zoom": 2.583902149652838,
+    "offset_x": -11.59891363759765,
+    "offset_y": 33.54673109032462
+   },
+   "spec": "GES-402"
+  },
+  {
+   "fn": "lerp_pose_matrix",
+   "args": [
+    {
+     "zoom": 3.4968977650161834,
+     "offset_x": -2.315498748794198,
+     "offset_y": 80.80074391327798
+    },
+    {
+     "zoom": 1.2741715450771152,
+     "offset_x": 22.750938637182117,
+     "offset_y": -56.55296756885946
+    },
+    0.19183476455509657
+   ],
+   "expect": {
+    "zoom": 3.0705016039437325,
+    "offset_x": -0.3200595450930757,
+    "offset_y": 69.86656222463291
+   },
+   "spec": "GES-402"
+  },
+  {
+   "fn": "lerp_pose_matrix",
+   "args": [
+    {
+     "zoom": 1.9603404137771576,
+     "offset_x": -88.14691207371652,
+     "offset_y": 75.34021036699414
+    },
+    {
+     "zoom": 2.5437383864540606,
+     "offset_x": 26.198763912543654,
+     "offset_y": -6.5117741003632545
+    },
+    0.3890327136032283
+   ],
+   "expect": {
+    "zoom": 2.1873013101982752,
+    "offset_x": -36.413669596166116,
+    "offset_y": 38.30803994869773
+   },
+   "spec": "GES-402"
+  },
+  {
+   "fn": "lerp_pose_matrix",
+   "args": [
+    {
+     "zoom": 1.3471701486967502,
+     "offset_x": 79.58374437876046,
+     "offset_y": 96.30874814465642
+    },
+    {
+     "zoom": 0.8408908824902028,
+     "offset_x": -35.73209545575082,
+     "offset_y": 24.27070988342166
+    },
+    1.1045230948831886
+   ],
+   "expect": {
+    "zoom": 0.7879730067111048,
+    "offset_x": -56.338979980675184,
+    "offset_y": 11.397547462875538
+   },
+   "spec": "GES-402"
+  },
+  {
+   "fn": "lerp_pose_matrix",
+   "args": [
+    {
+     "zoom": 2.093856276012957,
+     "offset_x": -62.63717021793127,
+     "offset_y": 90.47590987756848
+    },
+    {
+     "zoom": 1.5694356000050902,
+     "offset_x": -34.09623820334673,
+     "offset_y": -55.575286876410246
+    },
+    0.5431098411325366
+   ],
+   "expect": {
+    "zoom": 1.809038245979707,
+    "offset_x": -49.189359913122324,
+    "offset_y": 21.660049633965077
+   },
+   "spec": "GES-402"
+  },
+  {
+   "fn": "lerp_pose_matrix",
+   "args": [
+    {
+     "zoom": 3.8740996771026404,
+     "offset_x": 93.83039465174079,
+     "offset_y": -41.7992090806365
+    },
+    {
+     "zoom": 0.9593736143782734,
+     "offset_x": 33.91069592908025,
+     "offset_y": -63.979749055579305
+    },
+    0.34896598388440897
+   ],
+   "expect": {
+    "zoom": 2.856959428870502,
+    "offset_x": 86.80878935077233,
+    "offset_y": -44.3984043434041
+   },
+   "spec": "GES-402"
+  },
+  {
+   "fn": "lerp_pose_matrix",
+   "args": [
+    {
+     "zoom": 3.7623205634299666,
+     "offset_x": -93.54252410121262,
+     "offset_y": -2.6196944527328014
+    },
+    {
+     "zoom": 3.658677853178233,
+     "offset_x": -32.04610077664256,
+     "offset_y": -88.98544395342469
+    },
+    0.9448231542482972
+   ],
+   "expect": {
+    "zoom": 3.6643965310150812,
+    "offset_x": -35.529955691125025,
+    "offset_y": -84.09270833442925
+   },
+   "spec": "GES-402"
+  },
+  {
+   "fn": "lerp_pose_matrix",
+   "args": [
+    {
+     "zoom": 0.7571316922549158,
+     "offset_x": -11.324508534744382,
+     "offset_y": 87.37889667972922
+    },
+    {
+     "zoom": 2.630966614698991,
+     "offset_x": 16.53817594051361,
+     "offset_y": -45.44664132408798
+    },
+    -0.15800961130298674
+   ],
+   "expect": {
+    "zoom": 0.46104776451356516,
+    "offset_x": -36.447761903408654,
+    "offset_y": 207.1451614149992
+   },
+   "spec": "GES-402"
+  },
+  {
+   "fn": "lerp_pose_matrix",
+   "args": [
+    {
+     "zoom": 1.8869452578946946,
+     "offset_x": -85.50897282548249,
+     "offset_y": -24.737698817625642
+    },
+    {
+     "zoom": 1.7218450149986892,
+     "offset_x": 96.79646142758429,
+     "offset_y": -69.49549471028149
+    },
+    1.0619273438584058
+   ],
+   "expect": {
+    "zoom": 1.711620795485762,
+    "offset_x": 109.24257656283822,
+    "offset_y": -72.55113966767158
+   },
+   "spec": "GES-402"
+  },
+  {
+   "fn": "lerp_pose_matrix",
+   "args": [
+    {
+     "zoom": 1.3758751965593545,
+     "offset_x": 56.75795688293874,
+     "offset_y": 46.96844071149826
+    },
+    {
+     "zoom": 1.5376685675699262,
+     "offset_x": 80.33410836942494,
+     "offset_y": 14.354526903480291
+    },
+    0.8921280229464172
+   ],
+   "expect": {
+    "zoom": 1.520215596764852,
+    "offset_x": 78.03237290382826,
+    "offset_y": 17.538617492941317
+   },
+   "spec": "GES-402"
+  },
+  {
+   "fn": "lerp_pose_matrix",
+   "args": [
+    {
+     "zoom": 0.980279599642381,
+     "offset_x": 78.45499692484736,
+     "offset_y": -44.6064914111048
+    },
+    {
+     "zoom": 0.26827035369351504,
+     "offset_x": -18.425988825038075,
+     "offset_y": 13.778381329029799
+    },
+    0.5481694082729518
+   ],
+   "expect": {
+    "zoom": 0.5899779126057205,
+    "offset_x": 54.3064906053903,
+    "offset_y": -30.053507072508676
+   },
+   "spec": "GES-402"
+  },
+  {
+   "fn": "lerp_pose_matrix",
+   "args": [
+    {
+     "zoom": 1.5684088755398988,
+     "offset_x": -82.51556120812893,
+     "offset_y": -30.903854686766863
+    },
+    {
+     "zoom": 0.8308891399763525,
+     "offset_x": 61.4141711499542,
+     "offset_y": -14.392761560156941
+    },
+    0.8796440594363957
+   ],
+   "expect": {
+    "zoom": 0.9196540214343238,
+    "offset_x": 31.87128872884346,
+    "offset_y": -17.781813112548384
+   },
+   "spec": "GES-402"
+  },
+  {
+   "fn": "live_pose_on_path",
+   "args": {
+    "info": {
+     "poses": [
+      {
+       "zoom": 1,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      {
+       "zoom": 1,
+       "offset_x": 100,
+       "offset_y": 0
+      },
+      {
+       "zoom": 2,
+       "offset_x": 100,
+       "offset_y": 0
+      }
+     ],
+     "offsets": [
+      0,
+      0.25,
+      1
+     ],
+     "duration": 100,
+     "matrix_interp": false
+    },
+    "time": 25
+   },
+   "expect": {
+    "zoom": 1,
+    "offset_x": 100,
+    "offset_y": 0
+   },
+   "spec": "GES-403"
+  },
+  {
+   "fn": "live_pose_on_path",
+   "args": {
+    "info": {
+     "poses": [
+      {
+       "zoom": 1,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      {
+       "zoom": 1,
+       "offset_x": 100,
+       "offset_y": 0
+      },
+      {
+       "zoom": 2,
+       "offset_x": 100,
+       "offset_y": 0
+      }
+     ],
+     "offsets": [
+      0,
+      0.25,
+      1
+     ],
+     "duration": 100,
+     "matrix_interp": false
+    },
+    "time": 62.5
+   },
+   "expect": {
+    "zoom": 1.5,
+    "offset_x": 100,
+    "offset_y": 0
+   },
+   "spec": "GES-403"
+  },
+  {
+   "fn": "live_pose_on_path",
+   "args": {
+    "info": {
+     "poses": [
+      {
+       "zoom": 1,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      {
+       "zoom": 1.5,
+       "offset_x": 0,
+       "offset_y": 0
+      }
+     ],
+     "offsets": [
+      0,
+      0.5
+     ],
+     "duration": 100,
+     "matrix_interp": false
+    },
+    "time": 25
+   },
+   "expect": {
+    "zoom": 1.25,
+    "offset_x": 0,
+    "offset_y": 0
+   },
+   "spec": "GES-403"
+  },
+  {
+   "fn": "live_pose_on_path",
+   "args": {
+    "info": {
+     "poses": [
+      {
+       "zoom": 1,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      {
+       "zoom": 2,
+       "offset_x": -50,
+       "offset_y": 0
+      }
+     ],
+     "offsets": [
+      0,
+      1
+     ],
+     "duration": 300,
+     "matrix_interp": true
+    },
+    "time": 150
+   },
+   "expect": {
+    "zoom": 1.5,
+    "offset_x": -25,
+    "offset_y": 0
+   },
+   "spec": "GES-403"
+  },
+  {
+   "fn": "live_pose_on_path",
+   "args": {
+    "info": {
+     "poses": [
+      {
+       "zoom": 1,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      {
+       "zoom": 2,
+       "offset_x": 0,
+       "offset_y": 0
+      }
+     ],
+     "offsets": [
+      0,
+      1
+     ],
+     "duration": 0,
+     "matrix_interp": false
+    },
+    "time": 100
+   },
+   "expect": {
+    "zoom": 2,
+    "offset_x": 0,
+    "offset_y": 0
+   },
+   "spec": "GES-403"
+  },
+  {
+   "fn": "live_pose_on_path",
+   "args": {
+    "info": {
+     "poses": [
+      {
+       "zoom": 1,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      {
+       "zoom": 2,
+       "offset_x": 0,
+       "offset_y": 0
+      }
+     ],
+     "offsets": null,
+     "duration": 100,
+     "matrix_interp": false
+    },
+    "time": null
+   },
+   "expect": {
+    "zoom": 1,
+    "offset_x": 0,
+    "offset_y": 0
+   },
+   "spec": "GES-403"
+  },
+  {
+   "fn": "live_pose_on_path",
+   "args": {
+    "info": {
+     "poses": [
+      {
+       "zoom": 1,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      {
+       "zoom": 2,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      {
+       "zoom": 3,
+       "offset_x": 10,
+       "offset_y": -10
+      }
+     ],
+     "offsets": null,
+     "duration": 100,
+     "matrix_interp": false
+    },
+    "time": 25
+   },
+   "expect": {
+    "zoom": 1.5,
+    "offset_x": 0,
+    "offset_y": 0
+   },
+   "spec": "GES-403"
+  },
+  {
+   "fn": "live_pose_on_path",
+   "args": {
+    "info": {
+     "poses": [],
+     "offsets": null,
+     "duration": 100,
+     "matrix_interp": false
+    },
+    "time": 25
+   },
+   "expect": null,
+   "spec": "GES-403"
+  },
+  {
+   "fn": "live_pose_on_path",
+   "args": {
+    "info": {
+     "poses": [
+      {
+       "zoom": 1.027973130205646,
+       "offset_x": 65.49310958944261,
+       "offset_y": -3.0507625080645084
+      },
+      {
+       "zoom": 1.1250923613086343,
+       "offset_x": -54.80626788921654,
+       "offset_y": -63.38372603058815
+      },
+      {
+       "zoom": 0.3795119972899556,
+       "offset_x": -43.72766623273492,
+       "offset_y": 4.961077123880386
+      },
+      {
+       "zoom": 1.7540276600047944,
+       "offset_x": -95.71482217870653,
+       "offset_y": 50.69195916876197
+      }
+     ],
+     "offsets": null,
+     "duration": 300,
+     "matrix_interp": true
+    },
+    "time": 187.09332110127434
+   },
+   "expect": {
+    "zoom": 0.4757416608057965,
+    "offset_x": -45.15754577500591,
+    "offset_y": -3.8599671632330015
+   },
+   "spec": "GES-403"
+  },
+  {
+   "fn": "live_pose_on_path",
+   "args": {
+    "info": {
+     "poses": [
+      {
+       "zoom": 2.3477820271626118,
+       "offset_x": 51.10141057521105,
+       "offset_y": 64.26483453251421
+      },
+      {
+       "zoom": 2.6096717055421323,
+       "offset_x": 17.927794391289353,
+       "offset_y": 66.92638876847923
+      },
+      {
+       "zoom": 3.078102413704619,
+       "offset_x": -74.50453308410943,
+       "offset_y": -60.322613222524524
+      },
+      {
+       "zoom": 0.6532320708502084,
+       "offset_x": -62.12793462909758,
+       "offset_y": 85.43518232181668
+      },
+      {
+       "zoom": 2.9915407167281955,
+       "offset_x": 26.482359878718853,
+       "offset_y": -8.314060280099511
+      }
+     ],
+     "offsets": null,
+     "duration": 0,
+     "matrix_interp": false
+    },
+    "time": 188.34783430444077
+   },
+   "expect": {
+    "zoom": 2.9915407167281955,
+    "offset_x": 26.482359878718853,
+    "offset_y": -8.314060280099511
+   },
+   "spec": "GES-403"
+  },
+  {
+   "fn": "live_pose_on_path",
+   "args": {
+    "info": {
+     "poses": [
+      {
+       "zoom": 1.1742722561582923,
+       "offset_x": 18.91117775812745,
+       "offset_y": -61.89847798086703
+      }
+     ],
+     "offsets": [
+      0,
+      1
+     ],
+     "duration": 0,
+     "matrix_interp": false
+    },
+    "time": 103.48659191746265
+   },
+   "expect": {
+    "zoom": 1.1742722561582923,
+    "offset_x": 18.91117775812745,
+    "offset_y": -61.89847798086703
+   },
+   "spec": "GES-403"
+  },
+  {
+   "fn": "live_pose_on_path",
+   "args": {
+    "info": {
+     "poses": [
+      {
+       "zoom": 2.9181420342065394,
+       "offset_x": 58.830780163407326,
+       "offset_y": 87.21464546397328
+      },
+      {
+       "zoom": 3.4843724715057762,
+       "offset_x": 9.223409229889512,
+       "offset_y": -88.02781337872148
+      },
+      {
+       "zoom": 1.5050635681487619,
+       "offset_x": -51.95232089608908,
+       "offset_y": 31.98082009330392
+      },
+      {
+       "zoom": 2.456763723213226,
+       "offset_x": -90.12964321300387,
+       "offset_y": 33.60931435599923
+      },
+      {
+       "zoom": 3.9193100643809884,
+       "offset_x": 34.24447774887085,
+       "offset_y": 71.82576768100262
+      }
+     ],
+     "offsets": null,
+     "duration": 50,
+     "matrix_interp": true
+    },
+    "time": -15.19326273119077
+   },
+   "expect": {
+    "zoom": 2.9181420342065394,
+    "offset_x": 58.830780163407326,
+    "offset_y": 87.21464546397328
+   },
+   "spec": "GES-403"
+  },
+  {
+   "fn": "live_pose_on_path",
+   "args": {
+    "info": {
+     "poses": [
+      {
+       "zoom": 3.8705665880348534,
+       "offset_x": -54.67287199571729,
+       "offset_y": 33.40409314259887
+      },
+      {
+       "zoom": 2.544081475539133,
+       "offset_x": -72.22353895194829,
+       "offset_y": 22.772723669186234
+      },
+      {
+       "zoom": 1.2271236442960798,
+       "offset_x": -61.61900539882481,
+       "offset_y": -76.22805843129754
+      },
+      {
+       "zoom": 3.3007294844370336,
+       "offset_x": 94.28049814887345,
+       "offset_y": 81.03574742563069
+      }
+     ],
+     "offsets": [
+      0,
+      0.29576472635380924,
+      0.4160107297357172,
+      1
+     ],
+     "duration": 300,
+     "matrix_interp": false
+    },
+    "time": 339.39452757826075
+   },
+   "expect": {
+    "zoom": 3.3007294844370336,
+    "offset_x": 94.28049814887345,
+    "offset_y": 81.03574742563069
+   },
+   "spec": "GES-403"
+  },
+  {
+   "fn": "live_pose_on_path",
+   "args": {
+    "info": {
+     "poses": [
+      {
+       "zoom": 1.6329805394168941,
+       "offset_x": 30.1237431820482,
+       "offset_y": -5.739296646788716
+      },
+      {
+       "zoom": 3.932198811415583,
+       "offset_x": 1.2575715314596891,
+       "offset_y": 55.83627731539309
+      },
+      {
+       "zoom": 1.8261310378555207,
+       "offset_x": -37.811443489044905,
+       "offset_y": -45.469339191913605
+      }
+     ],
+     "offsets": [
+      0,
+      0.870133203919977,
+      1
+     ],
+     "duration": 50,
+     "matrix_interp": true
+    },
+    "time": 287.38679244183004
+   },
+   "expect": {
+    "zoom": 1.8261310378555207,
+    "offset_x": -37.811443489044905,
+    "offset_y": -45.469339191913605
+   },
+   "spec": "GES-403"
+  },
+  {
+   "fn": "live_pose_on_path",
+   "args": {
+    "info": {
+     "poses": [
+      {
+       "zoom": 2.7828690288588405,
+       "offset_x": 19.4059694185853,
+       "offset_y": -16.054026037454605
+      },
+      {
+       "zoom": 3.870318590803072,
+       "offset_x": 70.11428880505264,
+       "offset_y": -30.01039926894009
+      },
+      {
+       "zoom": 0.8514868026599287,
+       "offset_x": -36.12353792414069,
+       "offset_y": 47.30262318626046
+      },
+      {
+       "zoom": 0.7112271427642554,
+       "offset_x": 5.1008551847189665,
+       "offset_y": 6.815346190705895
+      }
+     ],
+     "offsets": null,
+     "duration": 0,
+     "matrix_interp": false
+    },
+    "time": null
+   },
+   "expect": {
+    "zoom": 0.7112271427642554,
+    "offset_x": 5.1008551847189665,
+    "offset_y": 6.815346190705895
+   },
+   "spec": "GES-403"
+  },
+  {
+   "fn": "live_pose_on_path",
+   "args": {
+    "info": {
+     "poses": [
+      {
+       "zoom": 3.772454331070185,
+       "offset_x": 17.34703308902681,
+       "offset_y": 97.00182136148214
+      },
+      {
+       "zoom": 0.24449276486411692,
+       "offset_x": -14.667104976251721,
+       "offset_y": -24.934617383405566
+      }
+     ],
+     "offsets": [
+      0,
+      1
+     ],
+     "duration": 300,
+     "matrix_interp": true
+    },
+    "time": 32.83182763727382
+   },
+   "expect": {
+    "zoom": 3.3863562442281707,
+    "offset_x": 13.843424212643104,
+    "offset_y": 83.65716756289831
+   },
+   "spec": "GES-403"
+  },
+  {
+   "fn": "live_pose_on_path",
+   "args": {
+    "info": {
+     "poses": [
+      {
+       "zoom": 2.6792650505900384,
+       "offset_x": 84.92044568993151,
+       "offset_y": -8.370300335809588
+      },
+      {
+       "zoom": 3.2827780194580556,
+       "offset_x": 54.51710307970643,
+       "offset_y": -22.818703530356288
+      }
+     ],
+     "offsets": null,
+     "duration": 0,
+     "matrix_interp": false
+    },
+    "time": 157.35067202243954
+   },
+   "expect": {
+    "zoom": 3.2827780194580556,
+    "offset_x": 54.51710307970643,
+    "offset_y": -22.818703530356288
+   },
+   "spec": "GES-403"
+  },
+  {
+   "fn": "live_pose_on_path",
+   "args": {
+    "info": {
+     "poses": [
+      {
+       "zoom": 1.7388778895605355,
+       "offset_x": 66.33764957077801,
+       "offset_y": 49.73725797608495
+      },
+      {
+       "zoom": 2.4795053684152664,
+       "offset_x": -94.1182800102979,
+       "offset_y": 32.40186250768602
+      },
+      {
+       "zoom": 2.755035044066608,
+       "offset_x": 90.47922915779054,
+       "offset_y": -85.82620192319155
+      },
+      {
+       "zoom": 0.9650517618283629,
+       "offset_x": 12.147026974707842,
+       "offset_y": 38.99321719072759
+      }
+     ],
+     "offsets": null,
+     "duration": 0,
+     "matrix_interp": true
+    },
+    "time": 136.44414042821154
+   },
+   "expect": {
+    "zoom": 0.9650517618283629,
+    "offset_x": 12.147026974707842,
+    "offset_y": 38.99321719072759
+   },
+   "spec": "GES-403"
+  },
+  {
+   "fn": "live_pose_on_path",
+   "args": {
+    "info": {
+     "poses": [
+      {
+       "zoom": 3.9592535938601943,
+       "offset_x": -80.94060705043375,
+       "offset_y": 89.45522797293961
+      },
+      {
+       "zoom": 1.6252458048053084,
+       "offset_x": -20.988833718001842,
+       "offset_y": 79.88723050802946
+      },
+      {
+       "zoom": 0.8499971019569785,
+       "offset_x": -68.86606519110501,
+       "offset_y": 44.320576917380095
+      }
+     ],
+     "offsets": [
+      0,
+      0.8015431307721883,
+      1
+     ],
+     "duration": 0,
+     "matrix_interp": false
+    },
+    "time": null
+   },
+   "expect": {
+    "zoom": 0.8499971019569785,
+    "offset_x": -68.86606519110501,
+    "offset_y": 44.320576917380095
+   },
+   "spec": "GES-403"
+  },
+  {
+   "fn": "live_pose_on_path",
+   "args": {
+    "info": {
+     "poses": [
+      {
+       "zoom": 3.9131330142728986,
+       "offset_x": 26.845895033329725,
+       "offset_y": 42.72992666810751
+      },
+      {
+       "zoom": 0.4468164632562548,
+       "offset_x": 72.57200740277767,
+       "offset_y": -71.35314210318029
+      },
+      {
+       "zoom": 2.2553164583630863,
+       "offset_x": 97.42765366099775,
+       "offset_y": 65.80321746878326
+      },
+      {
+       "zoom": 2.942294016573578,
+       "offset_x": -35.50011562183499,
+       "offset_y": 69.87014226615429
+      },
+      {
+       "zoom": 3.7874008747283368,
+       "offset_x": -28.805078426375985,
+       "offset_y": 0.639728968963027
+      }
+     ],
+     "offsets": null,
+     "duration": 0,
+     "matrix_interp": false
+    },
+    "time": null
+   },
+   "expect": {
+    "zoom": 3.7874008747283368,
+    "offset_x": -28.805078426375985,
+    "offset_y": 0.639728968963027
+   },
+   "spec": "GES-403"
+  },
+  {
+   "fn": "live_pose_on_path",
+   "args": {
+    "info": {
+     "poses": [
+      {
+       "zoom": 2.293804977554828,
+       "offset_x": -92.57395113818347,
+       "offset_y": -55.97354117780924
+      },
+      {
+       "zoom": 1.5530100957024842,
+       "offset_x": 58.150787791237235,
+       "offset_y": 52.385345846414566
+      },
+      {
+       "zoom": 2.5294067679904404,
+       "offset_x": -59.17707933112979,
+       "offset_y": -61.317128874361515
+      }
+     ],
+     "offsets": [
+      0,
+      0.5789330289699137,
+      1
+     ],
+     "duration": 50,
+     "matrix_interp": true
+    },
+    "time": 114.8454001545906
+   },
+   "expect": {
+    "zoom": 2.5294067679904404,
+    "offset_x": -59.17707933112979,
+    "offset_y": -61.317128874361515
+   },
+   "spec": "GES-403"
+  },
+  {
+   "fn": "live_pose_on_path",
+   "args": {
+    "info": {
+     "poses": [
+      {
+       "zoom": 3.2043837843928484,
+       "offset_x": -95.81762906163931,
+       "offset_y": -57.8328259754926
+      },
+      {
+       "zoom": 1.9903872558381408,
+       "offset_x": -21.154968393966556,
+       "offset_y": -40.152145037427545
+      }
+     ],
+     "offsets": [
+      0,
+      1
+     ],
+     "duration": 300,
+     "matrix_interp": false
+    },
+    "time": 1.7340786894783378
+   },
+   "expect": {
+    "zoom": 3.1973665660286237,
+    "offset_x": -95.3860592990941,
+    "offset_y": -57.73062700205872
+   },
+   "spec": "GES-403"
+  },
+  {
+   "fn": "live_pose_on_path",
+   "args": {
+    "info": {
+     "poses": [
+      {
+       "zoom": 2.811074782116339,
+       "offset_x": -32.255685376003385,
+       "offset_y": -59.0079172514379
+      },
+      {
+       "zoom": 3.544439990725368,
+       "offset_x": -48.400536831468344,
+       "offset_y": -36.7771381046623
+      },
+      {
+       "zoom": 1.4258850646205246,
+       "offset_x": -36.02784569375217,
+       "offset_y": -3.1143280677497387
+      }
+     ],
+     "offsets": [
+      0,
+      0.9247591602616012,
+      1
+     ],
+     "duration": 0,
+     "matrix_interp": true
+    },
+    "time": 309.3692217604257
+   },
+   "expect": {
+    "zoom": 1.4258850646205246,
+    "offset_x": -36.02784569375217,
+    "offset_y": -3.1143280677497387
+   },
+   "spec": "GES-403"
+  },
+  {
+   "fn": "live_pose_on_path",
+   "args": {
+    "info": {
+     "poses": [
+      {
+       "zoom": 3.0980543298181145,
+       "offset_x": -42.43158334866166,
+       "offset_y": 83.61173681914806
+      },
+      {
+       "zoom": 2.770431596087292,
+       "offset_x": 85.96364492550492,
+       "offset_y": -66.56756103038788
+      }
+     ],
+     "offsets": null,
+     "duration": 0,
+     "matrix_interp": true
+    },
+    "time": 241.27180237788707
+   },
+   "expect": {
+    "zoom": 2.770431596087292,
+    "offset_x": 85.96364492550492,
+    "offset_y": -66.56756103038788
+   },
+   "spec": "GES-403"
+  },
+  {
+   "fn": "live_pose_on_path",
+   "args": {
+    "info": {
+     "poses": [
+      {
+       "zoom": 1.6990108870901166,
+       "offset_x": -17.185883410274982,
+       "offset_y": -51.381360879167914
+      }
+     ],
+     "offsets": [
+      0,
+      1
+     ],
+     "duration": 0,
+     "matrix_interp": true
+    },
+    "time": 283.32252419088036
+   },
+   "expect": {
+    "zoom": 1.6990108870901166,
+    "offset_x": -17.185883410274982,
+    "offset_y": -51.381360879167914
+   },
+   "spec": "GES-403"
+  },
+  {
+   "fn": "live_pose_on_path",
+   "args": {
+    "info": {
+     "poses": [
+      {
+       "zoom": 2.173631818499416,
+       "offset_x": -17.858388554304838,
+       "offset_y": -7.5604182202368975
+      },
+      {
+       "zoom": 2.938467345852405,
+       "offset_x": -71.38716084882617,
+       "offset_y": -57.20442277379334
+      },
+      {
+       "zoom": 1.2112832471262662,
+       "offset_x": -25.08708410896361,
+       "offset_y": 14.81095589697361
+      },
+      {
+       "zoom": 3.0457699024584146,
+       "offset_x": -78.90749406069517,
+       "offset_y": -44.55206892453134
+      },
+      {
+       "zoom": 3.049698897032067,
+       "offset_x": 19.18968902900815,
+       "offset_y": 22.029050020501018
+      }
+     ],
+     "offsets": [
+      0,
+      0.18463573418557644,
+      0.3915104183834046,
+      0.570994617883116,
+      1
+     ],
+     "duration": 50,
+     "matrix_interp": false
+    },
+    "time": null
+   },
+   "expect": {
+    "zoom": 2.173631818499416,
+    "offset_x": -17.858388554304838,
+    "offset_y": -7.5604182202368975
+   },
+   "spec": "GES-403"
+  },
+  {
+   "fn": "live_pose_on_path",
+   "args": {
+    "info": {
+     "poses": [
+      {
+       "zoom": 2.635292759630829,
+       "offset_x": 10.617988323792815,
+       "offset_y": -31.992203136906028
+      },
+      {
+       "zoom": 1.9260965224821118,
+       "offset_x": 50.79906047321856,
+       "offset_y": 88.54210539720953
+      },
+      {
+       "zoom": 0.3618747252505273,
+       "offset_x": -87.01305575668812,
+       "offset_y": -59.39948610030115
+      },
+      {
+       "zoom": 1.6148515542503445,
+       "offset_x": 37.48672562651336,
+       "offset_y": -59.02857631444931
+      }
+     ],
+     "offsets": [
+      0,
+      0.6320239519700408,
+      0.8390242054592818,
+      1
+     ],
+     "duration": 0,
+     "matrix_interp": false
+    },
+    "time": 257.33674011193216
+   },
+   "expect": {
+    "zoom": 1.6148515542503445,
+    "offset_x": 37.48672562651336,
+    "offset_y": -59.02857631444931
+   },
+   "spec": "GES-403"
+  },
+  {
+   "fn": "live_pose_on_path",
+   "args": {
+    "info": {
+     "poses": [
+      {
+       "zoom": 1.0840584535617381,
+       "offset_x": 70.18194198608398,
+       "offset_y": 53.09707811102271
+      },
+      {
+       "zoom": 0.7150675015524031,
+       "offset_x": -30.631766142323613,
+       "offset_y": 35.228556022048
+      }
+     ],
+     "offsets": null,
+     "duration": 0,
+     "matrix_interp": false
+    },
+    "time": 113.98903978988528
+   },
+   "expect": {
+    "zoom": 0.7150675015524031,
+    "offset_x": -30.631766142323613,
+    "offset_y": 35.228556022048
+   },
+   "spec": "GES-403"
+  },
+  {
+   "fn": "live_pose_on_path",
+   "args": {
+    "info": {
+     "poses": [
+      {
+       "zoom": 0.857830024184659,
+       "offset_x": 99.97048983350396,
+       "offset_y": -6.550095835700631
+      },
+      {
+       "zoom": 2.163538401061669,
+       "offset_x": -72.55325620062649,
+       "offset_y": 63.18721268326044
+      }
+     ],
+     "offsets": [
+      0,
+      1
+     ],
+     "duration": 0,
+     "matrix_interp": true
+    },
+    "time": 253.09495088411495
+   },
+   "expect": {
+    "zoom": 2.163538401061669,
+    "offset_x": -72.55325620062649,
+    "offset_y": 63.18721268326044
+   },
+   "spec": "GES-403"
+  },
+  {
+   "fn": "live_pose_on_path",
+   "args": {
+    "info": {
+     "poses": [
+      {
+       "zoom": 2.6460398386698216,
+       "offset_x": -82.23653533495963,
+       "offset_y": 35.28415816836059
+      },
+      {
+       "zoom": 2.8737246081233025,
+       "offset_x": 48.007587203755975,
+       "offset_y": -79.440733557567
+      },
+      {
+       "zoom": 3.251030981633812,
+       "offset_x": 63.127819634974,
+       "offset_y": 99.58199900574982
+      },
+      {
+       "zoom": 3.967181676067412,
+       "offset_x": 52.39923777990043,
+       "offset_y": 98.08938694186509
+      },
+      {
+       "zoom": 0.7724076192360372,
+       "offset_x": -64.5654653199017,
+       "offset_y": 84.92499343119562
+      }
+     ],
+     "offsets": [
+      0,
+      0.12112673721276224,
+      0.4475020309910178,
+      0.7789516991470009,
+      1
+     ],
+     "duration": 0,
+     "matrix_interp": true
+    },
+    "time": 58.593874759972095
+   },
+   "expect": {
+    "zoom": 0.7724076192360372,
+    "offset_x": -64.5654653199017,
+    "offset_y": 84.92499343119562
+   },
+   "spec": "GES-403"
+  },
+  {
+   "fn": "live_pose_on_path",
+   "args": {
+    "info": {
+     "poses": [
+      {
+       "zoom": 3.192550256289542,
+       "offset_x": -98.02403165958822,
+       "offset_y": -40.26575521565974
+      },
+      {
+       "zoom": 1.436409392952919,
+       "offset_x": -92.3908309545368,
+       "offset_y": 62.4729392118752
+      },
+      {
+       "zoom": 2.842287130653858,
+       "offset_x": -59.07430462539196,
+       "offset_y": 77.148144133389
+      }
+     ],
+     "offsets": null,
+     "duration": 50,
+     "matrix_interp": false
+    },
+    "time": 62.33717991039157
+   },
+   "expect": {
+    "zoom": 2.842287130653858,
+    "offset_x": -59.07430462539196,
+    "offset_y": 77.148144133389
+   },
+   "spec": "GES-403"
+  },
+  {
+   "fn": "live_pose_on_path",
+   "args": {
+    "info": {
+     "poses": [
+      {
+       "zoom": 2.577485873643309,
+       "offset_x": -32.09969378076494,
+       "offset_y": -34.97288189828396
+      },
+      {
+       "zoom": 3.8798573128413407,
+       "offset_x": 89.08566194586456,
+       "offset_y": -65.0446227286011
+      },
+      {
+       "zoom": 0.6906149187590926,
+       "offset_x": 57.69951199181378,
+       "offset_y": 10.155890742316842
+      }
+     ],
+     "offsets": [
+      0,
+      0.1053243859205395,
+      1
+     ],
+     "duration": 0,
+     "matrix_interp": false
+    },
+    "time": 156.55567621579394
+   },
+   "expect": {
+    "zoom": 0.6906149187590926,
+    "offset_x": 57.69951199181378,
+    "offset_y": 10.155890742316842
+   },
+   "spec": "GES-403"
+  },
+  {
+   "fn": "live_pose_on_path",
+   "args": {
+    "info": {
+     "poses": [
+      {
+       "zoom": 2.2071616016328335,
+       "offset_x": -42.9670846555382,
+       "offset_y": -68.89724312350154
+      },
+      {
+       "zoom": 3.7499713444150986,
+       "offset_x": -86.16252411156893,
+       "offset_y": -59.7199116833508
+      },
+      {
+       "zoom": 2.0754632697906343,
+       "offset_x": 45.24675183929503,
+       "offset_y": -53.347394708544016
+      },
+      {
+       "zoom": 3.9153765469323845,
+       "offset_x": -88.44169322401285,
+       "offset_y": -98.68564116768539
+      }
+     ],
+     "offsets": null,
+     "duration": 300,
+     "matrix_interp": true
+    },
+    "time": 258.44167724251747
+   },
+   "expect": {
+    "zoom": 3.150739448760042,
+    "offset_x": -32.88301773514368,
+    "offset_y": -79.84382637161254
+   },
+   "spec": "GES-403"
+  },
+  {
+   "fn": "scenario",
+   "args": {
+    "name": "settle-short",
+    "min_zoom": 1,
+    "reduced_motion": false,
+    "ops": [
+     {
+      "op": "settle",
+      "path": [
+       {
+        "zoom": 1.5,
+        "offset_x": 10,
+        "offset_y": 0
+       },
+       {
+        "zoom": 1.8,
+        "offset_x": 20,
+        "offset_y": 0
+       }
+      ],
+      "path_offsets": [
+       0.5,
+       0.8
+      ],
+      "to": {
+       "zoom": 2,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "duration_ms": 100,
+      "zoom_changes": true
+     },
+     {
+      "op": "frame",
+      "t": 0
+     },
+     {
+      "op": "frame",
+      "t": 40
+     },
+     {
+      "op": "frame",
+      "t": 99
+     },
+     {
+      "op": "frame",
+      "t": 100
+     },
+     {
+      "op": "frame",
+      "t": 120
+     }
+    ]
+   },
+   "expect": {
+    "samples": [
+     {
+      "phase": "settling",
+      "pose": {
+       "zoom": 1,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 1,
+      "live_zoom": 1,
+      "live_velocity": 0,
+      "animates_zoom": true,
+      "settling": true,
+      "discrete": false,
+      "notify": {
+       "committed": false,
+       "visual": true
+      },
+      "outcome": true
+     },
+     {
+      "phase": "settling",
+      "pose": {
+       "zoom": 1,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 1,
+      "live_zoom": 1,
+      "live_velocity": 0,
+      "animates_zoom": true,
+      "settling": true,
+      "discrete": false,
+      "notify": {
+       "committed": false,
+       "visual": false
+      },
+      "outcome": null
+     },
+     {
+      "phase": "settling",
+      "pose": {
+       "zoom": 1.4,
+       "offset_x": 8,
+       "offset_y": 0
+      },
+      "zoom": 1.4,
+      "live_zoom": 1.4,
+      "live_velocity": 9.99999999999998,
+      "animates_zoom": true,
+      "settling": true,
+      "discrete": false,
+      "notify": {
+       "committed": false,
+       "visual": false
+      },
+      "outcome": null
+     },
+     {
+      "phase": "settling",
+      "pose": {
+       "zoom": 1.99,
+       "offset_x": 1,
+       "offset_y": 0
+      },
+      "zoom": 1.99,
+      "live_zoom": 1.99,
+      "live_velocity": 9.99999999999998,
+      "animates_zoom": true,
+      "settling": true,
+      "discrete": false,
+      "notify": {
+       "committed": false,
+       "visual": false
+      },
+      "outcome": null
+     },
+     {
+      "phase": "idle",
+      "pose": {
+       "zoom": 2,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 2,
+      "live_zoom": null,
+      "live_velocity": null,
+      "animates_zoom": false,
+      "settling": false,
+      "discrete": false,
+      "notify": {
+       "committed": true,
+       "visual": true
+      },
+      "outcome": "settle"
+     },
+     {
+      "phase": "idle",
+      "pose": {
+       "zoom": 2,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 2,
+      "live_zoom": null,
+      "live_velocity": null,
+      "animates_zoom": false,
+      "settling": false,
+      "discrete": false,
+      "notify": {
+       "committed": false,
+       "visual": false
+      },
+      "outcome": null
+     }
+    ]
+   },
+   "spec": "GES-406"
+  },
+  {
+   "fn": "scenario",
+   "args": {
+    "name": "settle-idle-return",
+    "min_zoom": 1,
+    "reduced_motion": false,
+    "ops": [
+     {
+      "op": "begin_tracking"
+     },
+     {
+      "op": "set_pose",
+      "pose": {
+       "zoom": 1.4,
+       "offset_x": 30,
+       "offset_y": -10
+      }
+     },
+     {
+      "op": "end_tracking",
+      "commit": false
+     },
+     {
+      "op": "settle",
+      "path": [],
+      "path_offsets": [],
+      "to": {
+       "zoom": 1,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "duration_ms": 200,
+      "zoom_changes": false
+     },
+     {
+      "op": "frame",
+      "t": 0
+     },
+     {
+      "op": "frame",
+      "t": 100
+     },
+     {
+      "op": "frame",
+      "t": 200
+     }
+    ]
+   },
+   "expect": {
+    "samples": [
+     {
+      "phase": "tracking",
+      "pose": {
+       "zoom": 1,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 1,
+      "live_zoom": null,
+      "live_velocity": null,
+      "animates_zoom": false,
+      "settling": false,
+      "discrete": false,
+      "notify": {
+       "committed": true,
+       "visual": false
+      },
+      "outcome": {
+       "zoom": 1,
+       "offset_x": 0,
+       "offset_y": 0
+      }
+     },
+     {
+      "phase": "tracking",
+      "pose": {
+       "zoom": 1.4,
+       "offset_x": 30,
+       "offset_y": -10
+      },
+      "zoom": 1.4,
+      "live_zoom": null,
+      "live_velocity": null,
+      "animates_zoom": false,
+      "settling": false,
+      "discrete": false,
+      "notify": {
+       "committed": true,
+       "visual": true
+      },
+      "outcome": null
+     },
+     {
+      "phase": "idle",
+      "pose": {
+       "zoom": 1.4,
+       "offset_x": 30,
+       "offset_y": -10
+      },
+      "zoom": 1.4,
+      "live_zoom": null,
+      "live_velocity": null,
+      "animates_zoom": false,
+      "settling": false,
+      "discrete": false,
+      "notify": {
+       "committed": false,
+       "visual": false
+      },
+      "outcome": null
+     },
+     {
+      "phase": "settling",
+      "pose": {
+       "zoom": 1.4,
+       "offset_x": 30,
+       "offset_y": -10
+      },
+      "zoom": 1.4,
+      "live_zoom": 1.4,
+      "live_velocity": 0,
+      "animates_zoom": false,
+      "settling": true,
+      "discrete": false,
+      "notify": {
+       "committed": false,
+       "visual": true
+      },
+      "outcome": true
+     },
+     {
+      "phase": "settling",
+      "pose": {
+       "zoom": 1.4,
+       "offset_x": 30,
+       "offset_y": -10
+      },
+      "zoom": 1.4,
+      "live_zoom": 1.4,
+      "live_velocity": 0,
+      "animates_zoom": false,
+      "settling": true,
+      "discrete": false,
+      "notify": {
+       "committed": false,
+       "visual": false
+      },
+      "outcome": null
+     },
+     {
+      "phase": "settling",
+      "pose": {
+       "zoom": 1.2,
+       "offset_x": 15,
+       "offset_y": -5
+      },
+      "zoom": 1.2,
+      "live_zoom": 1.2,
+      "live_velocity": -2.0000000000000018,
+      "animates_zoom": false,
+      "settling": true,
+      "discrete": false,
+      "notify": {
+       "committed": false,
+       "visual": false
+      },
+      "outcome": null
+     },
+     {
+      "phase": "idle",
+      "pose": {
+       "zoom": 1,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 1,
+      "live_zoom": null,
+      "live_velocity": null,
+      "animates_zoom": false,
+      "settling": false,
+      "discrete": false,
+      "notify": {
+       "committed": true,
+       "visual": true
+      },
+      "outcome": "settle"
+     }
+    ]
+   },
+   "spec": "GES-406"
+  },
+  {
+   "fn": "scenario",
+   "args": {
+    "name": "discrete-eased",
+    "min_zoom": 1,
+    "reduced_motion": false,
+    "ops": [
+     {
+      "op": "discrete",
+      "to": {
+       "zoom": 2,
+       "offset_x": -50,
+       "offset_y": 0
+      },
+      "duration_ms": 300
+     },
+     {
+      "op": "frame",
+      "t": 0
+     },
+     {
+      "op": "frame",
+      "t": 75
+     },
+     {
+      "op": "frame",
+      "t": 150
+     },
+     {
+      "op": "frame",
+      "t": 299
+     },
+     {
+      "op": "frame",
+      "t": 300
+     }
+    ]
+   },
+   "expect": {
+    "samples": [
+     {
+      "phase": "discrete",
+      "pose": {
+       "zoom": 2,
+       "offset_x": -50,
+       "offset_y": 0
+      },
+      "zoom": 2,
+      "live_zoom": 1,
+      "live_velocity": 0,
+      "animates_zoom": true,
+      "settling": false,
+      "discrete": true,
+      "notify": {
+       "committed": true,
+       "visual": true
+      },
+      "outcome": true
+     },
+     {
+      "phase": "discrete",
+      "pose": {
+       "zoom": 2,
+       "offset_x": -50,
+       "offset_y": 0
+      },
+      "zoom": 2,
+      "live_zoom": 1,
+      "live_velocity": 0,
+      "animates_zoom": true,
+      "settling": false,
+      "discrete": true,
+      "notify": {
+       "committed": false,
+       "visual": false
+      },
+      "outcome": null
+     },
+     {
+      "phase": "discrete",
+      "pose": {
+       "zoom": 2,
+       "offset_x": -50,
+       "offset_y": 0
+      },
+      "zoom": 2,
+      "live_zoom": 1.25,
+      "live_velocity": 3.333333333333327,
+      "animates_zoom": true,
+      "settling": false,
+      "discrete": true,
+      "notify": {
+       "committed": false,
+       "visual": false
+      },
+      "outcome": null
+     },
+     {
+      "phase": "discrete",
+      "pose": {
+       "zoom": 2,
+       "offset_x": -50,
+       "offset_y": 0
+      },
+      "zoom": 2,
+      "live_zoom": 1.5,
+      "live_velocity": 3.333333333333327,
+      "animates_zoom": true,
+      "settling": false,
+      "discrete": true,
+      "notify": {
+       "committed": false,
+       "visual": false
+      },
+      "outcome": null
+     },
+     {
+      "phase": "discrete",
+      "pose": {
+       "zoom": 2,
+       "offset_x": -50,
+       "offset_y": 0
+      },
+      "zoom": 2,
+      "live_zoom": 1.9966666666666666,
+      "live_velocity": 3.333333333333327,
+      "animates_zoom": true,
+      "settling": false,
+      "discrete": true,
+      "notify": {
+       "committed": false,
+       "visual": false
+      },
+      "outcome": null
+     },
+     {
+      "phase": "idle",
+      "pose": {
+       "zoom": 2,
+       "offset_x": -50,
+       "offset_y": 0
+      },
+      "zoom": 2,
+      "live_zoom": null,
+      "live_velocity": null,
+      "animates_zoom": false,
+      "settling": false,
+      "discrete": false,
+      "notify": {
+       "committed": true,
+       "visual": true
+      },
+      "outcome": "discrete"
+     }
+    ]
+   },
+   "spec": "GES-406"
+  },
+  {
+   "fn": "scenario",
+   "args": {
+    "name": "discrete-path",
+    "min_zoom": 1,
+    "reduced_motion": false,
+    "ops": [
+     {
+      "op": "discrete",
+      "to": {
+       "zoom": 2,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "path": [
+       {
+        "zoom": 1.2,
+        "offset_x": -5,
+        "offset_y": 0
+       },
+       {
+        "zoom": 1.7,
+        "offset_x": -2,
+        "offset_y": 0
+       }
+      ],
+      "path_offsets": [
+       0.25,
+       0.7
+      ],
+      "duration_ms": 200
+     },
+     {
+      "op": "frame",
+      "t": 0
+     },
+     {
+      "op": "frame",
+      "t": 50
+     },
+     {
+      "op": "frame",
+      "t": 140
+     },
+     {
+      "op": "frame",
+      "t": 200
+     }
+    ]
+   },
+   "expect": {
+    "samples": [
+     {
+      "phase": "discrete",
+      "pose": {
+       "zoom": 2,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 2,
+      "live_zoom": 1,
+      "live_velocity": 0,
+      "animates_zoom": true,
+      "settling": false,
+      "discrete": true,
+      "notify": {
+       "committed": true,
+       "visual": true
+      },
+      "outcome": true
+     },
+     {
+      "phase": "discrete",
+      "pose": {
+       "zoom": 2,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 2,
+      "live_zoom": 1,
+      "live_velocity": 0,
+      "animates_zoom": true,
+      "settling": false,
+      "discrete": true,
+      "notify": {
+       "committed": false,
+       "visual": false
+      },
+      "outcome": null
+     },
+     {
+      "phase": "discrete",
+      "pose": {
+       "zoom": 2,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 2,
+      "live_zoom": 1.2,
+      "live_velocity": 4.0000000000000036,
+      "animates_zoom": true,
+      "settling": false,
+      "discrete": true,
+      "notify": {
+       "committed": false,
+       "visual": false
+      },
+      "outcome": null
+     },
+     {
+      "phase": "discrete",
+      "pose": {
+       "zoom": 2,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 2,
+      "live_zoom": 1.7,
+      "live_velocity": 5.555555555555536,
+      "animates_zoom": true,
+      "settling": false,
+      "discrete": true,
+      "notify": {
+       "committed": false,
+       "visual": false
+      },
+      "outcome": null
+     },
+     {
+      "phase": "idle",
+      "pose": {
+       "zoom": 2,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 2,
+      "live_zoom": null,
+      "live_velocity": null,
+      "animates_zoom": false,
+      "settling": false,
+      "discrete": false,
+      "notify": {
+       "committed": true,
+       "visual": true
+      },
+      "outcome": "discrete"
+     }
+    ]
+   },
+   "spec": "GES-406"
+  },
+  {
+   "fn": "scenario",
+   "args": {
+    "name": "catch-settle",
+    "min_zoom": 1,
+    "reduced_motion": false,
+    "ops": [
+     {
+      "op": "settle",
+      "path": [
+       {
+        "zoom": 1.5,
+        "offset_x": 10,
+        "offset_y": 0
+       }
+      ],
+      "path_offsets": [
+       0.5
+      ],
+      "to": {
+       "zoom": 2,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "duration_ms": 100,
+      "zoom_changes": true
+     },
+     {
+      "op": "frame",
+      "t": 0
+     },
+     {
+      "op": "frame",
+      "t": 50
+     },
+     {
+      "op": "catch"
+     },
+     {
+      "op": "set_pose",
+      "pose": {
+       "zoom": 2.2,
+       "offset_x": -4,
+       "offset_y": 0
+      }
+     },
+     {
+      "op": "frame",
+      "t": 60
+     }
+    ]
+   },
+   "expect": {
+    "samples": [
+     {
+      "phase": "settling",
+      "pose": {
+       "zoom": 1,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 1,
+      "live_zoom": 1,
+      "live_velocity": 0,
+      "animates_zoom": true,
+      "settling": true,
+      "discrete": false,
+      "notify": {
+       "committed": false,
+       "visual": true
+      },
+      "outcome": true
+     },
+     {
+      "phase": "settling",
+      "pose": {
+       "zoom": 1,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 1,
+      "live_zoom": 1,
+      "live_velocity": 0,
+      "animates_zoom": true,
+      "settling": true,
+      "discrete": false,
+      "notify": {
+       "committed": false,
+       "visual": false
+      },
+      "outcome": null
+     },
+     {
+      "phase": "settling",
+      "pose": {
+       "zoom": 1.5,
+       "offset_x": 10,
+       "offset_y": 0
+      },
+      "zoom": 1.5,
+      "live_zoom": 1.5,
+      "live_velocity": 10.000000000000009,
+      "animates_zoom": true,
+      "settling": true,
+      "discrete": false,
+      "notify": {
+       "committed": false,
+       "visual": false
+      },
+      "outcome": null
+     },
+     {
+      "phase": "tracking",
+      "pose": {
+       "zoom": 1.5,
+       "offset_x": 10,
+       "offset_y": 0
+      },
+      "zoom": 1.5,
+      "live_zoom": null,
+      "live_velocity": null,
+      "animates_zoom": false,
+      "settling": false,
+      "discrete": false,
+      "notify": {
+       "committed": true,
+       "visual": true
+      },
+      "outcome": {
+       "zoom": 1.5,
+       "offset_x": 10,
+       "offset_y": 0
+      }
+     },
+     {
+      "phase": "tracking",
+      "pose": {
+       "zoom": 2.2,
+       "offset_x": -4,
+       "offset_y": 0
+      },
+      "zoom": 2.2,
+      "live_zoom": null,
+      "live_velocity": null,
+      "animates_zoom": false,
+      "settling": false,
+      "discrete": false,
+      "notify": {
+       "committed": true,
+       "visual": true
+      },
+      "outcome": null
+     },
+     {
+      "phase": "tracking",
+      "pose": {
+       "zoom": 2.2,
+       "offset_x": -4,
+       "offset_y": 0
+      },
+      "zoom": 2.2,
+      "live_zoom": null,
+      "live_velocity": null,
+      "animates_zoom": false,
+      "settling": false,
+      "discrete": false,
+      "notify": {
+       "committed": false,
+       "visual": false
+      },
+      "outcome": null
+     }
+    ]
+   },
+   "spec": "GES-406"
+  },
+  {
+   "fn": "scenario",
+   "args": {
+    "name": "discrete-interrupt",
+    "min_zoom": 1,
+    "reduced_motion": false,
+    "ops": [
+     {
+      "op": "discrete",
+      "to": {
+       "zoom": 2,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "duration_ms": 300
+     },
+     {
+      "op": "frame",
+      "t": 0
+     },
+     {
+      "op": "frame",
+      "t": 75
+     },
+     {
+      "op": "discrete",
+      "to": {
+       "zoom": 4,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "duration_ms": 300
+     },
+     {
+      "op": "frame",
+      "t": 100
+     },
+     {
+      "op": "frame",
+      "t": 200
+     },
+     {
+      "op": "frame",
+      "t": 375
+     },
+     {
+      "op": "frame",
+      "t": 500
+     }
+    ]
+   },
+   "expect": {
+    "samples": [
+     {
+      "phase": "discrete",
+      "pose": {
+       "zoom": 2,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 2,
+      "live_zoom": 1,
+      "live_velocity": 0,
+      "animates_zoom": true,
+      "settling": false,
+      "discrete": true,
+      "notify": {
+       "committed": true,
+       "visual": true
+      },
+      "outcome": true
+     },
+     {
+      "phase": "discrete",
+      "pose": {
+       "zoom": 2,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 2,
+      "live_zoom": 1,
+      "live_velocity": 0,
+      "animates_zoom": true,
+      "settling": false,
+      "discrete": true,
+      "notify": {
+       "committed": false,
+       "visual": false
+      },
+      "outcome": null
+     },
+     {
+      "phase": "discrete",
+      "pose": {
+       "zoom": 2,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 2,
+      "live_zoom": 1.25,
+      "live_velocity": 3.333333333333327,
+      "animates_zoom": true,
+      "settling": false,
+      "discrete": true,
+      "notify": {
+       "committed": false,
+       "visual": false
+      },
+      "outcome": null
+     },
+     {
+      "phase": "discrete",
+      "pose": {
+       "zoom": 4,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 4,
+      "live_zoom": 1.25,
+      "live_velocity": 0,
+      "animates_zoom": true,
+      "settling": false,
+      "discrete": true,
+      "notify": {
+       "committed": true,
+       "visual": true
+      },
+      "outcome": true
+     },
+     {
+      "phase": "discrete",
+      "pose": {
+       "zoom": 4,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 4,
+      "live_zoom": 1.4791666666666667,
+      "live_velocity": 9.166666666666684,
+      "animates_zoom": true,
+      "settling": false,
+      "discrete": true,
+      "notify": {
+       "committed": false,
+       "visual": false
+      },
+      "outcome": null
+     },
+     {
+      "phase": "discrete",
+      "pose": {
+       "zoom": 4,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 4,
+      "live_zoom": 2.3958333333333335,
+      "live_velocity": 9.166666666666712,
+      "animates_zoom": true,
+      "settling": false,
+      "discrete": true,
+      "notify": {
+       "committed": false,
+       "visual": false
+      },
+      "outcome": null
+     },
+     {
+      "phase": "idle",
+      "pose": {
+       "zoom": 4,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 4,
+      "live_zoom": null,
+      "live_velocity": null,
+      "animates_zoom": false,
+      "settling": false,
+      "discrete": false,
+      "notify": {
+       "committed": true,
+       "visual": true
+      },
+      "outcome": "discrete"
+     },
+     {
+      "phase": "idle",
+      "pose": {
+       "zoom": 4,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 4,
+      "live_zoom": null,
+      "live_velocity": null,
+      "animates_zoom": false,
+      "settling": false,
+      "discrete": false,
+      "notify": {
+       "committed": false,
+       "visual": false
+      },
+      "outcome": null
+     }
+    ]
+   },
+   "spec": "GES-406"
+  },
+  {
+   "fn": "scenario",
+   "args": {
+    "name": "reduced-motion",
+    "min_zoom": 1,
+    "reduced_motion": true,
+    "ops": [
+     {
+      "op": "settle",
+      "path": [
+       {
+        "zoom": 1.5,
+        "offset_x": 0,
+        "offset_y": 0
+       }
+      ],
+      "path_offsets": [
+       0.5
+      ],
+      "to": {
+       "zoom": 2,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "duration_ms": 100,
+      "zoom_changes": true
+     },
+     {
+      "op": "discrete",
+      "to": {
+       "zoom": 4,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "duration_ms": 300
+     },
+     {
+      "op": "frame",
+      "t": 0
+     }
+    ]
+   },
+   "expect": {
+    "samples": [
+     {
+      "phase": "idle",
+      "pose": {
+       "zoom": 2,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 2,
+      "live_zoom": null,
+      "live_velocity": null,
+      "animates_zoom": false,
+      "settling": false,
+      "discrete": false,
+      "notify": {
+       "committed": true,
+       "visual": true
+      },
+      "outcome": true
+     },
+     {
+      "phase": "idle",
+      "pose": {
+       "zoom": 4,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 4,
+      "live_zoom": null,
+      "live_velocity": null,
+      "animates_zoom": false,
+      "settling": false,
+      "discrete": false,
+      "notify": {
+       "committed": true,
+       "visual": true
+      },
+      "outcome": true
+     },
+     {
+      "phase": "idle",
+      "pose": {
+       "zoom": 4,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 4,
+      "live_zoom": null,
+      "live_velocity": null,
+      "animates_zoom": false,
+      "settling": false,
+      "discrete": false,
+      "notify": {
+       "committed": false,
+       "visual": false
+      },
+      "outcome": null
+     }
+    ]
+   },
+   "spec": "GES-406"
+  },
+  {
+   "fn": "scenario",
+   "args": {
+    "name": "no-op-and-replace",
+    "min_zoom": 1,
+    "reduced_motion": false,
+    "ops": [
+     {
+      "op": "settle",
+      "path": [],
+      "path_offsets": [],
+      "to": {
+       "zoom": 1,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "duration_ms": 100,
+      "zoom_changes": false
+     },
+     {
+      "op": "discrete",
+      "to": {
+       "zoom": 1,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "duration_ms": 300
+     },
+     {
+      "op": "replace_pose",
+      "pose": {
+       "zoom": 3,
+       "offset_x": 20,
+       "offset_y": 5
+      }
+     },
+     {
+      "op": "begin_tracking"
+     },
+     {
+      "op": "cancel"
+     },
+     {
+      "op": "end_tracking",
+      "commit": true
+     },
+     {
+      "op": "commit_snapshot"
+     }
+    ]
+   },
+   "expect": {
+    "samples": [
+     {
+      "phase": "idle",
+      "pose": {
+       "zoom": 1,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 1,
+      "live_zoom": null,
+      "live_velocity": null,
+      "animates_zoom": false,
+      "settling": false,
+      "discrete": false,
+      "notify": {
+       "committed": true,
+       "visual": true
+      },
+      "outcome": false
+     },
+     {
+      "phase": "idle",
+      "pose": {
+       "zoom": 1,
+       "offset_x": 0,
+       "offset_y": 0
+      },
+      "zoom": 1,
+      "live_zoom": null,
+      "live_velocity": null,
+      "animates_zoom": false,
+      "settling": false,
+      "discrete": false,
+      "notify": {
+       "committed": false,
+       "visual": false
+      },
+      "outcome": false
+     },
+     {
+      "phase": "idle",
+      "pose": {
+       "zoom": 3,
+       "offset_x": 20,
+       "offset_y": 5
+      },
+      "zoom": 3,
+      "live_zoom": null,
+      "live_velocity": null,
+      "animates_zoom": false,
+      "settling": false,
+      "discrete": false,
+      "notify": {
+       "committed": true,
+       "visual": true
+      },
+      "outcome": null
+     },
+     {
+      "phase": "tracking",
+      "pose": {
+       "zoom": 3,
+       "offset_x": 20,
+       "offset_y": 5
+      },
+      "zoom": 3,
+      "live_zoom": null,
+      "live_velocity": null,
+      "animates_zoom": false,
+      "settling": false,
+      "discrete": false,
+      "notify": {
+       "committed": true,
+       "visual": false
+      },
+      "outcome": {
+       "zoom": 3,
+       "offset_x": 20,
+       "offset_y": 5
+      }
+     },
+     {
+      "phase": "tracking",
+      "pose": {
+       "zoom": 3,
+       "offset_x": 20,
+       "offset_y": 5
+      },
+      "zoom": 3,
+      "live_zoom": null,
+      "live_velocity": null,
+      "animates_zoom": false,
+      "settling": false,
+      "discrete": false,
+      "notify": {
+       "committed": false,
+       "visual": false
+      },
+      "outcome": null
+     },
+     {
+      "phase": "idle",
+      "pose": {
+       "zoom": 3,
+       "offset_x": 20,
+       "offset_y": 5
+      },
+      "zoom": 3,
+      "live_zoom": null,
+      "live_velocity": null,
+      "animates_zoom": false,
+      "settling": false,
+      "discrete": false,
+      "notify": {
+       "committed": true,
+       "visual": false
+      },
+      "outcome": null
+     },
+     {
+      "phase": "idle",
+      "pose": {
+       "zoom": 3,
+       "offset_x": 20,
+       "offset_y": 5
+      },
+      "zoom": 3,
+      "live_zoom": null,
+      "live_velocity": null,
+      "animates_zoom": false,
+      "settling": false,
+      "discrete": false,
+      "notify": {
+       "committed": true,
+       "visual": false
+      },
+      "outcome": null
+     }
+    ]
+   },
+   "spec": "GES-406"
+  }
+ ]
+}

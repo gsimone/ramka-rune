@@ -1,0 +1,718 @@
+{
+ "module": "direction",
+ "source": "reference/ramka",
+ "cases": [
+  {
+   "fn": "inline_from_physical_scroll",
+   "args": [
+    0,
+    "ltr"
+   ],
+   "expect": 0,
+   "spec": "RTL-002"
+  },
+  {
+   "fn": "physical_scroll_from_inline",
+   "args": [
+    0,
+    "ltr"
+   ],
+   "expect": 0,
+   "spec": "RTL-002"
+  },
+  {
+   "fn": "inline_from_physical_scroll",
+   "args": [
+    1,
+    "ltr"
+   ],
+   "expect": 1,
+   "spec": "RTL-002"
+  },
+  {
+   "fn": "physical_scroll_from_inline",
+   "args": [
+    1,
+    "ltr"
+   ],
+   "expect": 1,
+   "spec": "RTL-002"
+  },
+  {
+   "fn": "inline_from_physical_scroll",
+   "args": [
+    0,
+    "ltr"
+   ],
+   "expect": 0,
+   "spec": "RTL-002"
+  },
+  {
+   "fn": "physical_scroll_from_inline",
+   "args": [
+    0,
+    "ltr"
+   ],
+   "expect": 0,
+   "spec": "RTL-002"
+  },
+  {
+   "fn": "inline_from_physical_scroll",
+   "args": [
+    -1,
+    "ltr"
+   ],
+   "expect": -1,
+   "spec": "RTL-002"
+  },
+  {
+   "fn": "physical_scroll_from_inline",
+   "args": [
+    -1,
+    "ltr"
+   ],
+   "expect": -1,
+   "spec": "RTL-002"
+  },
+  {
+   "fn": "inline_from_physical_scroll",
+   "args": [
+    123.5,
+    "ltr"
+   ],
+   "expect": 123.5,
+   "spec": "RTL-002"
+  },
+  {
+   "fn": "physical_scroll_from_inline",
+   "args": [
+    123.5,
+    "ltr"
+   ],
+   "expect": 123.5,
+   "spec": "RTL-002"
+  },
+  {
+   "fn": "inline_from_physical_scroll",
+   "args": [
+    -123.5,
+    "ltr"
+   ],
+   "expect": -123.5,
+   "spec": "RTL-002"
+  },
+  {
+   "fn": "physical_scroll_from_inline",
+   "args": [
+    -123.5,
+    "ltr"
+   ],
+   "expect": -123.5,
+   "spec": "RTL-002"
+  },
+  {
+   "fn": "inline_from_physical_scroll",
+   "args": [
+    1000000,
+    "ltr"
+   ],
+   "expect": 1000000,
+   "spec": "RTL-002"
+  },
+  {
+   "fn": "physical_scroll_from_inline",
+   "args": [
+    1000000,
+    "ltr"
+   ],
+   "expect": 1000000,
+   "spec": "RTL-002"
+  },
+  {
+   "fn": "to_inline_offset",
+   "args": [
+    -227.22060419619083,
+    236.09819504222833,
+    796.1649801582098,
+    "ltr"
+   ],
+   "expect": -227.22060419619083,
+   "spec": "RTL-003"
+  },
+  {
+   "fn": "to_inline_offset",
+   "args": [
+    -1543.9218143001199,
+    246.2731085459236,
+    257.0936093106866,
+    "ltr"
+   ],
+   "expect": -1543.9218143001199,
+   "spec": "RTL-003"
+  },
+  {
+   "fn": "to_inline_offset",
+   "args": [
+    1422.7148219943047,
+    304.5609989098739,
+    637.057201936841,
+    "ltr"
+   ],
+   "expect": 1422.7148219943047,
+   "spec": "RTL-003"
+  },
+  {
+   "fn": "to_inline_offset",
+   "args": [
+    -720.7338837906718,
+    419.65170047362335,
+    451.53904147446156,
+    "ltr"
+   ],
+   "expect": -720.7338837906718,
+   "spec": "RTL-003"
+  },
+  {
+   "fn": "to_inline_offset",
+   "args": [
+    -1585.3297971189022,
+    62.772062106989324,
+    1608.197002671659,
+    "ltr"
+   ],
+   "expect": -1585.3297971189022,
+   "spec": "RTL-003"
+  },
+  {
+   "fn": "to_inline_offset",
+   "args": [
+    748.8237973302603,
+    12.520600192248821,
+    1730.9458861127496,
+    "ltr"
+   ],
+   "expect": 748.8237973302603,
+   "spec": "RTL-003"
+  },
+  {
+   "fn": "to_inline_offset",
+   "args": [
+    -476.00682731717825,
+    538.291181756882,
+    605.2257767878473,
+    "ltr"
+   ],
+   "expect": -476.00682731717825,
+   "spec": "RTL-003"
+  },
+  {
+   "fn": "to_inline_offset",
+   "args": [
+    1618.0217079818249,
+    462.2875183955766,
+    1549.0935817360878,
+    "ltr"
+   ],
+   "expect": 1618.0217079818249,
+   "spec": "RTL-003"
+  },
+  {
+   "fn": "to_inline_offset",
+   "args": [
+    1439.2259800806642,
+    584.5885975491256,
+    1550.2680358476937,
+    "ltr"
+   ],
+   "expect": 1439.2259800806642,
+   "spec": "RTL-003"
+  },
+  {
+   "fn": "to_inline_offset",
+   "args": [
+    -173.62794000655413,
+    339.4780189539306,
+    627.4552480317652,
+    "ltr"
+   ],
+   "expect": -173.62794000655413,
+   "spec": "RTL-003"
+  },
+  {
+   "fn": "to_inline_offset",
+   "args": [
+    1905.1967170089483,
+    222.72612488805316,
+    53.27605875208974,
+    "ltr"
+   ],
+   "expect": 1905.1967170089483,
+   "spec": "RTL-003"
+  },
+  {
+   "fn": "to_inline_offset",
+   "args": [
+    -437.4374421313405,
+    565.7637164928019,
+    119.86271850764751,
+    "ltr"
+   ],
+   "expect": -437.4374421313405,
+   "spec": "RTL-003"
+  },
+  {
+   "fn": "arrow_key_index_delta",
+   "args": [
+    "ArrowLeft",
+    "ltr"
+   ],
+   "expect": -1,
+   "spec": "RTL-004"
+  },
+  {
+   "fn": "arrow_key_index_delta",
+   "args": [
+    "ArrowRight",
+    "ltr"
+   ],
+   "expect": 1,
+   "spec": "RTL-004"
+  },
+  {
+   "fn": "arrow_key_index_delta",
+   "args": [
+    "ArrowUp",
+    "ltr"
+   ],
+   "expect": -1,
+   "spec": "RTL-004"
+  },
+  {
+   "fn": "arrow_key_index_delta",
+   "args": [
+    "ArrowDown",
+    "ltr"
+   ],
+   "expect": 1,
+   "spec": "RTL-004"
+  },
+  {
+   "fn": "arrow_key_index_delta",
+   "args": [
+    "Home",
+    "ltr"
+   ],
+   "expect": 0,
+   "spec": "RTL-004"
+  },
+  {
+   "fn": "arrow_key_index_delta",
+   "args": [
+    "a",
+    "ltr"
+   ],
+   "expect": 0,
+   "spec": "RTL-004"
+  },
+  {
+   "fn": "inline_axis_sign",
+   "args": [
+    "ltr"
+   ],
+   "expect": 1,
+   "spec": "RTL-005"
+  },
+  {
+   "fn": "inline_track_translate_x",
+   "args": [
+    0,
+    "ltr"
+   ],
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "inline_track_translate_x",
+   "args": [
+    37.5,
+    "ltr"
+   ],
+   "expect": -37.5,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "inline_track_translate_x",
+   "args": [
+    -37.5,
+    "ltr"
+   ],
+   "expect": 37.5,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "inline_track_translate_x",
+   "args": [
+    1000,
+    "ltr"
+   ],
+   "expect": -1000,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "inline_from_physical_scroll",
+   "args": [
+    0,
+    "rtl"
+   ],
+   "expect": 0,
+   "spec": "RTL-002"
+  },
+  {
+   "fn": "physical_scroll_from_inline",
+   "args": [
+    0,
+    "rtl"
+   ],
+   "expect": 0,
+   "spec": "RTL-002"
+  },
+  {
+   "fn": "inline_from_physical_scroll",
+   "args": [
+    1,
+    "rtl"
+   ],
+   "expect": -1,
+   "spec": "RTL-002"
+  },
+  {
+   "fn": "physical_scroll_from_inline",
+   "args": [
+    1,
+    "rtl"
+   ],
+   "expect": -1,
+   "spec": "RTL-002"
+  },
+  {
+   "fn": "inline_from_physical_scroll",
+   "args": [
+    0,
+    "rtl"
+   ],
+   "expect": 0,
+   "spec": "RTL-002"
+  },
+  {
+   "fn": "physical_scroll_from_inline",
+   "args": [
+    0,
+    "rtl"
+   ],
+   "expect": 0,
+   "spec": "RTL-002"
+  },
+  {
+   "fn": "inline_from_physical_scroll",
+   "args": [
+    -1,
+    "rtl"
+   ],
+   "expect": 1,
+   "spec": "RTL-002"
+  },
+  {
+   "fn": "physical_scroll_from_inline",
+   "args": [
+    -1,
+    "rtl"
+   ],
+   "expect": 1,
+   "spec": "RTL-002"
+  },
+  {
+   "fn": "inline_from_physical_scroll",
+   "args": [
+    123.5,
+    "rtl"
+   ],
+   "expect": -123.5,
+   "spec": "RTL-002"
+  },
+  {
+   "fn": "physical_scroll_from_inline",
+   "args": [
+    123.5,
+    "rtl"
+   ],
+   "expect": -123.5,
+   "spec": "RTL-002"
+  },
+  {
+   "fn": "inline_from_physical_scroll",
+   "args": [
+    -123.5,
+    "rtl"
+   ],
+   "expect": 123.5,
+   "spec": "RTL-002"
+  },
+  {
+   "fn": "physical_scroll_from_inline",
+   "args": [
+    -123.5,
+    "rtl"
+   ],
+   "expect": 123.5,
+   "spec": "RTL-002"
+  },
+  {
+   "fn": "inline_from_physical_scroll",
+   "args": [
+    1000000,
+    "rtl"
+   ],
+   "expect": -1000000,
+   "spec": "RTL-002"
+  },
+  {
+   "fn": "physical_scroll_from_inline",
+   "args": [
+    1000000,
+    "rtl"
+   ],
+   "expect": -1000000,
+   "spec": "RTL-002"
+  },
+  {
+   "fn": "to_inline_offset",
+   "args": [
+    -1582.4735900387168,
+    162.81475169514306,
+    140.27757942676544,
+    "rtl"
+   ],
+   "expect": 1559.9364177703392,
+   "spec": "RTL-003"
+  },
+  {
+   "fn": "to_inline_offset",
+   "args": [
+    -801.923125050962,
+    25.639157390687615,
+    835.0254208780825,
+    "rtl"
+   ],
+   "expect": 1611.3093885383569,
+   "spec": "RTL-003"
+  },
+  {
+   "fn": "to_inline_offset",
+   "args": [
+    -1892.1049227938056,
+    480.64445402054116,
+    1577.4143962189555,
+    "rtl"
+   ],
+   "expect": 2988.87486499222,
+   "spec": "RTL-003"
+  },
+  {
+   "fn": "to_inline_offset",
+   "args": [
+    -1493.2891326025128,
+    470.07736672181636,
+    1645.7415772601962,
+    "rtl"
+   ],
+   "expect": 2668.9533431408927,
+   "spec": "RTL-003"
+  },
+  {
+   "fn": "to_inline_offset",
+   "args": [
+    475.14088451862335,
+    506.4753607613966,
+    1173.3161499723792,
+    "rtl"
+   ],
+   "expect": 191.69990469235927,
+   "spec": "RTL-003"
+  },
+  {
+   "fn": "to_inline_offset",
+   "args": [
+    1327.4009265005589,
+    190.8016239637509,
+    1040.9506326541305,
+    "rtl"
+   ],
+   "expect": -477.2519178101793,
+   "spec": "RTL-003"
+  },
+  {
+   "fn": "to_inline_offset",
+   "args": [
+    158.54642260819674,
+    408.9206340375822,
+    260.67317742854357,
+    "rtl"
+   ],
+   "expect": -306.79387921723537,
+   "spec": "RTL-003"
+  },
+  {
+   "fn": "to_inline_offset",
+   "args": [
+    1113.606539554894,
+    140.30965286167338,
+    1807.8354191966355,
+    "rtl"
+   ],
+   "expect": 553.9192267800681,
+   "spec": "RTL-003"
+  },
+  {
+   "fn": "to_inline_offset",
+   "args": [
+    -1207.6184321194887,
+    172.38123109261505,
+    179.95058605447412,
+    "rtl"
+   ],
+   "expect": 1215.1877870813478,
+   "spec": "RTL-003"
+  },
+  {
+   "fn": "to_inline_offset",
+   "args": [
+    -556.4766898751259,
+    447.6886134019587,
+    1079.1149595752358,
+    "rtl"
+   ],
+   "expect": 1187.903036048403,
+   "spec": "RTL-003"
+  },
+  {
+   "fn": "to_inline_offset",
+   "args": [
+    1852.1986901760101,
+    596.4733495591208,
+    1535.509946756065,
+    "rtl"
+   ],
+   "expect": -913.1620929790661,
+   "spec": "RTL-003"
+  },
+  {
+   "fn": "to_inline_offset",
+   "args": [
+    -575.4446526989341,
+    313.3479152226355,
+    560.3935597464442,
+    "rtl"
+   ],
+   "expect": 822.4902972227428,
+   "spec": "RTL-003"
+  },
+  {
+   "fn": "arrow_key_index_delta",
+   "args": [
+    "ArrowLeft",
+    "rtl"
+   ],
+   "expect": 1,
+   "spec": "RTL-004"
+  },
+  {
+   "fn": "arrow_key_index_delta",
+   "args": [
+    "ArrowRight",
+    "rtl"
+   ],
+   "expect": -1,
+   "spec": "RTL-004"
+  },
+  {
+   "fn": "arrow_key_index_delta",
+   "args": [
+    "ArrowUp",
+    "rtl"
+   ],
+   "expect": -1,
+   "spec": "RTL-004"
+  },
+  {
+   "fn": "arrow_key_index_delta",
+   "args": [
+    "ArrowDown",
+    "rtl"
+   ],
+   "expect": 1,
+   "spec": "RTL-004"
+  },
+  {
+   "fn": "arrow_key_index_delta",
+   "args": [
+    "Home",
+    "rtl"
+   ],
+   "expect": 0,
+   "spec": "RTL-004"
+  },
+  {
+   "fn": "arrow_key_index_delta",
+   "args": [
+    "a",
+    "rtl"
+   ],
+   "expect": 0,
+   "spec": "RTL-004"
+  },
+  {
+   "fn": "inline_axis_sign",
+   "args": [
+    "rtl"
+   ],
+   "expect": -1,
+   "spec": "RTL-005"
+  },
+  {
+   "fn": "inline_track_translate_x",
+   "args": [
+    0,
+    "rtl"
+   ],
+   "expect": 0,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "inline_track_translate_x",
+   "args": [
+    37.5,
+    "rtl"
+   ],
+   "expect": 37.5,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "inline_track_translate_x",
+   "args": [
+    -37.5,
+    "rtl"
+   ],
+   "expect": -37.5,
+   "spec": "UI-502"
+  },
+  {
+   "fn": "inline_track_translate_x",
+   "args": [
+    1000,
+    "rtl"
+   ],
+   "expect": 1000,
+   "spec": "UI-502"
+  }
+ ]
+}

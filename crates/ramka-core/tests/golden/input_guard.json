@@ -1,0 +1,692 @@
+{
+ "module": "input_guard",
+ "source": "reference/ramka",
+ "cases": [
+  {
+   "fn": "scenario",
+   "args": {
+    "name": "hold-and-release",
+    "ops": [
+     {
+      "op": "acquire",
+      "morph": "open",
+      "now": 0
+     },
+     {
+      "op": "sample"
+     },
+     {
+      "op": "wheel",
+      "t": 10,
+      "targets_root": true
+     },
+     {
+      "op": "sample"
+     },
+     {
+      "op": "release",
+      "hold": 0
+     },
+     {
+      "op": "sample"
+     },
+     {
+      "op": "wheel",
+      "t": 20,
+      "targets_root": false
+     },
+     {
+      "op": "sample"
+     },
+     {
+      "op": "timers",
+      "now": 1030
+     },
+     {
+      "op": "sample"
+     }
+    ]
+   },
+   "expect": {
+    "samples": [
+     {
+      "attached": true,
+      "next_deadline": null,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": true,
+      "next_deadline": null,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": true,
+      "next_deadline": 1010,
+      "wheel_verdict": "swallow",
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": true,
+      "next_deadline": 1010,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": true,
+      "next_deadline": 1010,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": true,
+      "next_deadline": 1010,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": true,
+      "next_deadline": 1020,
+      "wheel_verdict": "pass",
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": true,
+      "next_deadline": 1020,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": false,
+      "next_deadline": null,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": false,
+      "next_deadline": null,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     }
+    ]
+   },
+   "spec": "OPN-040"
+  },
+  {
+   "fn": "scenario",
+   "args": {
+    "name": "touch-tail",
+    "ops": [
+     {
+      "op": "acquire",
+      "morph": "open",
+      "now": 0
+     },
+     {
+      "op": "touch_start"
+     },
+     {
+      "op": "touch_move"
+     },
+     {
+      "op": "sample"
+     },
+     {
+      "op": "release",
+      "hold": 0
+     },
+     {
+      "op": "sample"
+     },
+     {
+      "op": "touch_settled",
+      "touches": 1
+     },
+     {
+      "op": "sample"
+     },
+     {
+      "op": "touch_settled",
+      "touches": 0
+     },
+     {
+      "op": "sample"
+     }
+    ]
+   },
+   "expect": {
+    "samples": [
+     {
+      "attached": true,
+      "next_deadline": null,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": true,
+      "next_deadline": null,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": true,
+      "next_deadline": null,
+      "wheel_verdict": null,
+      "touch_move_swallowed": true
+     },
+     {
+      "attached": true,
+      "next_deadline": null,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": true,
+      "next_deadline": null,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": true,
+      "next_deadline": null,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": true,
+      "next_deadline": null,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": true,
+      "next_deadline": null,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": false,
+      "next_deadline": null,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": false,
+      "next_deadline": null,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     }
+    ]
+   },
+   "spec": "OPN-040"
+  },
+  {
+   "fn": "scenario",
+   "args": {
+    "name": "wheel-quiet-defer",
+    "ops": [
+     {
+      "op": "acquire",
+      "morph": "open",
+      "now": 0
+     },
+     {
+      "op": "wheel",
+      "t": 10,
+      "targets_root": false
+     },
+     {
+      "op": "sample"
+     },
+     {
+      "op": "release",
+      "hold": 0
+     },
+     {
+      "op": "sample"
+     },
+     {
+      "op": "timers",
+      "now": 1009
+     },
+     {
+      "op": "sample"
+     },
+     {
+      "op": "timers",
+      "now": 1010
+     },
+     {
+      "op": "sample"
+     }
+    ]
+   },
+   "expect": {
+    "samples": [
+     {
+      "attached": true,
+      "next_deadline": null,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": true,
+      "next_deadline": 1010,
+      "wheel_verdict": "swallow",
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": true,
+      "next_deadline": 1010,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": true,
+      "next_deadline": 1010,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": true,
+      "next_deadline": 1010,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": true,
+      "next_deadline": 1010,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": true,
+      "next_deadline": 1010,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": false,
+      "next_deadline": null,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": false,
+      "next_deadline": null,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     }
+    ]
+   },
+   "spec": "OPN-040"
+  },
+  {
+   "fn": "scenario",
+   "args": {
+    "name": "close-tail",
+    "ops": [
+     {
+      "op": "acquire",
+      "morph": "open",
+      "now": 0
+     },
+     {
+      "op": "wheel",
+      "t": 0,
+      "targets_root": false
+     },
+     {
+      "op": "acquire",
+      "morph": "close",
+      "now": 20
+     },
+     {
+      "op": "timers",
+      "now": 30
+     },
+     {
+      "op": "sample"
+     },
+     {
+      "op": "release",
+      "hold": 0
+     },
+     {
+      "op": "release",
+      "hold": 1
+     },
+     {
+      "op": "sample"
+     },
+     {
+      "op": "wheel",
+      "t": 40,
+      "targets_root": false
+     },
+     {
+      "op": "sample"
+     },
+     {
+      "op": "wheel",
+      "t": 120,
+      "targets_root": false
+     },
+     {
+      "op": "sample"
+     },
+     {
+      "op": "timers",
+      "now": 2000
+     },
+     {
+      "op": "sample"
+     }
+    ]
+   },
+   "expect": {
+    "samples": [
+     {
+      "attached": true,
+      "next_deadline": null,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": true,
+      "next_deadline": 1000,
+      "wheel_verdict": "swallow",
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": true,
+      "next_deadline": 1000,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": true,
+      "next_deadline": 1000,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": true,
+      "next_deadline": 1000,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": true,
+      "next_deadline": 1000,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": true,
+      "next_deadline": 1000,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": true,
+      "next_deadline": 1000,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": true,
+      "next_deadline": 1040,
+      "wheel_verdict": "swallow",
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": true,
+      "next_deadline": 1040,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": true,
+      "next_deadline": 1120,
+      "wheel_verdict": "pass",
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": true,
+      "next_deadline": 1120,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": false,
+      "next_deadline": null,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": false,
+      "next_deadline": null,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     }
+    ]
+   },
+   "spec": "OPN-040"
+  },
+  {
+   "fn": "scenario",
+   "args": {
+    "name": "nested-holds",
+    "ops": [
+     {
+      "op": "acquire",
+      "morph": "open",
+      "now": 0
+     },
+     {
+      "op": "release",
+      "hold": 0
+     },
+     {
+      "op": "sample"
+     },
+     {
+      "op": "acquire",
+      "morph": "close",
+      "now": 5
+     },
+     {
+      "op": "acquire",
+      "morph": "open",
+      "now": 6
+     },
+     {
+      "op": "sample"
+     },
+     {
+      "op": "release",
+      "hold": 2
+     },
+     {
+      "op": "sample"
+     },
+     {
+      "op": "release",
+      "hold": 1
+     },
+     {
+      "op": "release",
+      "hold": 1
+     },
+     {
+      "op": "sample"
+     }
+    ]
+   },
+   "expect": {
+    "samples": [
+     {
+      "attached": true,
+      "next_deadline": null,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": false,
+      "next_deadline": null,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": false,
+      "next_deadline": null,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": true,
+      "next_deadline": null,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": true,
+      "next_deadline": null,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": true,
+      "next_deadline": null,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": true,
+      "next_deadline": null,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": true,
+      "next_deadline": null,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": false,
+      "next_deadline": null,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": false,
+      "next_deadline": null,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": false,
+      "next_deadline": null,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     }
+    ]
+   },
+   "spec": "OPN-040"
+  },
+  {
+   "fn": "scenario",
+   "args": {
+    "name": "stale-release",
+    "ops": [
+     {
+      "op": "acquire",
+      "morph": "open",
+      "now": 0
+     },
+     {
+      "op": "reset"
+     },
+     {
+      "op": "release",
+      "hold": 0
+     },
+     {
+      "op": "sample"
+     },
+     {
+      "op": "acquire",
+      "morph": "open",
+      "now": 1
+     },
+     {
+      "op": "sample"
+     },
+     {
+      "op": "release",
+      "hold": 1
+     },
+     {
+      "op": "sample"
+     }
+    ]
+   },
+   "expect": {
+    "samples": [
+     {
+      "attached": true,
+      "next_deadline": null,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": false,
+      "next_deadline": null,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": false,
+      "next_deadline": null,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": false,
+      "next_deadline": null,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": true,
+      "next_deadline": null,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": true,
+      "next_deadline": null,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": false,
+      "next_deadline": null,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     },
+     {
+      "attached": false,
+      "next_deadline": null,
+      "wheel_verdict": null,
+      "touch_move_swallowed": null
+     }
+    ]
+   },
+   "spec": "OPN-040"
+  }
+ ]
+}
