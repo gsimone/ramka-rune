@@ -1,0 +1,23 @@
+[package]
+name = "ramka"
+description = "Rune port of the ramka React lightbox (parts, binding, morph flight)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+rune.workspace = true
+ramka-core.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen.workspace = true
+js-sys.workspace = true
+web-sys = { workspace = true, features = [
+    "Window", "Navigator", "Document", "Element", "HtmlElement", "HtmlCanvasElement", "EventTarget",
+    "AddEventListenerOptions", "Event", "PointerEvent", "MouseEvent", "WheelEvent", "TouchEvent",
+    "TouchList", "Touch", "Performance", "MediaQueryList",
+] }
+
+[lints]
+workspace = true

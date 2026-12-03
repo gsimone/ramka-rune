@@ -1,0 +1,9 @@
+{
+  "name": "ramka-rune-oracle",
+  "private": true,
+  "type": "module",
+  "description": "Executes the reference ramka TS to produce golden JSON vectors (O-ORACLE).",
+  "scripts": {
+    "gen": "bun gen.ts"
+  }
+}

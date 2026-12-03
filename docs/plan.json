@@ -1,0 +1,867 @@
+{
+  "architecture": "Cargo workspace: `crates/ramka-core` (pure Rust, zero deps, no Rune: line-for-line ports of ramka's TS in f64 with JS numeric semantics, ms clock, plus emulations of browser behaviour: scroll-snap scroller, CSS transitions, scrollIntoView, morph sampler), `crates/ramka` (the public library: re-exports core as `ramka::core`, Rune parts Trigger/Layer(Portal)/Backdrop/Content/Stage/Slides/Slide/Item/Media/Zoom/Close/Prev/Next/ZoomIn/ZoomOut/Counter/Caption/Thumbnail*/Flight in rune-kit idiom: app-owned LightboxState + HRTB lens, poll forwarded), `demo` (ramka-demo, homepage, native+web cdylib), `tests/acceptance` (headless Runtime harness + AT suites), `spikes`, `tools/oracle` (Bun runs the reference TS to produce golden JSON), `tools/live` (Playwright recorder/comparator against ramka.dev). The app state owns one LightboxState, which owns one LightboxCore, which owns every sub-machine by value. Machines talk through explicit Ctx structs and effect enums. There are no callbacks and no RefCell. The binding measures layout into `Measurements`, converts Rune events to DOM-shaped `Input`s (with a hit-target computed from geometry), forwards `Action`s, runs `Effect`s and publishes `ViewState` through `Live::snap`. Time: now_ms = tx.clock()*1000; event times come from input_time mapped onto the clock. Core emulates the HTML event loop: timers, then input, then scroll steps, then rAF callbacks in a fixed order, then view. Animation players are sampled at frame time (WAAPI semantics). The carousel and strip are custom translates, not scroll_x. Morph uses an owned flight element that re-renders endpoint content from the sampled FlightFrame. The root crossfade is a live_opacity on the modal layer. Fidelity layers: ported test vectors, golden oracle, headless e2e ports, live side-by-side traces and videos.",
+  "packages": [
+    {
+      "id": "W0-SKEL",
+      "title": "Workspace skeleton, pins, frozen interfaces (types/js/easing/timers/input/view/ctx/keys/LightboxState shell), stubs for all files",
+      "wave": 0,
+      "files": [
+        "Cargo.toml",
+        "Cargo.lock",
+        "rust-toolchain.toml",
+        "LICENSE",
+        "NOTICE.md",
+        "README.md",
+        ".gitignore",
+        "scripts/check.sh",
+        "scripts/web.sh",
+        "crates/ramka-core/Cargo.toml",
+        "crates/ramka-core/src/lib.rs",
+        "crates/ramka-core/src/types.rs",
+        "crates/ramka-core/src/js.rs",
+        "crates/ramka-core/src/js_tests.rs",
+        "crates/ramka-core/src/easing.rs",
+        "crates/ramka-core/src/timers.rs",
+        "crates/ramka-core/src/input.rs",
+        "crates/ramka-core/src/view.rs",
+        "crates/ramka-core/src/morph/mod.rs",
+        "crates/ramka-core/src/zoom/mod.rs",
+        "crates/ramka-core/src/slides/mod.rs",
+        "crates/ramka-core/src/root/mod.rs",
+        "crates/ramka/Cargo.toml",
+        "crates/ramka/src/lib.rs",
+        "crates/ramka/src/ctx.rs",
+        "crates/ramka/src/keys.rs",
+        "crates/ramka/src/parts/mod.rs",
+        "demo/Cargo.toml",
+        "demo/src/lib.rs",
+        "demo/src/main.rs",
+        "demo/src/app.rs",
+        "demo/src/gallery/mod.rs",
+        "tests/acceptance/Cargo.toml",
+        "tests/acceptance/tests/at.rs",
+        "docs/icr/README.md"
+      ],
+      "deps": [],
+      "difficulty": "hard-integration"
+    },
+    {
+      "id": "W0-SPIKES",
+      "title": "Rune risk spikes S1-S11 (touch/pointer type, multi-touch, frame driver & clock, pose composition, owned flight, measurement freshness, modal/focus, wheel/magnify data, web build & raw DOM, macOS NSEvent monitor, page scroll)",
+      "wave": 0,
+      "files": [
+        "spikes/Cargo.toml",
+        "spikes/tests/s01_touch.rs",
+        "spikes/tests/s02_multitouch.rs",
+        "spikes/tests/s03_frame_clock.rs",
+        "spikes/tests/s04_pose.rs",
+        "spikes/tests/s05_flight.rs",
+        "spikes/tests/s06_measure.rs",
+        "spikes/tests/s07_modal_focus.rs",
+        "spikes/tests/s08_wheel_magnify.rs",
+        "spikes/tests/s09_web.rs",
+        "spikes/tests/s10_macos_monitor.rs",
+        "spikes/tests/s11_page_scroll.rs",
+        "docs/SPIKES.md"
+      ],
+      "deps": [
+        "W0-SKEL"
+      ],
+      "difficulty": "hard-integration"
+    },
+    {
+      "id": "C-GMATH",
+      "title": "Port gesture-math.ts (rubber band, pan ranges, pinch intent, integrator, settle/discrete bakes)",
+      "wave": 1,
+      "files": [
+        "crates/ramka-core/src/gesture_math.rs",
+        "crates/ramka-core/src/gesture_math_tests.rs"
+      ],
+      "deps": [
+        "W0-SKEL"
+      ],
+      "difficulty": "mechanical-port"
+    },
+    {
+      "id": "C-PULLMATH",
+      "title": "Port pull-math.ts (transform, velocity, axis, dismiss rule, springEasingLinear)",
+      "wave": 1,
+      "files": [
+        "crates/ramka-core/src/pull_math.rs",
+        "crates/ramka-core/src/pull_math_tests.rs"
+      ],
+      "deps": [
+        "W0-SKEL"
+      ],
+      "difficulty": "mechanical-port"
+    },
+    {
+      "id": "C-GEOM",
+      "title": "Port lightbox-direction, slides geometry, thumbnail strip geometry",
+      "wave": 1,
+      "files": [
+        "crates/ramka-core/src/direction.rs",
+        "crates/ramka-core/src/direction_tests.rs",
+        "crates/ramka-core/src/slides_geometry.rs",
+        "crates/ramka-core/src/slides_geometry_tests.rs",
+        "crates/ramka-core/src/strip_geometry.rs",
+        "crates/ramka-core/src/strip_geometry_tests.rs"
+      ],
+      "deps": [
+        "W0-SKEL"
+      ],
+      "difficulty": "mechanical-port"
+    },
+    {
+      "id": "C-MORPHMATH",
+      "title": "Morph timing presets, protectedSpring, radius track/resolve, composited keyframe sampling, MorphRun sampler",
+      "wave": 1,
+      "files": [
+        "crates/ramka-core/src/morph/timing.rs",
+        "crates/ramka-core/src/morph/radius.rs",
+        "crates/ramka-core/src/morph/composited.rs",
+        "crates/ramka-core/src/morph/frame.rs",
+        "crates/ramka-core/src/morph/tests.rs"
+      ],
+      "deps": [
+        "W0-SKEL"
+      ],
+      "difficulty": "moderate"
+    },
+    {
+      "id": "C-CSS",
+      "title": "CSS Transitions L1 emulation (reversing shortening, delay, starting-style, visibility step)",
+      "wave": 1,
+      "files": [
+        "crates/ramka-core/src/css.rs",
+        "crates/ramka-core/src/css_tests.rs"
+      ],
+      "deps": [
+        "W0-SKEL"
+      ],
+      "difficulty": "moderate"
+    },
+    {
+      "id": "C-STI",
+      "title": "scroll-trigger options, CSSOM scrollIntoView math + smooth curve, reveal-wait frame machine",
+      "wave": 1,
+      "files": [
+        "crates/ramka-core/src/scroll_into_view.rs",
+        "crates/ramka-core/src/scroll_into_view_tests.rs",
+        "crates/ramka-core/src/reveal_wait.rs",
+        "crates/ramka-core/src/reveal_wait_tests.rs"
+      ],
+      "deps": [
+        "W0-SKEL"
+      ],
+      "difficulty": "moderate"
+    },
+    {
+      "id": "C-MEDIA",
+      "title": "Media fit box, object-position, placeholder lifecycle machine",
+      "wave": 1,
+      "files": [
+        "crates/ramka-core/src/media.rs",
+        "crates/ramka-core/src/media_tests.rs",
+        "crates/ramka-core/src/placeholder.rs",
+        "crates/ramka-core/src/placeholder_tests.rs"
+      ],
+      "deps": [
+        "W0-SKEL"
+      ],
+      "difficulty": "moderate"
+    },
+    {
+      "id": "C-GUARD",
+      "title": "Port vt-input-guard (holds, touch/wheel tails, close-tail, pass-through)",
+      "wave": 1,
+      "files": [
+        "crates/ramka-core/src/input_guard.rs",
+        "crates/ramka-core/src/input_guard_tests.rs"
+      ],
+      "deps": [
+        "W0-SKEL"
+      ],
+      "difficulty": "moderate"
+    },
+    {
+      "id": "C-KEYS",
+      "title": "Content keyboard, tablist keys, tab-wrap/tabbable focus logic",
+      "wave": 1,
+      "files": [
+        "crates/ramka-core/src/keyboard.rs",
+        "crates/ramka-core/src/keyboard_tests.rs",
+        "crates/ramka-core/src/focus.rs",
+        "crates/ramka-core/src/focus_tests.rs"
+      ],
+      "deps": [
+        "W0-SKEL"
+      ],
+      "difficulty": "moderate"
+    },
+    {
+      "id": "C-REGISTRY",
+      "title": "Root item/trigger registry, stand-ins, closeTargetIndex, focusReturnTarget",
+      "wave": 1,
+      "files": [
+        "crates/ramka-core/src/root/registry.rs",
+        "crates/ramka-core/src/root/registry_tests.rs"
+      ],
+      "deps": [
+        "W0-SKEL"
+      ],
+      "difficulty": "moderate"
+    },
+    {
+      "id": "O-ORACLE",
+      "title": "Bun oracle executing reference TS -> golden JSON + Rust golden runner",
+      "wave": 1,
+      "files": [
+        "tools/oracle/package.json",
+        "tools/oracle/gen.ts",
+        "tools/oracle/fakes.ts",
+        "tools/oracle/cases/",
+        "crates/ramka-core/tests/golden.rs",
+        "crates/ramka-core/tests/golden/"
+      ],
+      "deps": [
+        "W0-SKEL"
+      ],
+      "difficulty": "moderate"
+    },
+    {
+      "id": "L-LIVE",
+      "title": "Playwright recorder for ramka.dev, scenarios, measured browser-emulated parameters",
+      "wave": 1,
+      "files": [
+        "tools/live/package.json",
+        "tools/live/README.md",
+        "tools/live/record.mjs",
+        "tools/live/sampler.js",
+        "tools/live/scenarios/",
+        "tools/live/recordings/",
+        "docs/LIVE-MEASUREMENTS.md"
+      ],
+      "deps": [
+        "W0-SKEL"
+      ],
+      "difficulty": "moderate"
+    },
+    {
+      "id": "D-DATA",
+      "title": "Demo PHOTOS table, light/dark tokens, lucide icons, photo assets",
+      "wave": 1,
+      "files": [
+        "demo/src/photos.rs",
+        "demo/src/theme.rs",
+        "demo/src/icons.rs",
+        "demo/assets/"
+      ],
+      "deps": [
+        "W0-SKEL"
+      ],
+      "difficulty": "mechanical-port"
+    },
+    {
+      "id": "B-TRIGGER",
+      "title": "Trigger part (button semantics, hide opacity, image/decor registration, measurement)",
+      "wave": 1,
+      "files": [
+        "crates/ramka/src/parts/trigger.rs"
+      ],
+      "deps": [
+        "W0-SKEL",
+        "W0-SPIKES"
+      ],
+      "difficulty": "moderate"
+    },
+    {
+      "id": "B-OVERLAY",
+      "title": "Layer(Portal)/Backdrop/Content parts (modal, focus, scrim rule, gesture surface)",
+      "wave": 1,
+      "files": [
+        "crates/ramka/src/parts/portal.rs",
+        "crates/ramka/src/parts/backdrop.rs",
+        "crates/ramka/src/parts/content.rs"
+      ],
+      "deps": [
+        "W0-SKEL",
+        "W0-SPIKES"
+      ],
+      "difficulty": "moderate"
+    },
+    {
+      "id": "B-SLIDES",
+      "title": "Stage/Slides/Slide/Item/Media/Zoom parts (track translate, inert items, fit box, zoom wrapper)",
+      "wave": 1,
+      "files": [
+        "crates/ramka/src/parts/stage.rs",
+        "crates/ramka/src/parts/slides.rs",
+        "crates/ramka/src/parts/slide.rs",
+        "crates/ramka/src/parts/item.rs",
+        "crates/ramka/src/parts/media.rs",
+        "crates/ramka/src/parts/zoom.rs"
+      ],
+      "deps": [
+        "W0-SKEL",
+        "W0-SPIKES"
+      ],
+      "difficulty": "moderate"
+    },
+    {
+      "id": "B-CHROME",
+      "title": "Close/Previous/Next/ZoomIn/ZoomOut buttons, Counter, Caption parts",
+      "wave": 1,
+      "files": [
+        "crates/ramka/src/parts/buttons.rs",
+        "crates/ramka/src/parts/counter.rs",
+        "crates/ramka/src/parts/caption.rs"
+      ],
+      "deps": [
+        "W0-SKEL"
+      ],
+      "difficulty": "mechanical-port"
+    },
+    {
+      "id": "B-THUMBS",
+      "title": "ThumbnailStrip/Track/Thumbnail/Group parts",
+      "wave": 1,
+      "files": [
+        "crates/ramka/src/parts/thumbnails.rs"
+      ],
+      "deps": [
+        "W0-SKEL"
+      ],
+      "difficulty": "moderate"
+    },
+    {
+      "id": "C-POSE",
+      "title": "Port pose-controller.ts with native keyframe player",
+      "wave": 2,
+      "files": [
+        "crates/ramka-core/src/pose.rs",
+        "crates/ramka-core/src/pose_tests.rs"
+      ],
+      "deps": [
+        "C-GMATH"
+      ],
+      "difficulty": "moderate"
+    },
+    {
+      "id": "C-PULL",
+      "title": "Port use-pull-to-dismiss.ts (touch + wheel machines, snap-back)",
+      "wave": 2,
+      "files": [
+        "crates/ramka-core/src/pull.rs",
+        "crates/ramka-core/src/pull_tests.rs"
+      ],
+      "deps": [
+        "C-PULLMATH"
+      ],
+      "difficulty": "moderate"
+    },
+    {
+      "id": "C-SLIDES",
+      "title": "Port lightbox-slides.tsx controller (jump, lock, settle, refit, preload)",
+      "wave": 2,
+      "files": [
+        "crates/ramka-core/src/slides/controller.rs",
+        "crates/ramka-core/src/slides/controller_tests.rs"
+      ],
+      "deps": [
+        "C-GEOM"
+      ],
+      "difficulty": "moderate"
+    },
+    {
+      "id": "C-SCROLLER",
+      "title": "Browser-emulated scroll-snap scroller with WebKit/Chromium profiles",
+      "wave": 2,
+      "files": [
+        "crates/ramka-core/src/slides/scroller.rs",
+        "crates/ramka-core/src/slides/profile.rs",
+        "crates/ramka-core/src/slides/scroller_tests.rs"
+      ],
+      "deps": [
+        "C-GEOM",
+        "L-LIVE"
+      ],
+      "difficulty": "hard-integration"
+    },
+    {
+      "id": "C-STRIP",
+      "title": "Port thumbnail strip controller (coupling, scrub, remeasure)",
+      "wave": 2,
+      "files": [
+        "crates/ramka-core/src/strip.rs",
+        "crates/ramka-core/src/strip_tests.rs"
+      ],
+      "deps": [
+        "C-GEOM"
+      ],
+      "difficulty": "moderate"
+    },
+    {
+      "id": "C-ROOT",
+      "title": "Root lifecycle state machine + morph orchestration (open/close/prepare/reveal/gen/interrupts/STI/focus/lock)",
+      "wave": 2,
+      "files": [
+        "crates/ramka-core/src/root/lifecycle.rs",
+        "crates/ramka-core/src/root/lifecycle_tests.rs"
+      ],
+      "deps": [
+        "C-MORPHMATH",
+        "C-STI",
+        "C-GUARD",
+        "C-REGISTRY",
+        "C-CSS",
+        "C-MEDIA"
+      ],
+      "difficulty": "hard-integration"
+    },
+    {
+      "id": "D-PAGE",
+      "title": "Homepage section, hint, column-major grid, tiles",
+      "wave": 2,
+      "files": [
+        "demo/src/page.rs"
+      ],
+      "deps": [
+        "D-DATA",
+        "B-TRIGGER"
+      ],
+      "difficulty": "moderate"
+    },
+    {
+      "id": "D-CHROME",
+      "title": "Viewer top chrome: glass buttons, zoom capsule, layout toggle, tooltips",
+      "wave": 2,
+      "files": [
+        "demo/src/gallery/chrome.rs"
+      ],
+      "deps": [
+        "D-DATA",
+        "B-CHROME",
+        "B-OVERLAY"
+      ],
+      "difficulty": "moderate"
+    },
+    {
+      "id": "D-VIEWER",
+      "title": "Viewer layout: snug/bleed slides, media, placard, strip dock and cosmetics",
+      "wave": 2,
+      "files": [
+        "demo/src/gallery/viewer.rs"
+      ],
+      "deps": [
+        "D-DATA",
+        "B-SLIDES",
+        "B-THUMBS",
+        "B-OVERLAY"
+      ],
+      "difficulty": "moderate"
+    },
+    {
+      "id": "C-SESSION",
+      "title": "Port zoom-session.ts",
+      "wave": 3,
+      "files": [
+        "crates/ramka-core/src/zoom/session.rs",
+        "crates/ramka-core/src/zoom/session_tests.rs"
+      ],
+      "deps": [
+        "C-POSE"
+      ],
+      "difficulty": "moderate"
+    },
+    {
+      "id": "D-SKIN",
+      "title": "Demo skin state: chrome hide recipes, dimming, fades, layout toggle persistence + crossfade",
+      "wave": 3,
+      "files": [
+        "demo/src/gallery/skin.rs"
+      ],
+      "deps": [
+        "C-CSS",
+        "D-CHROME",
+        "D-VIEWER"
+      ],
+      "difficulty": "moderate"
+    },
+    {
+      "id": "D-FIXTURES",
+      "title": "Fixtures F-HOME, F-PHOTOS, F-PHOTOS-RTL, F-RTL-HANDLE, Mini",
+      "wave": 3,
+      "files": [
+        "demo/src/fixtures.rs"
+      ],
+      "deps": [
+        "D-PAGE",
+        "D-VIEWER"
+      ],
+      "difficulty": "moderate"
+    },
+    {
+      "id": "T-HARNESS",
+      "title": "Headless acceptance harness (H-01..H-08) + scenario JSON replay",
+      "wave": 3,
+      "files": [
+        "tests/acceptance/src/lib.rs",
+        "tests/acceptance/src/scenario.rs"
+      ],
+      "deps": [
+        "D-FIXTURES"
+      ],
+      "difficulty": "moderate"
+    },
+    {
+      "id": "C-ZGEST",
+      "title": "Port use-zoom-gestures.ts recogniser",
+      "wave": 4,
+      "files": [
+        "crates/ramka-core/src/zoom/gestures.rs",
+        "crates/ramka-core/src/zoom/gestures_tests.rs"
+      ],
+      "deps": [
+        "C-SESSION"
+      ],
+      "difficulty": "moderate"
+    },
+    {
+      "id": "C-ZENGINE",
+      "title": "Port zoom runtime/engine + zoom-chrome",
+      "wave": 4,
+      "files": [
+        "crates/ramka-core/src/zoom/engine.rs",
+        "crates/ramka-core/src/zoom/engine_tests.rs"
+      ],
+      "deps": [
+        "C-SESSION"
+      ],
+      "difficulty": "moderate"
+    },
+    {
+      "id": "C-VIRTUAL",
+      "title": "VirtualSlides core + part (optional for homepage)",
+      "wave": 4,
+      "files": [
+        "crates/ramka-core/src/slides/virtual.rs",
+        "crates/ramka-core/src/slides/virtual_tests.rs",
+        "crates/ramka/src/parts/virtual_slides.rs"
+      ],
+      "deps": [
+        "C-SLIDES",
+        "B-SLIDES"
+      ],
+      "difficulty": "moderate"
+    },
+    {
+      "id": "T-CAROUSEL",
+      "title": "AT-E01..E07",
+      "wave": 4,
+      "files": [
+        "tests/acceptance/tests/at/e_carousel.rs"
+      ],
+      "deps": [
+        "T-HARNESS"
+      ],
+      "difficulty": "moderate"
+    },
+    {
+      "id": "T-ZOOM",
+      "title": "AT-E08..E13",
+      "wave": 4,
+      "files": [
+        "tests/acceptance/tests/at/e_zoom.rs"
+      ],
+      "deps": [
+        "T-HARNESS"
+      ],
+      "difficulty": "moderate"
+    },
+    {
+      "id": "T-MORPH",
+      "title": "AT-E14..E23, E42, E43",
+      "wave": 4,
+      "files": [
+        "tests/acceptance/tests/at/e_morph.rs"
+      ],
+      "deps": [
+        "T-HARNESS"
+      ],
+      "difficulty": "moderate"
+    },
+    {
+      "id": "T-TOUCH",
+      "title": "AT-E24..E28",
+      "wave": 4,
+      "files": [
+        "tests/acceptance/tests/at/e_touch.rs"
+      ],
+      "deps": [
+        "T-HARNESS"
+      ],
+      "difficulty": "moderate"
+    },
+    {
+      "id": "T-RTL",
+      "title": "AT-E29..E41",
+      "wave": 4,
+      "files": [
+        "tests/acceptance/tests/at/e_rtl.rs"
+      ],
+      "deps": [
+        "T-HARNESS"
+      ],
+      "difficulty": "moderate"
+    },
+    {
+      "id": "T-KEYS",
+      "title": "AT-K01..K17",
+      "wave": 4,
+      "files": [
+        "tests/acceptance/tests/at/keyboard.rs"
+      ],
+      "deps": [
+        "T-HARNESS"
+      ],
+      "difficulty": "moderate"
+    },
+    {
+      "id": "T-FOCUS",
+      "title": "AT-F01..F10",
+      "wave": 4,
+      "files": [
+        "tests/acceptance/tests/at/focus.rs"
+      ],
+      "deps": [
+        "T-HARNESS"
+      ],
+      "difficulty": "moderate"
+    },
+    {
+      "id": "T-ARIA",
+      "title": "AT-A01..A05, AT-B01..B06, AT-C01..C04",
+      "wave": 4,
+      "files": [
+        "tests/acceptance/tests/at/aria_buttons.rs"
+      ],
+      "deps": [
+        "T-HARNESS"
+      ],
+      "difficulty": "moderate"
+    },
+    {
+      "id": "T-STRIP",
+      "title": "AT-T01..T13",
+      "wave": 4,
+      "files": [
+        "tests/acceptance/tests/at/strip.rs"
+      ],
+      "deps": [
+        "T-HARNESS"
+      ],
+      "difficulty": "moderate"
+    },
+    {
+      "id": "T-HOME",
+      "title": "AT-H01..H16",
+      "wave": 4,
+      "files": [
+        "tests/acceptance/tests/at/homepage.rs"
+      ],
+      "deps": [
+        "T-HARNESS"
+      ],
+      "difficulty": "moderate"
+    },
+    {
+      "id": "T-LIFE",
+      "title": "AT-L lifecycle suite (INT-003 table, callback orders, reveal wait, placeholders, controlled open)",
+      "wave": 4,
+      "files": [
+        "tests/acceptance/tests/at/lifecycle.rs"
+      ],
+      "deps": [
+        "T-HARNESS"
+      ],
+      "difficulty": "moderate"
+    },
+    {
+      "id": "T-GEST",
+      "title": "AT-G gesture suite (double-tap, pinch overshoot, wheel pull, 2->1 lift, arbitration)",
+      "wave": 4,
+      "files": [
+        "tests/acceptance/tests/at/gestures.rs"
+      ],
+      "deps": [
+        "T-HARNESS"
+      ],
+      "difficulty": "moderate"
+    },
+    {
+      "id": "I-ARBITER",
+      "title": "Input arbiter (GES-200..209) + geometric hit testing",
+      "wave": 5,
+      "files": [
+        "crates/ramka-core/src/arbiter.rs",
+        "crates/ramka-core/src/arbiter_tests.rs"
+      ],
+      "deps": [
+        "C-ZGEST",
+        "C-ZENGINE",
+        "C-PULL",
+        "C-SLIDES",
+        "C-SCROLLER",
+        "C-STRIP",
+        "C-ROOT",
+        "C-KEYS"
+      ],
+      "difficulty": "hard-integration"
+    },
+    {
+      "id": "I-CORE",
+      "title": "LightboxCore aggregate: event-loop emulation, effect wiring, ViewState assembly, skin transitions",
+      "wave": 5,
+      "files": [
+        "crates/ramka-core/src/lightbox.rs",
+        "crates/ramka-core/src/lightbox_tests.rs"
+      ],
+      "deps": [
+        "I-ARBITER"
+      ],
+      "difficulty": "hard-integration"
+    },
+    {
+      "id": "I-BIND",
+      "title": "LightboxState poll/Live publishing/pass registry sync/effects/handle/environment",
+      "wave": 5,
+      "files": [
+        "crates/ramka/src/state.rs",
+        "crates/ramka/src/live.rs",
+        "crates/ramka/src/handle.rs",
+        "crates/ramka/src/env.rs"
+      ],
+      "deps": [
+        "I-CORE",
+        "B-TRIGGER",
+        "B-OVERLAY",
+        "B-SLIDES",
+        "B-CHROME",
+        "B-THUMBS"
+      ],
+      "difficulty": "hard-integration"
+    },
+    {
+      "id": "I-INPUT",
+      "title": "Rune -> core input adapter and InputClock",
+      "wave": 5,
+      "files": [
+        "crates/ramka/src/input.rs",
+        "crates/ramka/src/clock.rs",
+        "crates/ramka/src/input_tests.rs"
+      ],
+      "deps": [
+        "I-BIND"
+      ],
+      "difficulty": "hard-integration"
+    },
+    {
+      "id": "I-FLIGHT",
+      "title": "Morph flight renderer (owned flight element)",
+      "wave": 5,
+      "files": [
+        "crates/ramka/src/flight.rs"
+      ],
+      "deps": [
+        "I-BIND"
+      ],
+      "difficulty": "hard-integration"
+    },
+    {
+      "id": "I-RAWINPUT",
+      "title": "Optional raw DOM (web) / NSEvent (macOS) input taps",
+      "wave": 5,
+      "files": [
+        "crates/ramka/src/raw_web.rs",
+        "crates/ramka/src/raw_macos.rs"
+      ],
+      "deps": [
+        "I-INPUT",
+        "W0-SPIKES"
+      ],
+      "difficulty": "hard-integration"
+    },
+    {
+      "id": "L-COMPARE",
+      "title": "Trace hook (native+wasm), Rune web runner, comparator, side-by-side videos/report",
+      "wave": 6,
+      "files": [
+        "demo/src/trace.rs",
+        "tools/live/compare.mjs",
+        "tools/live/run-rune-web.mjs",
+        "tools/live/report/"
+      ],
+      "deps": [
+        "I-BIND",
+        "I-INPUT",
+        "I-FLIGHT",
+        "L-LIVE",
+        "T-HARNESS"
+      ],
+      "difficulty": "moderate"
+    },
+    {
+      "id": "F-SIGNOFF",
+      "title": "Green-up coordination (re-open owner packages), deviations log, fidelity report",
+      "wave": 6,
+      "files": [
+        "docs/DEVIATIONS.md",
+        "docs/FIDELITY-REPORT.md"
+      ],
+      "deps": [
+        "L-COMPARE",
+        "I-CORE",
+        "I-BIND",
+        "I-INPUT",
+        "I-FLIGHT"
+      ],
+      "difficulty": "hard-integration"
+    }
+  ],
+  "spikes": [
+    "S1 Touch vs mouse discrimination and drag routing in Rune: does on_drag with touch_drags_at_once deliver Down at contact, and Up on a tap with no Move? Is there a pointer-type signal inside on_drag? Does a touch drag that starts on an on_press-only child (a thumbnail) reach the parent's on_drag?",
+    "S2 Two-finger touch event order (first-finger drag cancel, WheelEvent{touch}, MagnifyEvent), centroid availability, and whether returning false from on_magnify keeps the drag. Decides the virtual two-pointer pinch synthesis.",
+    "S3 Frame driver: poll + wake_after(ZERO) cadence (headless and native), wake_at precision, same tx.clock() in poll and later handlers, has_pending_input plus the follow-up poll round (for input-before-rAF ordering), input_time to clock mapping on macOS and web.",
+    "S4 Zoom pose composition: live_scale + live_offset order on a wrapper inside a clip_soft parent, and hit testing of the scaled wrapper.",
+    "S5 Owned morph flight: live_rect plus per-frame clip_corners commits from poll under instant_changes, live_opacity on the whole modal layer (offscreen layer cost with 14 slides), compared against El::matched.",
+    "S6 Measurement freshness: cx.layout vs on_layout_tx vs rt.presented under page scroll and live offsets. Is an overlay mounted at opacity 0 while preparing still laid out?",
+    "S7 Modal and focus: modal_tx + autofocus + on_key_preview, Tab and Shift+Tab endpoints (Shift+Tab from the dialog must reach the last control), tab_visits_controls, tx.focus ring control, focus fix-up when a focused button disables or hides, instant_changes suppressing default fades.",
+    "S8 Wheel and magnify data: per-rAF coalescing on web, precise/notch, line to px, macOS momentum phases, the Ctrl+wheel to MagnifyEvent inverse mapping, and whether a lone Control key event reaches on_key_capture.",
+    "S9 Web build via $RUNE/scripts/web-build.sh with wasm-bindgen =0.2.129, WebGPU/WebGL2, and whether web-sys raw PointerEvent/gesture listeners on the canvas work without breaking Rune input.",
+    "S10 macOS NSEvent local monitor from app code (scroll phase/momentumPhase, magnify, touches) for exact native input.",
+    "S11 Page scrolling: the page as a scroll viewport, tx.scroll_to_instant for scrollTriggerIntoView, the modal swallowing page wheel, and reading the page scroll offset."
+  ],
+  "risks": [
+    "R1 The carousel's snap target, fling projection, snap curves, slop and rubber-band are browser engine behaviour, not ramka code. Exact parity depends on live measurement (GES-V3/V4/V5), and WebKit/iOS touch cannot be synthesised by Playwright, so it needs manual device capture.",
+    "R2 Rune exposes no raw per-finger touches, no pointer type or id on Drag, and no DOM bubbling or capture. The arbiter and adapter emulate GES-200..209, and two-finger pinch gating (alignment, pan intent) may deviate unless raw taps (S9/S10) work.",
+    "R3 Timestamp fidelity: input_time to clock mapping, web wheel coalescing per rAF (MIN_WHEEL_EVENTS=3, 50/90/120 ms gaps) and missing web scroll phases can flip wheel-pull and trackpad thresholds.",
+    "R4 Rune has no subtree snapshot, non-uniform scale or elliptical radius. The morph flight re-renders endpoint content: exact for images, approximate for the '+2' text decor in crossfade-fill mode. Per-corner circular radii approximate the elliptical ones, and radius changes force a view commit every frame.",
+    "R5 Event ordering: Rune runs poll before handlers, while Chromium dispatches input before rAF. This relies on has_pending_input plus a follow-up poll; otherwise there is a sub-frame ordering deviation.",
+    "R6 Cheap workers may 'fix' ramka quirks, simplify float expressions, or use Rust round/signum/clamp semantics. Mitigated by porting rules, the golden oracle and mandatory review of C-ZGEST/C-ROOT-adjacent work.",
+    "R7 The interfaces are frozen at wave 0. Gaps found later go through the ICR process and can stall parallel packages if the skeleton under-specifies the cross-machine Ctx structs.",
+    "R8 Rune compile time and target-dir lock contention across parallel worktrees (mitigated by the Rune-free ramka-core crate and sccache).",
+    "R9 ramka.dev may be redeployed past the pinned commit de54cacf, so live recordings could diverge from the reference source.",
+    "R10 Web target: full-window canvas mode is needed for pinch and Ctrl+wheel interception, but ramka.dev is a scrolling document page. Page-level browser behaviours (scroll lock, scroll-into-view, focus-visible) are emulated inside Rune."
+  ],
+  "openQuestions": [
+    "Q1 Which engine is the reference per target? The specs default to the WebKit profile for carousel/gesture physics but to desktop Chromium for morph timing and focus modality. Should the web build use the Chromium profile and native macOS the WebKit profile?",
+    "Q2 WebKit navigation-lock release: emulate Safari without scrollend (release 140 ms after motion) or release at rest?",
+    "Q3 Haptics: keep parity (no haptic on Apple platforms, navigator.vibrate(10) only on the web/Android) or add native trackpad haptics?",
+    "Q4 Where Rune cannot provide raw multi-touch or pointer types, accept documented deviations, allow app-level raw input taps (web-sys / NSEvent monitor), or ask the Rune team for a raw-touch hook?",
+    "Q5 Is an iOS device (and Android device) available for recording the WebKit/Chromium touch profiles from ramka.dev?",
+    "Q6 Should the web demo be a full-window canvas (needed for pinch/Ctrl+wheel) even though ramka.dev is a scrolling document page?",
+    "Q7 Is VirtualSlides (not used by the homepage) required in v1, or optional?",
+    "Q8 Pixel-level tests (glass blur + saturate, icons SSIM, tooltip visuals): are they a hard gate, or is geometry/opacity parity enough for sign-off?"
+  ]
+}

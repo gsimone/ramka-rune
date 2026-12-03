@@ -1,0 +1,10 @@
+{
+  "name": "ramka-rune-live",
+  "private": true,
+  "type": "module",
+  "description": "Playwright recorder/comparator against https://ramka.dev (L-LIVE, L-COMPARE).",
+  "scripts": {
+    "record": "node record.mjs",
+    "compare": "node compare.mjs --all"
+  }
+}

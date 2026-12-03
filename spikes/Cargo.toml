@@ -1,0 +1,17 @@
+[package]
+name = "ramka-spikes"
+description = "Wave-0 Rune risk spikes (docs/SPIKES.md)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+rune.workspace = true
+ramka-core.workspace = true
+
+[lints]
+workspace = true

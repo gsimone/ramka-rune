@@ -1,0 +1,24 @@
+[package]
+name = "ramka-acceptance"
+description = "Headless acceptance harness and AT suites for ramka-rune."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[[test]]
+name = "at"
+path = "tests/at.rs"
+
+[dependencies]
+rune.workspace = true
+ramka.workspace = true
+ramka-demo.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

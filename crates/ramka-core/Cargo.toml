@@ -1,0 +1,13 @@
+[package]
+name = "ramka-core"
+description = "Framework-free core of ramka-rune: line-for-line Rust port of the ramka lightbox logic (MIT, (c) 2026 Artur Bień)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+# Zero dependencies, no Rune: enforced framework-free core (docs/PLAN.md §2).
+[dependencies]
+
+[lints]
+workspace = true
