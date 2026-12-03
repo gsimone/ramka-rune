@@ -1,0 +1,1926 @@
+[
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "GES-V3-slop-desk",
+  "covers": [
+   "GES-V3",
+   "GES-151"
+  ],
+  "description": "very slow 1 px/8 ms drag left 40 px: slop distance and whether it is subtracted",
+  "viewport": [
+   1280,
+   720
+  ],
+  "dpr": 2,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 900,
+     "y": 300,
+     "dx": -40,
+     "dy": 0,
+     "ms": 320,
+     "frame_ms": 8,
+     "hold_ms": 200
+    }
+   }
+  ],
+  "duration_ms": 1500
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "GES-V4a-drag-0.4-desk",
+  "covers": [
+   "GES-V4",
+   "GES-153",
+   "GES-154"
+  ],
+  "kind": "slow-drag",
+  "description": "slow drag by 0.4 slide widths (402.5px stride), hold 250 ms, release without velocity",
+  "viewport": [
+   1280,
+   720
+  ],
+  "dpr": 2,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 1100,
+     "y": 300,
+     "dx": -161,
+     "dy": 0,
+     "ms": 360,
+     "frame_ms": 8,
+     "ease": "decel",
+     "hold_ms": 250
+    }
+   }
+  ],
+  "duration_ms": 2500
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "GES-V4a-drag-0.6-desk",
+  "covers": [
+   "GES-V4",
+   "GES-153",
+   "GES-154"
+  ],
+  "kind": "slow-drag",
+  "description": "slow drag by 0.6 slide widths (402.5px stride), hold 250 ms, release without velocity",
+  "viewport": [
+   1280,
+   720
+  ],
+  "dpr": 2,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 1100,
+     "y": 300,
+     "dx": -242,
+     "dy": 0,
+     "ms": 540,
+     "frame_ms": 8,
+     "ease": "decel",
+     "hold_ms": 250
+    }
+   }
+  ],
+  "duration_ms": 2500
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "GES-V4a-drag-1.4-desk",
+  "covers": [
+   "GES-V4",
+   "GES-153",
+   "GES-154"
+  ],
+  "kind": "slow-drag",
+  "description": "slow drag by 1.4 slide widths (402.5px stride), hold 250 ms, release without velocity",
+  "viewport": [
+   1280,
+   720
+  ],
+  "dpr": 2,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 1100,
+     "y": 300,
+     "dx": -564,
+     "dy": 0,
+     "ms": 1260,
+     "frame_ms": 8,
+     "ease": "decel",
+     "hold_ms": 250
+    }
+   }
+  ],
+  "duration_ms": 2500
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "GES-V4a-drag-1.6-desk",
+  "covers": [
+   "GES-V4",
+   "GES-153",
+   "GES-154"
+  ],
+  "kind": "slow-drag",
+  "description": "slow drag by 1.6 slide widths (402.5px stride), hold 250 ms, release without velocity",
+  "viewport": [
+   1280,
+   720
+  ],
+  "dpr": 2,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 1100,
+     "y": 300,
+     "dx": -644,
+     "dy": 0,
+     "ms": 1440,
+     "frame_ms": 8,
+     "ease": "decel",
+     "hold_ms": 250
+    }
+   }
+  ],
+  "duration_ms": 2500
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "GES-V4a-drag-1.9-desk",
+  "covers": [
+   "GES-V4",
+   "GES-153",
+   "GES-154"
+  ],
+  "kind": "slow-drag",
+  "description": "slow drag by 1.9 slide widths (402.5px stride), hold 250 ms, release without velocity",
+  "viewport": [
+   1280,
+   720
+  ],
+  "dpr": 2,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 1100,
+     "y": 300,
+     "dx": -765,
+     "dy": 0,
+     "ms": 1710,
+     "frame_ms": 8,
+     "ease": "decel",
+     "hold_ms": 250
+    }
+   }
+  ],
+  "duration_ms": 2500
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "GES-V4b-flick-300-desk",
+  "covers": [
+   "GES-V4",
+   "GES-V1",
+   "GES-153",
+   "GES-154"
+  ],
+  "kind": "flick",
+  "description": "flick left at ≈300 px/s from rest (constant speed, 200 ms)",
+  "viewport": [
+   1280,
+   720
+  ],
+  "dpr": 2,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 900,
+     "y": 300,
+     "dx": -60,
+     "dy": 0,
+     "ms": 200,
+     "frame_ms": 8
+    }
+   }
+  ],
+  "duration_ms": 2500
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "GES-V4b-flick-800-desk",
+  "covers": [
+   "GES-V4",
+   "GES-V1",
+   "GES-153",
+   "GES-154"
+  ],
+  "kind": "flick",
+  "description": "flick left at ≈800 px/s from rest (constant speed, 150 ms)",
+  "viewport": [
+   1280,
+   720
+  ],
+  "dpr": 2,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 900,
+     "y": 300,
+     "dx": -120,
+     "dy": 0,
+     "ms": 150,
+     "frame_ms": 8
+    }
+   }
+  ],
+  "duration_ms": 2500
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "GES-V4b-flick-2000-desk",
+  "covers": [
+   "GES-V4",
+   "GES-V1",
+   "GES-153",
+   "GES-154"
+  ],
+  "kind": "flick",
+  "description": "flick left at ≈2000 px/s from rest (constant speed, 100 ms)",
+  "viewport": [
+   1280,
+   720
+  ],
+  "dpr": 2,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 900,
+     "y": 300,
+     "dx": -200,
+     "dy": 0,
+     "ms": 100,
+     "frame_ms": 8
+    }
+   }
+  ],
+  "duration_ms": 2500
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "GES-V4b-flick-4000-desk",
+  "covers": [
+   "GES-V4",
+   "GES-V1",
+   "GES-153",
+   "GES-154"
+  ],
+  "kind": "flick",
+  "description": "flick left at ≈4000 px/s from rest (constant speed, 60 ms)",
+  "viewport": [
+   1280,
+   720
+  ],
+  "dpr": 2,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 900,
+     "y": 300,
+     "dx": -240,
+     "dy": 0,
+     "ms": 60,
+     "frame_ms": 8
+    }
+   }
+  ],
+  "duration_ms": 2500
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "GES-V4c-reverse-desk",
+  "covers": [
+   "GES-V4",
+   "GES-153"
+  ],
+  "kind": "reverse",
+  "description": "drag 0.6 width forward slowly, then flick back (≈2000 px/s) in the same touch",
+  "viewport": [
+   1280,
+   720
+  ],
+  "dpr": 2,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "touch_path": {
+     "points": [
+      [
+       0,
+       900,
+       300
+      ],
+      [
+       500,
+       658,
+       300
+      ],
+      [
+       520,
+       658,
+       300
+      ],
+      [
+       600,
+       818,
+       300
+      ]
+     ]
+    }
+   }
+  ],
+  "duration_ms": 2500
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "GES-V4c-forward-desk",
+  "covers": [
+   "GES-V4",
+   "GES-153"
+  ],
+  "kind": "forward",
+  "description": "drag 0.6 width forward slowly, then flick further forward (≈2000 px/s)",
+  "viewport": [
+   1280,
+   720
+  ],
+  "dpr": 2,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "touch_path": {
+     "points": [
+      [
+       0,
+       900,
+       300
+      ],
+      [
+       500,
+       658,
+       300
+      ],
+      [
+       520,
+       658,
+       300
+      ],
+      [
+       600,
+       498,
+       300
+      ]
+     ]
+    }
+   }
+  ],
+  "duration_ms": 2500
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "GES-V4-synth-flick-2000-desk",
+  "covers": [
+   "GES-V4",
+   "GES-154"
+  ],
+  "kind": "synth",
+  "description": "CDP synthesizeScrollGesture touch, 200 px at 2000 px/s, fling allowed",
+  "viewport": [
+   1280,
+   720
+  ],
+  "dpr": 2,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "mark": "gesture"
+   },
+   {
+    "t": 1,
+    "gesture": {
+     "x": 900,
+     "y": 300,
+     "x_distance": -200,
+     "speed": 2000,
+     "source": "touch"
+    }
+   }
+  ],
+  "duration_ms": 2500
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "GES-V4-synth-flick-5000-desk",
+  "covers": [
+   "GES-V4",
+   "GES-154"
+  ],
+  "kind": "synth",
+  "description": "CDP synthesizeScrollGesture touch, 300 px at 5000 px/s",
+  "viewport": [
+   1280,
+   720
+  ],
+  "dpr": 2,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "mark": "gesture"
+   },
+   {
+    "t": 1,
+    "gesture": {
+     "x": 900,
+     "y": 300,
+     "x_distance": -300,
+     "speed": 5000,
+     "source": "touch"
+    }
+   }
+  ],
+  "duration_ms": 2500
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "GES-152-edge-desk",
+  "covers": [
+   "GES-152"
+  ],
+  "description": "at index 0 drag toward −inline by 200 px, release slowly (edge clamp vs rubber-band)",
+  "viewport": [
+   1280,
+   720
+  ],
+  "dpr": 2,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 0
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 500,
+     "y": 300,
+     "dx": 200,
+     "dy": 0,
+     "ms": 400,
+     "frame_ms": 8,
+     "hold_ms": 200
+    }
+   }
+  ],
+  "duration_ms": 2000
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "GES-155-interrupt-desk",
+  "covers": [
+   "GES-155",
+   "GES-123"
+  ],
+  "description": "flick at 2000 px/s, second touch lands 80 ms after release and holds 400 ms",
+  "viewport": [
+   1280,
+   720
+  ],
+  "dpr": 2,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 900,
+     "y": 300,
+     "dx": -200,
+     "dy": 0,
+     "ms": 100,
+     "frame_ms": 8
+    }
+   },
+   {
+    "t": 180,
+    "touch": {
+     "id": 2,
+     "phase": "start",
+     "x": 800,
+     "y": 300
+    }
+   },
+   {
+    "t": 580,
+    "touch": {
+     "id": 2,
+     "phase": "end",
+     "x": 800,
+     "y": 300
+    }
+   }
+  ],
+  "duration_ms": 2500
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "GES-V3-slop-pixel",
+  "covers": [
+   "GES-V3",
+   "GES-151"
+  ],
+  "description": "very slow 1 px/8 ms drag left 40 px: slop distance and whether it is subtracted",
+  "device": "Pixel 7",
+  "viewport": [
+   412,
+   839
+  ],
+  "dpr": 2.625,
+  "mobile": true,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 300,
+     "y": 420,
+     "dx": -40,
+     "dy": 0,
+     "ms": 320,
+     "frame_ms": 8,
+     "hold_ms": 200
+    }
+   }
+  ],
+  "duration_ms": 1500
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "GES-V4a-drag-0.4-pixel",
+  "covers": [
+   "GES-V4",
+   "GES-153",
+   "GES-154"
+  ],
+  "kind": "slow-drag",
+  "description": "slow drag by 0.4 slide widths (432px stride), hold 250 ms, release without velocity",
+  "device": "Pixel 7",
+  "viewport": [
+   412,
+   839
+  ],
+  "dpr": 2.625,
+  "mobile": true,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 380,
+     "y": 420,
+     "dx": -173,
+     "dy": 0,
+     "ms": 360,
+     "frame_ms": 8,
+     "ease": "decel",
+     "hold_ms": 250
+    }
+   }
+  ],
+  "duration_ms": 2500
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "GES-V4a-drag-0.6-pixel",
+  "covers": [
+   "GES-V4",
+   "GES-153",
+   "GES-154"
+  ],
+  "kind": "slow-drag",
+  "description": "slow drag by 0.6 slide widths (432px stride), hold 250 ms, release without velocity",
+  "device": "Pixel 7",
+  "viewport": [
+   412,
+   839
+  ],
+  "dpr": 2.625,
+  "mobile": true,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 380,
+     "y": 420,
+     "dx": -259,
+     "dy": 0,
+     "ms": 540,
+     "frame_ms": 8,
+     "ease": "decel",
+     "hold_ms": 250
+    }
+   }
+  ],
+  "duration_ms": 2500
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "GES-V4a-drag-1.4-pixel",
+  "covers": [
+   "GES-V4",
+   "GES-153",
+   "GES-154"
+  ],
+  "kind": "slow-drag",
+  "description": "slow drag by 1.4 slide widths (432px stride), hold 250 ms, release without velocity",
+  "device": "Pixel 7",
+  "viewport": [
+   412,
+   839
+  ],
+  "dpr": 2.625,
+  "mobile": true,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 380,
+     "y": 420,
+     "dx": -605,
+     "dy": 0,
+     "ms": 1260,
+     "frame_ms": 8,
+     "ease": "decel",
+     "hold_ms": 250
+    }
+   }
+  ],
+  "duration_ms": 2500
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "GES-V4a-drag-1.6-pixel",
+  "covers": [
+   "GES-V4",
+   "GES-153",
+   "GES-154"
+  ],
+  "kind": "slow-drag",
+  "description": "slow drag by 1.6 slide widths (432px stride), hold 250 ms, release without velocity",
+  "device": "Pixel 7",
+  "viewport": [
+   412,
+   839
+  ],
+  "dpr": 2.625,
+  "mobile": true,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 380,
+     "y": 420,
+     "dx": -691,
+     "dy": 0,
+     "ms": 1440,
+     "frame_ms": 8,
+     "ease": "decel",
+     "hold_ms": 250
+    }
+   }
+  ],
+  "duration_ms": 2500
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "GES-V4a-drag-1.9-pixel",
+  "covers": [
+   "GES-V4",
+   "GES-153",
+   "GES-154"
+  ],
+  "kind": "slow-drag",
+  "description": "slow drag by 1.9 slide widths (432px stride), hold 250 ms, release without velocity",
+  "device": "Pixel 7",
+  "viewport": [
+   412,
+   839
+  ],
+  "dpr": 2.625,
+  "mobile": true,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 380,
+     "y": 420,
+     "dx": -821,
+     "dy": 0,
+     "ms": 1710,
+     "frame_ms": 8,
+     "ease": "decel",
+     "hold_ms": 250
+    }
+   }
+  ],
+  "duration_ms": 2500
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "GES-V4b-flick-300-pixel",
+  "covers": [
+   "GES-V4",
+   "GES-V1",
+   "GES-153",
+   "GES-154"
+  ],
+  "kind": "flick",
+  "description": "flick left at ≈300 px/s from rest (constant speed, 200 ms)",
+  "device": "Pixel 7",
+  "viewport": [
+   412,
+   839
+  ],
+  "dpr": 2.625,
+  "mobile": true,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 300,
+     "y": 420,
+     "dx": -60,
+     "dy": 0,
+     "ms": 200,
+     "frame_ms": 8
+    }
+   }
+  ],
+  "duration_ms": 2500
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "GES-V4b-flick-800-pixel",
+  "covers": [
+   "GES-V4",
+   "GES-V1",
+   "GES-153",
+   "GES-154"
+  ],
+  "kind": "flick",
+  "description": "flick left at ≈800 px/s from rest (constant speed, 150 ms)",
+  "device": "Pixel 7",
+  "viewport": [
+   412,
+   839
+  ],
+  "dpr": 2.625,
+  "mobile": true,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 300,
+     "y": 420,
+     "dx": -120,
+     "dy": 0,
+     "ms": 150,
+     "frame_ms": 8
+    }
+   }
+  ],
+  "duration_ms": 2500
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "GES-V4b-flick-2000-pixel",
+  "covers": [
+   "GES-V4",
+   "GES-V1",
+   "GES-153",
+   "GES-154"
+  ],
+  "kind": "flick",
+  "description": "flick left at ≈2000 px/s from rest (constant speed, 100 ms)",
+  "device": "Pixel 7",
+  "viewport": [
+   412,
+   839
+  ],
+  "dpr": 2.625,
+  "mobile": true,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 300,
+     "y": 420,
+     "dx": -200,
+     "dy": 0,
+     "ms": 100,
+     "frame_ms": 8
+    }
+   }
+  ],
+  "duration_ms": 2500
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "GES-V4b-flick-4000-pixel",
+  "covers": [
+   "GES-V4",
+   "GES-V1",
+   "GES-153",
+   "GES-154"
+  ],
+  "kind": "flick",
+  "description": "flick left at ≈4000 px/s from rest (constant speed, 60 ms)",
+  "device": "Pixel 7",
+  "viewport": [
+   412,
+   839
+  ],
+  "dpr": 2.625,
+  "mobile": true,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 300,
+     "y": 420,
+     "dx": -240,
+     "dy": 0,
+     "ms": 60,
+     "frame_ms": 8
+    }
+   }
+  ],
+  "duration_ms": 2500
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "GES-V4c-reverse-pixel",
+  "covers": [
+   "GES-V4",
+   "GES-153"
+  ],
+  "kind": "reverse",
+  "description": "drag 0.6 width forward slowly, then flick back (≈2000 px/s) in the same touch",
+  "device": "Pixel 7",
+  "viewport": [
+   412,
+   839
+  ],
+  "dpr": 2.625,
+  "mobile": true,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "touch_path": {
+     "points": [
+      [
+       0,
+       300,
+       420
+      ],
+      [
+       500,
+       41,
+       420
+      ],
+      [
+       520,
+       41,
+       420
+      ],
+      [
+       600,
+       201,
+       420
+      ]
+     ]
+    }
+   }
+  ],
+  "duration_ms": 2500
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "GES-V4c-forward-pixel",
+  "covers": [
+   "GES-V4",
+   "GES-153"
+  ],
+  "kind": "forward",
+  "description": "drag 0.6 width forward slowly, then flick further forward (≈2000 px/s)",
+  "device": "Pixel 7",
+  "viewport": [
+   412,
+   839
+  ],
+  "dpr": 2.625,
+  "mobile": true,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "touch_path": {
+     "points": [
+      [
+       0,
+       300,
+       420
+      ],
+      [
+       500,
+       41,
+       420
+      ],
+      [
+       520,
+       41,
+       420
+      ],
+      [
+       600,
+       -119,
+       420
+      ]
+     ]
+    }
+   }
+  ],
+  "duration_ms": 2500
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "GES-V4-synth-flick-2000-pixel",
+  "covers": [
+   "GES-V4",
+   "GES-154"
+  ],
+  "kind": "synth",
+  "description": "CDP synthesizeScrollGesture touch, 200 px at 2000 px/s, fling allowed",
+  "device": "Pixel 7",
+  "viewport": [
+   412,
+   839
+  ],
+  "dpr": 2.625,
+  "mobile": true,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "mark": "gesture"
+   },
+   {
+    "t": 1,
+    "gesture": {
+     "x": 300,
+     "y": 420,
+     "x_distance": -200,
+     "speed": 2000,
+     "source": "touch"
+    }
+   }
+  ],
+  "duration_ms": 2500
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "GES-V4-synth-flick-5000-pixel",
+  "covers": [
+   "GES-V4",
+   "GES-154"
+  ],
+  "kind": "synth",
+  "description": "CDP synthesizeScrollGesture touch, 300 px at 5000 px/s",
+  "device": "Pixel 7",
+  "viewport": [
+   412,
+   839
+  ],
+  "dpr": 2.625,
+  "mobile": true,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "mark": "gesture"
+   },
+   {
+    "t": 1,
+    "gesture": {
+     "x": 300,
+     "y": 420,
+     "x_distance": -300,
+     "speed": 5000,
+     "source": "touch"
+    }
+   }
+  ],
+  "duration_ms": 2500
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "GES-152-edge-pixel",
+  "covers": [
+   "GES-152"
+  ],
+  "description": "at index 0 drag toward −inline by 200 px, release slowly (edge clamp vs rubber-band)",
+  "device": "Pixel 7",
+  "viewport": [
+   412,
+   839
+  ],
+  "dpr": 2.625,
+  "mobile": true,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 0
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 100,
+     "y": 420,
+     "dx": 200,
+     "dy": 0,
+     "ms": 400,
+     "frame_ms": 8,
+     "hold_ms": 200
+    }
+   }
+  ],
+  "duration_ms": 2000
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "GES-155-interrupt-pixel",
+  "covers": [
+   "GES-155",
+   "GES-123"
+  ],
+  "description": "flick at 2000 px/s, second touch lands 80 ms after release and holds 400 ms",
+  "device": "Pixel 7",
+  "viewport": [
+   412,
+   839
+  ],
+  "dpr": 2.625,
+  "mobile": true,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 300,
+     "y": 420,
+     "dx": -200,
+     "dy": 0,
+     "ms": 100,
+     "frame_ms": 8
+    }
+   },
+   {
+    "t": 180,
+    "touch": {
+     "id": 2,
+     "phase": "start",
+     "x": 200,
+     "y": 420
+    }
+   },
+   {
+    "t": 580,
+    "touch": {
+     "id": 2,
+     "phase": "end",
+     "x": 200,
+     "y": 420
+    }
+   }
+  ],
+  "duration_ms": 2500
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "GES-V1-swipe",
+  "covers": [
+   "GES-V1",
+   "PLAN-7.4"
+  ],
+  "description": "PLAN §7.4 example: Pixel 7 swipe 120 px in 120 ms from index 0",
+  "device": "Pixel 7",
+  "viewport": [
+   412,
+   839
+  ],
+  "dpr": 2.625,
+  "mobile": true,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 0
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "touch": {
+     "id": 1,
+     "phase": "start",
+     "x": 300,
+     "y": 400
+    }
+   },
+   {
+    "t": 8,
+    "touch": {
+     "id": 1,
+     "phase": "move",
+     "x": 280,
+     "y": 401
+    }
+   },
+   {
+    "t": 24,
+    "touch": {
+     "id": 1,
+     "phase": "move",
+     "x": 260,
+     "y": 402
+    }
+   },
+   {
+    "t": 40,
+    "touch": {
+     "id": 1,
+     "phase": "move",
+     "x": 240,
+     "y": 402
+    }
+   },
+   {
+    "t": 56,
+    "touch": {
+     "id": 1,
+     "phase": "move",
+     "x": 225,
+     "y": 403
+    }
+   },
+   {
+    "t": 72,
+    "touch": {
+     "id": 1,
+     "phase": "move",
+     "x": 210,
+     "y": 404
+    }
+   },
+   {
+    "t": 88,
+    "touch": {
+     "id": 1,
+     "phase": "move",
+     "x": 198,
+     "y": 404
+    }
+   },
+   {
+    "t": 104,
+    "touch": {
+     "id": 1,
+     "phase": "move",
+     "x": 188,
+     "y": 405
+    }
+   },
+   {
+    "t": 120,
+    "touch": {
+     "id": 1,
+     "phase": "end",
+     "x": 180,
+     "y": 405
+    }
+   }
+  ],
+  "duration_ms": 1500
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "UI-619-strip-touch-pixel",
+  "covers": [
+   "UI-619"
+  ],
+  "description": "touch drag starting on the docked strip (Pixel 7) – does it scroll the slides?",
+  "device": "Pixel 7",
+  "viewport": [
+   412,
+   839
+  ],
+  "dpr": 2.625,
+  "mobile": true,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 3
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 300,
+     "y": 782,
+     "dx": -200,
+     "dy": 0,
+     "ms": 300,
+     "frame_ms": 8,
+     "hold_ms": 200
+    }
+   }
+  ],
+  "duration_ms": 2000
+ }
+]

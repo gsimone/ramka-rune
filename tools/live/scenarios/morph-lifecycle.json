@@ -1,0 +1,449 @@
+[
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "MOR-open-click-0",
+  "covers": [
+   "OPN-026",
+   "MOR-001",
+   "MOR-005",
+   "MOR-010",
+   "MOR-051",
+   "EMU-001",
+   "EMU-003",
+   "EMU-004"
+  ],
+  "description": "click tile 0, record VT animations/keyframes and per-frame group state",
+  "viewport": [
+   1280,
+   720
+  ],
+  "dpr": 2,
+  "input": "mouse",
+  "animations": true,
+  "setup": [
+   {
+    "scroll_page": 520
+   },
+   {
+    "wait_ms": 300
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "click": {
+     "x": 270,
+     "y": 280
+    }
+   }
+  ],
+  "duration_ms": 1400
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "MOR-close-escape-0",
+  "covers": [
+   "CLS-010",
+   "MOR-007",
+   "EMU-001"
+  ],
+  "description": "open tile 0, Escape: close morph trace",
+  "viewport": [
+   1280,
+   720
+  ],
+  "dpr": 2,
+  "input": "mouse",
+  "animations": true,
+  "setup": [
+   {
+    "open": 0
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "key": {
+     "key": "Escape",
+     "phase": "press"
+    }
+   }
+  ],
+  "duration_ms": 1400
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "MOR-open-plus2-11",
+  "covers": [
+   "UI-605",
+   "MOR-060"
+  ],
+  "description": "open the \"+2\" tile (index 11, crossfade both)",
+  "viewport": [
+   1280,
+   720
+  ],
+  "dpr": 2,
+  "input": "mouse",
+  "animations": true,
+  "setup": [
+   {
+    "eval": "document.querySelectorAll('[data-ramka-trigger]')[11].scrollIntoView({block:'center'})"
+   },
+   {
+    "wait_ms": 300
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "mark": "click"
+   },
+   {
+    "t": 1,
+    "eval": "document.querySelectorAll('[data-ramka-trigger]')[11].click()"
+   }
+  ],
+  "duration_ms": 1400
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "CLS-003-reduced-motion-close",
+  "covers": [
+   "CLS-003",
+   "EMU-014",
+   "EMU-010"
+  ],
+  "description": "reduced motion: open (fade path), then Escape: does the overlay fade or vanish next frame?",
+  "viewport": [
+   1280,
+   720
+  ],
+  "dpr": 2,
+  "input": "mouse",
+  "animations": true,
+  "reduced_motion": true,
+  "setup": [
+   {
+    "open": 0
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "key": {
+     "key": "Escape",
+     "phase": "press"
+    }
+   }
+  ],
+  "duration_ms": 1200
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "OPN-reduced-motion-open",
+  "covers": [
+   "OPN-012",
+   "UI-607",
+   "UI-608",
+   "UI-701"
+  ],
+  "description": "reduced motion open: backdrop/content opacity curves",
+  "viewport": [
+   1280,
+   720
+  ],
+  "dpr": 2,
+  "input": "mouse",
+  "animations": true,
+  "reduced_motion": true,
+  "setup": [
+   {
+    "scroll_page": 520
+   },
+   {
+    "wait_ms": 300
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "click": {
+     "x": 270,
+     "y": 280
+    }
+   }
+  ],
+  "duration_ms": 1200
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "MOR-open-tap-pixel",
+  "covers": [
+   "OPN-026",
+   "MOR-010"
+  ],
+  "description": "Pixel 7 tap tile 0",
+  "device": "Pixel 7",
+  "viewport": [
+   412,
+   839
+  ],
+  "dpr": 2.625,
+  "mobile": true,
+  "input": "touch",
+  "animations": true,
+  "setup": [
+   {
+    "scroll_page": 560
+   },
+   {
+    "wait_ms": 300
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "tap": {
+     "x": 60,
+     "y": 100
+    }
+   }
+  ],
+  "duration_ms": 1400
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "EMU-006-close-far",
+  "covers": [
+   "EMU-006",
+   "UI-627",
+   "STI-010",
+   "STI-012"
+  ],
+  "description": "open tile 9, ArrowRight x2 (→11), wait 300 ms (scroll-into-view), Escape: page scrollY trace",
+  "viewport": [
+   1280,
+   720
+  ],
+  "dpr": 2,
+  "input": "mouse",
+  "animations": true,
+  "setup": [
+   {
+    "open": 9
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "key": {
+     "key": "ArrowRight",
+     "phase": "press"
+    }
+   },
+   {
+    "t": 200,
+    "key": {
+     "key": "ArrowRight",
+     "phase": "press"
+    }
+   },
+   {
+    "t": 700,
+    "key": {
+     "key": "Escape",
+     "phase": "press"
+    }
+   }
+  ],
+  "duration_ms": 1800
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "EMU-018-click-during-morph",
+  "covers": [
+   "EMU-018",
+   "OPN-040"
+  ],
+  "description": "10% animation speed: click tile 0, then click tile 3 mid-morph",
+  "viewport": [
+   1280,
+   720
+  ],
+  "dpr": 2,
+  "input": "mouse",
+  "setup": [
+   {
+    "scroll_page": 520
+   },
+   {
+    "wait_ms": 300
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "rate": 0.1
+   },
+   {
+    "t": 20,
+    "click": {
+     "x": 270,
+     "y": 280
+    }
+   },
+   {
+    "t": 800,
+    "click": {
+     "x": 500,
+     "y": 280
+    }
+   }
+  ],
+  "duration_ms": 4500,
+  "animations": true
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "UI-710-layout-toggle",
+  "covers": [
+   "UI-710",
+   "UI-616"
+  ],
+  "description": "click the layout toggle (snug → bleed): default VT crossfade",
+  "viewport": [
+   1280,
+   720
+  ],
+  "dpr": 2,
+  "input": "mouse",
+  "animations": true,
+  "setup": [
+   {
+    "open": 0
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "click": {
+     "x": 1124,
+     "y": 30
+    }
+   }
+  ],
+  "duration_ms": 900
+ }
+]

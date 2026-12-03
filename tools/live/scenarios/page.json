@@ -1,0 +1,227 @@
+[
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "STI-011-smooth-scroll-100",
+  "covers": [
+   "STI-011",
+   "EMU-007"
+  ],
+  "description": "window.scrollTo smooth by 100 px (lightbox closed)",
+  "viewport": [
+   1280,
+   720
+  ],
+  "dpr": 2,
+  "input": "mouse",
+  "setup": [
+   {
+    "scroll_page": 0
+   },
+   {
+    "wait_ms": 200
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "mark": "scroll"
+   },
+   {
+    "t": 0,
+    "eval": "window.scrollTo({top:100, behavior:'smooth'})"
+   }
+  ],
+  "duration_ms": 1200
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "STI-011-smooth-scroll-400",
+  "covers": [
+   "STI-011",
+   "EMU-007"
+  ],
+  "description": "window.scrollTo smooth by 400 px (lightbox closed)",
+  "viewport": [
+   1280,
+   720
+  ],
+  "dpr": 2,
+  "input": "mouse",
+  "setup": [
+   {
+    "scroll_page": 0
+   },
+   {
+    "wait_ms": 200
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "mark": "scroll"
+   },
+   {
+    "t": 0,
+    "eval": "window.scrollTo({top:400, behavior:'smooth'})"
+   }
+  ],
+  "duration_ms": 1200
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "STI-011-smooth-scroll-1600",
+  "covers": [
+   "STI-011",
+   "EMU-007"
+  ],
+  "description": "window.scrollTo smooth by 1600 px (lightbox closed)",
+  "viewport": [
+   1280,
+   720
+  ],
+  "dpr": 2,
+  "input": "mouse",
+  "setup": [
+   {
+    "scroll_page": 0
+   },
+   {
+    "wait_ms": 200
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "mark": "scroll"
+   },
+   {
+    "t": 0,
+    "eval": "window.scrollTo({top:1600, behavior:'smooth'})"
+   }
+  ],
+  "duration_ms": 1200
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "STI-011-smooth-scroll-5000",
+  "covers": [
+   "STI-011",
+   "EMU-007"
+  ],
+  "description": "window.scrollTo smooth by 5000 px (lightbox closed)",
+  "viewport": [
+   1280,
+   720
+  ],
+  "dpr": 2,
+  "input": "mouse",
+  "setup": [
+   {
+    "scroll_page": 0
+   },
+   {
+    "wait_ms": 200
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "mark": "scroll"
+   },
+   {
+    "t": 0,
+    "eval": "window.scrollTo({top:5000, behavior:'smooth'})"
+   }
+  ],
+  "duration_ms": 1200
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "STI-011-scrollIntoView-smooth",
+  "covers": [
+   "STI-011",
+   "STI-010"
+  ],
+  "description": "tile 9 scrollIntoView({behavior:smooth, block:nearest}) honouring scroll-margin 48",
+  "viewport": [
+   1280,
+   720
+  ],
+  "dpr": 2,
+  "input": "mouse",
+  "setup": [
+   {
+    "scroll_page": 0
+   },
+   {
+    "wait_ms": 200
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "mark": "scroll"
+   },
+   {
+    "t": 0,
+    "eval": "document.querySelectorAll('[data-ramka-trigger]')[9].scrollIntoView({behavior:'smooth', block:'nearest'})"
+   }
+  ],
+  "duration_ms": 1200
+ }
+]

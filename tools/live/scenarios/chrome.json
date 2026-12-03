@@ -1,0 +1,322 @@
+[
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "UI-617-tooltip-close",
+  "covers": [
+   "UI-617",
+   "AT-H10"
+  ],
+  "description": "hover Close from t=0 for 1200 ms, then leave",
+  "viewport": [
+   1280,
+   720
+  ],
+  "dpr": 2,
+  "input": "mouse",
+  "setup": [
+   {
+    "open": 0
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "park_mouse": [
+   640,
+   400
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "hover": [
+     1250,
+     30
+    ]
+   },
+   {
+    "t": 1200,
+    "hover": [
+     640,
+     400
+    ]
+   }
+  ],
+  "duration_ms": 1700,
+  "animations": true
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "UI-617-tooltip-warm",
+  "covers": [
+   "UI-617",
+   "AT-H10"
+  ],
+  "description": "hover Close 900 ms, move to Zoom in (warm window), leave at 1600, re-hover Close at 1900 (within/after warm window)",
+  "viewport": [
+   1280,
+   720
+  ],
+  "dpr": 2,
+  "input": "mouse",
+  "setup": [
+   {
+    "open": 0
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "park_mouse": [
+   640,
+   400
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "hover": [
+     1250,
+     30
+    ]
+   },
+   {
+    "t": 900,
+    "hover": [
+     1205,
+     30
+    ]
+   },
+   {
+    "t": 1600,
+    "hover": [
+     640,
+     400
+    ]
+   },
+   {
+    "t": 1900,
+    "hover": [
+     1250,
+     30
+    ]
+   },
+   {
+    "t": 2700,
+    "hover": [
+     640,
+     400
+    ]
+   },
+   {
+    "t": 3500,
+    "hover": [
+     1250,
+     30
+    ]
+   }
+  ],
+  "duration_ms": 4600,
+  "animations": true
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "UI-617-tooltip-focus",
+  "covers": [
+   "UI-617"
+  ],
+  "description": "keyboard focus on Close (Tab x3) – does a tooltip show?",
+  "viewport": [
+   1280,
+   720
+  ],
+  "dpr": 2,
+  "input": "mouse",
+  "setup": [
+   {
+    "open": 0
+   },
+   {
+    "wait": "settled"
+   },
+   {
+    "key": "Tab"
+   },
+   {
+    "key": "Tab"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "key": {
+     "key": "Tab",
+     "phase": "press"
+    }
+   }
+  ],
+  "duration_ms": 1400
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "UI-613-press-close",
+  "covers": [
+   "UI-613",
+   "UI-704",
+   "AT-H08"
+  ],
+  "description": "mouse down on Close 300 ms, drag outside 300 ms (still down), release outside (no activation)",
+  "viewport": [
+   1280,
+   720
+  ],
+  "dpr": 2,
+  "input": "mouse",
+  "setup": [
+   {
+    "open": 0
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "park_mouse": [
+   640,
+   400
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "mouse": {
+     "phase": "move",
+     "x": 1250,
+     "y": 30
+    }
+   },
+   {
+    "t": 100,
+    "mouse": {
+     "phase": "down",
+     "x": 1250,
+     "y": 30
+    }
+   },
+   {
+    "t": 400,
+    "mouse": {
+     "phase": "move",
+     "x": 1100,
+     "y": 200
+    }
+   },
+   {
+    "t": 700,
+    "mouse": {
+     "phase": "up",
+     "x": 1100,
+     "y": 200
+    }
+   }
+  ],
+  "duration_ms": 1200
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "UI-111-space-press",
+  "covers": [
+   "UI-111",
+   "UI-704"
+  ],
+  "description": "Tab to Zoom in, Space down 300 ms, up: pressed state and activation on key-up",
+  "viewport": [
+   1280,
+   720
+  ],
+  "dpr": 2,
+  "input": "mouse",
+  "setup": [
+   {
+    "open": 0
+   },
+   {
+    "wait": "settled"
+   },
+   {
+    "key": "Tab"
+   },
+   {
+    "key": "Tab"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "key": {
+     "key": " ",
+     "phase": "down"
+    }
+   },
+   {
+    "t": 300,
+    "key": {
+     "key": " ",
+     "phase": "up"
+    }
+   }
+  ],
+  "duration_ms": 1200
+ }
+]

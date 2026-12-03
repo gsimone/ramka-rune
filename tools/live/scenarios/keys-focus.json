@@ -1,0 +1,517 @@
+[
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "UI-006-arrow-right",
+  "covers": [
+   "UI-006",
+   "GES-110"
+  ],
+  "description": "ArrowRight at index 0: instant cut, strip scrub",
+  "viewport": [
+   1280,
+   720
+  ],
+  "dpr": 2,
+  "input": "mouse",
+  "setup": [
+   {
+    "open": 0
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "key": {
+     "key": "ArrowRight",
+     "phase": "press"
+    }
+   }
+  ],
+  "duration_ms": 1200
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "UI-110-key-repeat",
+  "covers": [
+   "UI-110",
+   "UI-712"
+  ],
+  "description": "ArrowRight held: 1 press + 9 auto-repeats every 33 ms",
+  "viewport": [
+   1280,
+   720
+  ],
+  "dpr": 2,
+  "input": "mouse",
+  "setup": [
+   {
+    "open": 0
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "key_repeat": {
+     "key": "ArrowRight",
+     "count": 10,
+     "interval_ms": 33
+    }
+   }
+  ],
+  "duration_ms": 1500
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "GES-V8-plus-keys",
+  "covers": [
+   "GES-V8",
+   "GES-902"
+  ],
+  "description": "\"+\" three times 400 ms apart (2, 4, 6), then ArrowLeft pans 50 content px",
+  "viewport": [
+   1280,
+   720
+  ],
+  "dpr": 2,
+  "input": "mouse",
+  "setup": [
+   {
+    "open": 0
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "key": {
+     "key": "+",
+     "phase": "press"
+    }
+   },
+   {
+    "t": 400,
+    "key": {
+     "key": "+",
+     "phase": "press"
+    }
+   },
+   {
+    "t": 800,
+    "key": {
+     "key": "+",
+     "phase": "press"
+    }
+   },
+   {
+    "t": 1300,
+    "key": {
+     "key": "ArrowLeft",
+     "phase": "press"
+    }
+   }
+  ],
+  "duration_ms": 2500,
+  "animations": true
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "AT-F09-zoom-in-disable-focus",
+  "covers": [
+   "UI-206",
+   "AT-F09"
+  ],
+  "description": "Tab to Zoom in, Enter x3 (→6x, button disables); where does focus go; ArrowLeft pans",
+  "viewport": [
+   1280,
+   720
+  ],
+  "dpr": 2,
+  "input": "mouse",
+  "setup": [
+   {
+    "open": 0
+   },
+   {
+    "wait": "settled"
+   },
+   {
+    "key": "Tab"
+   },
+   {
+    "key": "Tab"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "key": {
+     "key": "Enter",
+     "phase": "press"
+    }
+   },
+   {
+    "t": 500,
+    "key": {
+     "key": "Enter",
+     "phase": "press"
+    }
+   },
+   {
+    "t": 1000,
+    "key": {
+     "key": "Enter",
+     "phase": "press"
+    }
+   },
+   {
+    "t": 1800,
+    "key": {
+     "key": "ArrowLeft",
+     "phase": "press"
+    }
+   }
+  ],
+  "duration_ms": 2800
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "UI-202-tab-order",
+  "covers": [
+   "UI-202",
+   "UI-204"
+  ],
+  "description": "Tab x6 from Content, then Shift+Tab x2",
+  "viewport": [
+   1280,
+   720
+  ],
+  "dpr": 2,
+  "input": "mouse",
+  "setup": [
+   {
+    "open": 0
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "key": {
+     "key": "Tab",
+     "phase": "press"
+    }
+   },
+   {
+    "t": 150,
+    "key": {
+     "key": "Tab",
+     "phase": "press"
+    }
+   },
+   {
+    "t": 300,
+    "key": {
+     "key": "Tab",
+     "phase": "press"
+    }
+   },
+   {
+    "t": 450,
+    "key": {
+     "key": "Tab",
+     "phase": "press"
+    }
+   },
+   {
+    "t": 600,
+    "key": {
+     "key": "Tab",
+     "phase": "press"
+    }
+   },
+   {
+    "t": 750,
+    "key": {
+     "key": "Tab",
+     "phase": "press"
+    }
+   },
+   {
+    "t": 900,
+    "key": {
+     "key": "Shift+Tab",
+     "phase": "press"
+    }
+   },
+   {
+    "t": 1050,
+    "key": {
+     "key": "Shift+Tab",
+     "phase": "press"
+    }
+   }
+  ],
+  "duration_ms": 1500
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "UI-208-escape-ring",
+  "covers": [
+   "UI-208",
+   "UI-207",
+   "EMU-008",
+   "FOC"
+  ],
+  "description": "click tile 0, Escape: focus returns to tile with ring",
+  "viewport": [
+   1280,
+   720
+  ],
+  "dpr": 2,
+  "input": "mouse",
+  "animations": true,
+  "setup": [
+   {
+    "open": 0
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "key": {
+     "key": "Escape",
+     "phase": "press"
+    }
+   }
+  ],
+  "duration_ms": 1500
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "UI-208-close-click-ring",
+  "covers": [
+   "UI-208",
+   "UI-207",
+   "EMU-008"
+  ],
+  "description": "click tile 0, click Close: focus returns to tile without ring",
+  "viewport": [
+   1280,
+   720
+  ],
+  "dpr": 2,
+  "input": "mouse",
+  "animations": true,
+  "setup": [
+   {
+    "open": 0
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "click": {
+     "x": 1250,
+     "y": 30
+    }
+   }
+  ],
+  "duration_ms": 1500
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "UI-207-close-key-ring",
+  "covers": [
+   "UI-207",
+   "UI-111"
+  ],
+  "description": "Tab to Close, Enter: ring on tile",
+  "viewport": [
+   1280,
+   720
+  ],
+  "dpr": 2,
+  "input": "mouse",
+  "setup": [
+   {
+    "open": 0
+   },
+   {
+    "wait": "settled"
+   },
+   {
+    "key": "Tab"
+   },
+   {
+    "key": "Tab"
+   },
+   {
+    "key": "Tab"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "key": {
+     "key": "Enter",
+     "phase": "press"
+    }
+   }
+  ],
+  "duration_ms": 1500
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "UI-613-focus-ring-anim",
+  "covers": [
+   "UI-613",
+   "UI-208"
+  ],
+  "description": "Tab onto Close: ring (box-shadow) transition per frame",
+  "viewport": [
+   1280,
+   720
+  ],
+  "dpr": 2,
+  "input": "mouse",
+  "setup": [
+   {
+    "open": 0
+   },
+   {
+    "wait": "settled"
+   },
+   {
+    "key": "Tab"
+   },
+   {
+    "key": "Tab"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "key": {
+     "key": "Tab",
+     "phase": "press"
+    }
+   }
+  ],
+  "duration_ms": 600
+ }
+]

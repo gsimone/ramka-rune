@@ -4,7 +4,12 @@
   "type": "module",
   "description": "Playwright recorder/comparator against https://ramka.dev (L-LIVE, L-COMPARE).",
   "scripts": {
-    "record": "node record.mjs",
+    "setup": "npm install && npx playwright install chromium",
+    "record": "node record.mjs --all",
+    "fit": "node record.mjs --fit",
     "compare": "node compare.mjs --all"
+  },
+  "devDependencies": {
+    "playwright": "1.65.2"
   }
 }
