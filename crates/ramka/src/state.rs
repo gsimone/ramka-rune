@@ -40,6 +40,20 @@ use crate::input::InputAdapter;
 use crate::keys;
 use crate::live::Lives;
 
+/// One step of a timed synthetic input script (doc-hidden; headless snapshot scenes and harnesses use it for
+/// input Rune's `--script` cannot express, e.g. touches).
+#[doc(hidden)]
+#[derive(Clone, Debug, PartialEq)]
+pub enum ScriptStep {
+    Action(Action),
+    /// One finger (pointer id 1, `touch` kind) at a window point: pointer + touch events, Chromium order.
+    Finger {
+        phase: ramka_core::PointerPhase,
+        x: f64,
+        y: f64,
+    },
+}
+
 pub struct LightboxState {
     pub(crate) cfg: LightboxConfig,
     /// `None` only in `for_test`.
@@ -79,6 +93,8 @@ pub struct LightboxState {
     /// While a close View Transition runs after the overlay unmounted: the frozen overlay composed with the live
     /// morph and triggers. Parts render it (the overlay stays on screen at `1 − r`, MOR-051 close).
     ghost: Option<ViewState>,
+    /// Timed synthetic steps `(lightbox ms, step)`, replayed by `poll` when due.
+    script: Vec<(f64, ScriptStep)>,
     /// Raw DOM taps on the canvas (I-RAWINPUT, SPIKES S9).
     #[cfg(target_arch = "wasm32")]
     raw: Option<Rc<RefCell<crate::raw_web::RawTap>>>,
@@ -111,6 +127,7 @@ impl LightboxState {
             built: None,
             frozen: None,
             ghost: None,
+            script: Vec::new(),
             #[cfg(target_arch = "wasm32")]
             raw: None,
         };
@@ -148,6 +165,7 @@ impl LightboxState {
             return false;
         }
         self.sync(now);
+        self.replay_script(now, tx);
         let actions = std::mem::take(&mut self.pending_actions);
         if !actions.is_empty() {
             tx.wake_after(Duration::ZERO);
@@ -282,6 +300,69 @@ impl LightboxState {
     #[doc(hidden)]
     pub fn published_pass(&self) -> std::cell::Ref<'_, PassRegistry> {
         self.published.borrow()
+    }
+
+    /// Queue timed synthetic steps (lightbox-clock ms; doc-hidden harness/scene hook).
+    #[doc(hidden)]
+    pub fn queue_script(&mut self, steps: Vec<(f64, ScriptStep)>) {
+        self.script.extend(steps);
+        self.script.sort_by(|a, b| a.0.total_cmp(&b.0));
+    }
+
+    fn replay_script(&mut self, now: f64, tx: &mut Tx) {
+        while self.script.first().is_some_and(|(t, _)| *t <= now) {
+            let (t, step) = self.script.remove(0);
+            tx.wake_after(Duration::ZERO);
+            let Some(core) = self.core.as_mut() else {
+                continue;
+            };
+            match step {
+                ScriptStep::Action(a) => core.action(a, now),
+                ScriptStep::Finger { phase, x, y } => {
+                    let p = Point::new(x, y);
+                    let target = core.hit_target(p);
+                    let _ = core.input(
+                        Input::Pointer(ramka_core::PointerInput {
+                            phase,
+                            id: 1,
+                            kind: PointerKind::Touch,
+                            is_primary: true,
+                            button: if phase == ramka_core::PointerPhase::Move {
+                                -1
+                            } else {
+                                0
+                            },
+                            x,
+                            y,
+                            t,
+                            target,
+                        }),
+                        now,
+                    );
+                    let (tphase, touches) = match phase {
+                        ramka_core::PointerPhase::Down => (ramka_core::TouchPhase::Start, 1),
+                        ramka_core::PointerPhase::Move => (ramka_core::TouchPhase::Move, 1),
+                        ramka_core::PointerPhase::Up => (ramka_core::TouchPhase::End, 0),
+                        ramka_core::PointerPhase::Cancel => (ramka_core::TouchPhase::Cancel, 0),
+                    };
+                    let _ = core.input(
+                        Input::Touch(ramka_core::TouchInput {
+                            phase: tphase,
+                            touches,
+                            cancelable: true,
+                            x,
+                            y,
+                            t,
+                            target,
+                        }),
+                        now,
+                    );
+                }
+            }
+        }
+        if !self.script.is_empty() {
+            tx.wake_after(Duration::ZERO);
+        }
     }
 
     /// The core hit test at a window point (harness/tests).

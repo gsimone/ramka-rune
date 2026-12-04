@@ -51,6 +51,14 @@ pub fn setup(s: &mut DemoApp, waker: Waker) {
         .iter()
         .map(|p| cache.file(asset(p.file), 0.0, 2.0))
         .collect();
+    // Headless capture lanes (`--snap`, `--tree`, `--out`) run on a virtual clock that does not wait for the
+    // background decoders: decode up front so captures are deterministic.
+    #[cfg(not(target_arch = "wasm32"))]
+    if std::env::args().any(|a| matches!(a.as_str(), "--snap" | "--tree" | "--out" | "--video")) {
+        for image in &s.images.photos {
+            let _ = image.wait();
+        }
+    }
     s.images.cache = Some(cache);
 }
 
@@ -89,6 +97,39 @@ pub fn on_key(s: &mut DemoApp, e: &rune::KeyEvent, tx: &mut Tx) -> bool {
     s.lb.on_app_key(e, tx)
 }
 
+/// Headless snapshot scenes (`--scene NAME` with `--snap`) for input `--script` cannot express. `pull`: open
+/// tile 0 at 3.0 s (after the captures' image uploads settle), then a touch pull straight down from
+/// (x 640, y 330) starting at 4.6 s, 8 px every 15 ms until 4.9 s (+160 px), released at 5.5 s.
+fn scene_pull(s: &mut DemoApp) {
+    use ramka::ScriptStep;
+    use ramka::core::{Action, Activation, PointerPhase, TriggerId};
+    let mut steps = vec![(
+        3000.0,
+        ScriptStep::Action(Action::ActivateTrigger {
+            trigger: TriggerId(0),
+            how: Activation::Pointer,
+        }),
+    )];
+    let finger = |t: f64, phase, x: f64, y: f64| (t, ScriptStep::Finger { phase, x, y });
+    steps.push(finger(4600.0, PointerPhase::Down, 640.0, 330.0));
+    for i in 1..=20 {
+        steps.push(finger(
+            4600.0 + 15.0 * f64::from(i),
+            PointerPhase::Move,
+            640.0,
+            330.0 + 8.0 * f64::from(i),
+        ));
+    }
+    steps.push(finger(5500.0, PointerPhase::Up, 640.0, 490.0));
+    s.lb.queue_script(steps);
+}
+
+/// A named `--scene` setup.
+pub type Scene = (&'static str, fn(&mut DemoApp));
+
+/// The scenes available to `--scene`.
+pub const SCENES: &[Scene] = &[("pull", scene_pull)];
+
 /// Run the demo window for `kind` (native) / mount the canvas (web).
 pub fn run(kind: FixtureKind) {
     let init_fn: fn() -> DemoApp = match kind {
@@ -99,6 +140,7 @@ pub fn run(kind: FixtureKind) {
         setup: Some(setup),
         poll: Some(poll),
         on_key: Some(on_key),
+        scenes: SCENES,
         ..rune::AppSpec::new("ramka", (1100.0, 760.0), init_fn, view)
     };
     rune::App::new(spec)

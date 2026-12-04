@@ -82,6 +82,10 @@ fn ui_630_click_tile_opens_with_the_spec_geometry_1280() {
         flew |= rt.presented(keys::flight()).is_some();
     }
     assert!(flew, "MOR-021: the open morph flew");
+    assert!(
+        rt.presented(&keys::trigger(TriggerId(0))).unwrap().1 < 1e-3,
+        "TRG-021: the source tile is hidden while open"
+    );
     run(&mut rt, 1.5);
     let v = rt.state.lb.view();
     assert!(v.open && v.morph.flight.is_none());
@@ -330,4 +334,29 @@ fn ui_404_a_click_on_the_letterbox_does_not_close() {
     click(&mut rt, 100.0, 40.0);
     run(&mut rt, 1.0);
     assert!(rt.state.lb.view().open);
+}
+
+#[test]
+fn ui_802_rtl_handle_overlay_buttons_go_to() {
+    let mut rt = Runtime::new(
+        ramka_demo::init(FixtureKind::RtlHandle),
+        ramka_demo::view,
+        (1280.0, 720.0),
+        Env::new(false, 1.0),
+    );
+    rt.poll = Some(ramka_demo::poll);
+    rt.check_live_only(false);
+    rt.frame(0.0);
+    let first = ramka_demo::fixtures::item_ids(FixtureKind::RtlHandle)[0].clone();
+    rt.update(move |s, _| s.lb.handle().open(Some(first)));
+    run(&mut rt, 1.5);
+    assert!(rt.state.lb.view().open);
+    let (x, y) = rt.find("viewer/goto-3").expect("overlay row");
+    click(&mut rt, x, y);
+    run(&mut rt, 1.0);
+    assert_eq!(rt.state.lb.view().active_index, 3);
+    let (x, y) = rt.find("viewer/goto-5").unwrap();
+    click(&mut rt, x, y);
+    run(&mut rt, 1.0);
+    assert_eq!(rt.state.lb.view().active_index, 5);
 }

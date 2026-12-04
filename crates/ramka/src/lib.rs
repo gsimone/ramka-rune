@@ -42,4 +42,4 @@ pub mod raw_web;
 
 pub use ctx::{Lb, Lens, PassRegistry};
 pub use handle::Handle;
-pub use state::LightboxState;
+pub use state::{LightboxState, ScriptStep};

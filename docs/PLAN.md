@@ -1179,6 +1179,22 @@ D-VIEWER-3 → D-FIXTURES.
   `LightboxState::{drag, wheel}` take the Down kind and the event time from it (`performance.now()` anchored per
   poll). `raw_macos.rs` is a documented no-op (S10).
 
+### 9.14 Demo end to end (integrator)
+- `demo/src/app.rs`: `poll` runs `lb.poll` before `skin.poll` (D-SKIN-4); `on_key` forwards to
+  `LightboxState::on_app_key` and the app enables `.modifier_keys()` (W0-SPIKES-2); `SCENES` (`pull`) for the
+  snapshot lane; headless capture runs decode images up front.
+- `page.rs`: `.on_scroll_offset(lb.page_scroll_watch())`, `.on_wheel(page_wheel_guard)`, `Lb::set_page_scroll_padding`.
+- `gallery/viewer.rs`/`chrome.rs` consume the skin (`slides_layout`, `top_chrome(md)`, `bottom_chrome`,
+  `strip_opacity`, `neighbour_dim`, `toggle_layout`) and `fixtures::item_meta` (D-SKIN-1, D-VIEWER-1/3,
+  D-FIXTURES-1, D-CHROME-3/4); F-RTL-HANDLE overlay row (D-FIXTURES-4). `Skin::at_rest` (doc-hidden) for view tests.
+- Binding changes found by the end-to-end run: `Root::set_triggers` is re-sent whenever a trigger's measured
+  attachment changes (registration reads attachment; measure runs first); the close morph's "old root" is a
+  **ghost**: after the core unmounts the overlay while a close View Transition runs, `LightboxState::view()`
+  returns the last mounted view composed with the live morph/triggers, so the overlay stays on screen at
+  `1 − r` (MOR-051) and the flight can render; overlay measurements are withheld from the core meanwhile.
+- `LightboxState::queue_script` + `ScriptStep` (doc-hidden): timed synthetic touches/actions replayed by `poll`.
+- Tests: `demo/tests/e2e.rs` (12). Snapshots: `docs/snaps/` (+ `render.sh`, README).
+
 ---
 
 ## Appendix A — Spec id → package

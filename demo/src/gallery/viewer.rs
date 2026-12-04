@@ -534,6 +534,36 @@ fn placard<'a>(
     placard
 }
 
+/// F-RTL-HANDLE's in-viewer overlay (ICR D-FIXTURES-4, `rtl-demos.tsx:64-81`): "First" / "Photo 4" / "Last"
+/// call `handle.goTo(items[0|3|5])`; the row is LTR inside the RTL viewer, pinned 12 px from Content's top.
+fn rtl_goto_row(tokens: Tokens) -> El {
+    let ids = crate::fixtures::item_ids(crate::fixtures::FixtureKind::RtlHandle);
+    let mut row = rune::row()
+        .key("viewer/goto-row")
+        .pin(Some(0.0), Some(12.0), Some(0.0), None)
+        .justify_center()
+        .gap(8.0)
+        .paint_order(40)
+        .dir(rune::Direction::Ltr);
+    for (index, label) in [(0usize, "First"), (3, "Photo 4"), (5, "Last")] {
+        let item = ids[index].clone();
+        row = row.child(
+            rune::el()
+                .key(format!("viewer/goto-{index}"))
+                .role("button")
+                .label(label)
+                .focusable(true)
+                .px(12.0)
+                .py(6.0)
+                .radius(8.0)
+                .fill(tokens.page_bg)
+                .child(rune::text(label).color(tokens.caption_text))
+                .on_press(move |s: &mut DemoApp| s.lb.handle().go_to(item.clone())),
+        );
+    }
+    row
+}
+
 /// The viewer (`Lightbox.Portal` ⊃ Backdrop + Content{top chrome, Slides, placard, dock}). Called only
 /// while `LightboxState::is_mounted()` (`gallery::gallery`).
 pub fn viewer<'a>(s: &DemoApp, lb: &'a Lb<'a, DemoApp>, cx: &mut Cx<DemoApp>) -> El {
@@ -673,6 +703,9 @@ pub fn viewer<'a>(s: &DemoApp, lb: &'a Lb<'a, DemoApp>, cx: &mut Cx<DemoApp>) ->
 
     let mut content = parts::content(lb).label(gallery.aria_label.clone());
     content = content.child(chrome);
+    if s.fixture.kind == crate::fixtures::FixtureKind::RtlHandle {
+        content = content.child(rtl_goto_row(tokens));
+    }
     content = content.child(slides);
     if let Some(dock) = dock_el {
         content = content.child(dock);
