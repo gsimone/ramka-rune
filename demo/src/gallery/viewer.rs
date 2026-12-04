@@ -712,8 +712,13 @@ pub fn viewer<'a>(s: &DemoApp, lb: &'a Lb<'a, DemoApp>, cx: &mut Cx<DemoApp>) ->
         dim: (geometry.snug && geometry.md).then(|| s.skin.neighbour_dim()),
     };
 
+    // On ramka.dev the strip's tabs are inside the slides scrollport; once they hide while zoomed the
+    // scroller has no focusable descendant and Chrome makes it a Tab stop after Close (live:
+    // `tools/live/probe-f04.mjs`, zoomed Tab cycle Zoom out → Zoom in → Close → "Full-size images").
+    let strip_tabbable = show_strip && strip_visible && bottom_vis.visible;
     let slides = parts::slides(lb)
         .gap(geometry.gap)
+        .tab_stop(show_strip && zoomed && !strip_tabbable)
         .label("Full-size images")
         .role_description("carousel")
         .slide(move |index, item_view| slider.slide(index, item_view))

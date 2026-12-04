@@ -116,10 +116,12 @@ fn at_e26_long_pull_dismisses() {
     h.touch_drag(centre, [0.0, 320.0]);
 
     // Intermediate, read before the close unmounts the item: GES-808 keeps the pulled transform.
-    // The AT's 111.66 px is GES-807's formula at the full 320 px; GES-803 re-anchors at the 6 px
-    // direction lock, and H-06's first move is already 320/14 = 22.86 px, so that move *is* the lock
-    // frame (`translate(0, 0)`) and is discarded — the pull's own travel is the 13 remaining steps,
-    // 297.14 px → 109.91 px, a 1.75 px difference the 0.5 px tolerance separates.
+    // The AT's 111.66 px is GES-807's formula at the full 320 px; ramka re-anchors at the 6 px
+    // direction lock (`use-pull-to-dismiss.ts:504-522`), and H-06's first move is already
+    // 320/14 = 22.86 px, so that move *is* the lock frame (`translate(0, 0)`) and is discarded — the
+    // pull's own travel is the 13 remaining steps, 297.14 px → 109.91 px. The live recordings confirm the
+    // re-anchor (GES-V6-pull-110-narrow: progress 0.0293 = 311.73 − 308.80, the 6 px lock pointermove;
+    // AT-E27's live peak 0.5143). 1.75 px from the AT note, which the 0.5 px tolerance separates.
     let travel = 320.0 * 13.0 / 14.0;
     let pull = h
         .pull()
@@ -151,17 +153,19 @@ fn at_e27_short_pull_snaps_back() {
     h.open_at(0);
     let centre = h.centre_of(&h.keys().zoom(0));
 
-    // Input cadence: H-06's 8 ms moves make this 60 px gesture 536 px/s at release (GES-805's window
-    // is the last 5 samples, i.e. 4 moves over 32 ms), over the 400 px/s dismiss velocity — the
-    // virtual clock has no CDP round-trip to slow it down. AT-E27 requires the *slow* pull it
-    // describes ("release velocity from the last 5 samples < 400 px/s", the real browser's
-    // `waitForTimeout(8)` plus CDP cost being ~11–16 ms per move); 16 ms keeps the same 14-step,
-    // 60 px path at 268 px/s.
-    let samples = touch_drag_sampled(&mut h, centre, [0.0, 60.0], 16.0, |_| {});
+    // Input cadence: H-06's moves come one per frame ([`TOUCH_MOVE_MS`], 257 px/s at release), as Chrome
+    // delivers ramka's `touchDrag`. Verified live: the same 60 px drag replayed verbatim on ramka.dev
+    // (`tools/live/e2e-touchdrag.mjs --dy 60`, recordings/E2E-touchdrag-dy60.json, 3 runs) snaps back and
+    // stays open every run (its moves even arrive 31–62 ms apart while the pull restyles the page). An
+    // 8 ms cadence (536 px/s over GES-805's last 5 samples) would dismiss instead.
+    let samples = touch_drag_sampled(&mut h, centre, [0.0, 60.0], TOUCH_MOVE_MS, |_| {});
 
     // Intermediate at the last move (GES-807; GES-803 discards the 8.57 px lock move, which is the
     // second of H-06's 4.29 px steps here). The AT's y/progress/scale (47.22 px / 0.6 / 0.91) are the
-    // same formulas at the raw 60 px; the 0.5 px / 0.01 tolerances separate them.
+    // same formulas at the raw 60 px, which ramka does not use: `use-pull-to-dismiss.ts:504-522`
+    // re-anchors `startY` at the pointermove that resolves the 6 px direction lock, and ramka.dev's peak
+    // `--lightbox-pull-progress` for this gesture is 0.5143 in all 3 live runs (= 51.43/100, the travel
+    // after the lock move; the AT's 0.6 would be 60/100).
     let travel = 60.0 * 12.0 / 14.0;
     let [y, progress, scale] = samples.last().copied().expect("14 moves were sampled");
     assert!(

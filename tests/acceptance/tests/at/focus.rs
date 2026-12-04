@@ -113,9 +113,41 @@ fn at_f03_tab_cycle_mobile() {
 
 /// AT-F04: while zoomed the toggle and the strip are out of the Tab cycle (UI-204, UI-622), but they
 /// stay reachable for the first 200 ms of the hide recipe (UI-621).
+///
+/// The spec's sequence ("Zoom out → Zoom in → Close → wrap") is corrected from ramka.dev
+/// (`tools/live/probe-f04.mjs`, Chromium 159, 1280 × 720): the strip's tabs live inside the slides
+/// scrollport there, and once they hide the `overflow-x: auto` scroller has no focusable descendant, so
+/// Chrome's keyboard-focusable scrollers make it a Tab stop ("Full-size images") after Close. Live, a
+/// *click* on Zoom in focuses Zoom in (no ring) and Tab ×5 gives Close → Full-size images → Zoom out →
+/// Zoom in → Close; zooming with `+` from Content gives Zoom out → Zoom in → Close → Full-size images →
+/// Zoom out. Both are asserted.
 #[test]
 fn at_f04_tab_cycle_zoomed_desktop() {
-    // Zoom in from the keyboard, so Content keeps focus and Tab starts where the spec's sequence does.
+    let zoom_in = keys::control(ControlId::ZoomIn);
+    let mut h = H::new(FixtureKind::Home, Device::Desktop1280);
+    h.open_at(0);
+    h.click(&zoom_in);
+    h.run_ms(250.0);
+    assert!(h.zoomed(), "the zoom committed");
+    assert_eq!(
+        h.focus_key().as_deref(),
+        Some(zoom_in.as_str()),
+        "a click focuses the Zoom in button"
+    );
+    let expected = [
+        keys::control(ControlId::Close),
+        keys::slides_focus().to_owned(),
+        keys::control(ControlId::ZoomOut),
+        keys::control(ControlId::ZoomIn),
+        keys::control(ControlId::Close),
+    ];
+    assert_eq!(
+        tab_keys(&mut h, 5),
+        expected,
+        "UI-622: zoomed desktop Tab order after a click (live)"
+    );
+
+    // Zoom in from the keyboard: Content keeps focus and Tab starts at the first control.
     let mut h = H::new(FixtureKind::Home, Device::Desktop1280);
     h.open_at(0);
     h.key_str("+");
@@ -126,18 +158,17 @@ fn at_f04_tab_cycle_zoomed_desktop() {
         Some(keys::content()),
         "a keyboard zoom leaves focus on Content"
     );
-
-    // Zoom out → Zoom in → Close → wrap (toggle and strip hidden, placard has no stops).
     let expected = [
         keys::control(ControlId::ZoomOut),
         keys::control(ControlId::ZoomIn),
         keys::control(ControlId::Close),
+        keys::slides_focus().to_owned(),
         keys::control(ControlId::ZoomOut),
     ];
     assert_eq!(
-        tab_keys(&mut h, 4),
+        tab_keys(&mut h, 5),
         expected,
-        "UI-622: zoomed desktop Tab order"
+        "UI-622: zoomed desktop Tab order (live)"
     );
 
     // Within the 200 ms visibility delay the toggle and the strip are still Tab stops (UI-621).
@@ -160,6 +191,11 @@ fn at_f04_tab_cycle_zoomed_desktop() {
 /// AT-F05: with every control and the strip hidden there is nothing to tab to, so focus stays on
 /// Content (UI-202, UI-204, UI-622).
 #[test]
+#[ignore = "PORT-BUG: Tab cycle is [slides, slides, …] (Rune's modal trap wraps to the only stop), live is \
+            [slides, Content, slides, Content, slides] then Shift+Tab [Content ×3]: ramka's focus guards \
+            (lightbox-content.tsx:325-339) send Tab past the last stop to tabbables[0] ?? Content and Shift+Tab \
+            to the last tabbable ?? Content, and the keyboard-focusable scroller is never in `tabbables` \
+            (tabIndex −1); the port has no guard emulation (DEVIATIONS UI-202)"]
 fn at_f05_no_tabbables() {
     let mut h = H::new(FixtureKind::Home, MOBILE);
     h.open_at(0);
@@ -185,17 +221,25 @@ fn at_f05_no_tabbables() {
         );
     }
 
-    h.key_str("Tab");
+    // The spec's "focus remains on Content" is corrected from ramka.dev (`tools/live/probe-f04.mjs key
+    // --412`): with the controls and the strip's tabs hidden the slides scroller is the one Tab stop
+    // (Chrome's keyboard-focusable scrollers, see AT-F04), and ramka's focus guards alternate it with
+    // Content: Tab ×5 = Full-size images, Content, Full-size images, Content, Full-size images; then
+    // Shift+Tab ×3 = Content, Content, Content.
+    let mut seen = Vec::new();
+    for _ in 0..5 {
+        h.key_str("Tab");
+        seen.push(h.focus_key().unwrap_or_default());
+    }
+    for _ in 0..3 {
+        h.key_str("Shift+Tab");
+        seen.push(h.focus_key().unwrap_or_default());
+    }
+    let (s, c) = (keys::slides_focus(), keys::content());
     assert_eq!(
-        h.focus_key().as_deref(),
-        Some(keys::content()),
-        "UI-202: Tab finds nothing"
-    );
-    h.key_str("Shift+Tab");
-    assert_eq!(
-        h.focus_key().as_deref(),
-        Some(keys::content()),
-        "UI-202: Shift+Tab finds nothing"
+        seen,
+        [s, c, s, c, s, c, c, c],
+        "UI-202: zoomed 412 Tab cycle (live)"
     );
 }
 

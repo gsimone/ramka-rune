@@ -41,6 +41,7 @@ pub struct Slides<'a, S: 'static> {
     live_offset: Option<Live<[f32; 2]>>,
     label: Option<String>,
     role_description: Option<String>,
+    tab_stop: bool,
 }
 
 pub fn slides<'a, S: 'static>(lb: &'a Lb<'a, S>) -> Slides<'a, S> {
@@ -52,6 +53,7 @@ pub fn slides<'a, S: 'static>(lb: &'a Lb<'a, S>) -> Slides<'a, S> {
         live_offset: None,
         label: None,
         role_description: None,
+        tab_stop: false,
     }
 }
 
@@ -68,6 +70,15 @@ impl<'a, S: 'static> Slides<'a, S> {
     /// Non-scrolling children inside the scrollport (e.g. the docked strip, UI-619).
     pub fn overlay(mut self, el: El) -> Self {
         self.overlay.push(el);
+        self
+    }
+    /// Chrome's keyboard-focusable scrollers: the `overflow-x: auto` scrollport becomes a Tab stop (no
+    /// `tabIndex`, `L/lightbox-slides.tsx:810-818`) while none of its descendants is keyboard-focusable. Rune
+    /// has no such rule, so the consumer, who knows what it put inside, says when it holds (on ramka.dev:
+    /// while zoomed, once the strip's tabs inside the scrollport are hidden). Keyboard focus only: a press
+    /// still focuses what it did before. The stop is [`keys::slides_focus`].
+    pub fn tab_stop(mut self, on: bool) -> Self {
+        self.tab_stop = on;
         self
     }
     /// Bind the track translate to a persistent channel (I-BIND `Lives`; ICR B-SLIDES-1).
@@ -135,6 +146,23 @@ impl<'a, S: 'static> Slides<'a, S> {
             .min_h(0.0)
             .clip_soft(0.0)
             .role("group");
+        if self.tab_stop {
+            // A focusable Rune element is a primary pointer target, which would take every press and
+            // drag from Content's gesture surface, so the Tab stop is a 1 px proxy (Rune skips zero-size
+            // elements in Tab order) at the scrollport's top-left corner. Chrome's outline around the full-window scroller is drawn outside the
+            // window, so nothing is lost by not ringing it.
+            let mut proxy = rune::el()
+                .key(keys::slides_focus())
+                .absolute(0.0, 0.0)
+                .size(1.0, 1.0)
+                .focusable(true)
+                .keyboard_focus_only()
+                .role("group");
+            if let Some(label) = &self.label {
+                proxy = proxy.label(label.clone());
+            }
+            port = port.child(proxy);
+        }
         if let Some(label) = self.label {
             port = port.label(label);
         }

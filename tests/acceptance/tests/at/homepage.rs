@@ -560,6 +560,12 @@ fn without_morph(h: &mut H) {
 /// AT-H07 — UI-607/608/621/700/701: with no morph path, the Backdrop and Content fade in over 360 ms
 /// `cubic-bezier(0.16,1,0.3,1)` (0.826 at 90 ms, 0.972 at 180 ms) and the chrome over 200 ms `ease`
 /// (0.802 at 100 ms).
+///
+/// The AT's last line ("Close: reverse to 0 over 360 ms") is corrected from the TS and the live site: the
+/// plain-path close samples Content's animations *before* the closed state commits (CLS-003), so the
+/// overlay unmounts on the first frame after the input with no exit fade. ramka.dev, reduced motion (its
+/// plain path): `tools/live/recordings/CLS-003-reduced-motion-close.jsonl` has `present: true`,
+/// opacity 1 at −4.9 ms and `present: false` on the next frame (12.2 ms) after Escape.
 #[test]
 fn at_h07_open_close_fades() {
     let mut h = home(Device::Desktop1280);
@@ -1166,7 +1172,11 @@ fn at_h13_pull_chrome() {
     h.touch(1, rune::TouchPhase::Started, x, y);
     h.frame();
     // 6 px of travel resolves the 6 px direction lock and re-anchors the pull origin (GES-203), then
-    // 60 px more of finger travel is the pull distance the AT's 0.6 progress describes.
+    // 60 px more of finger travel is the pull distance the AT's 0.6 progress describes. ramka measures
+    // the pull from the lock pointermove (`use-pull-to-dismiss.ts:504-522`); live, ramka.dev's progress
+    // is the travel past that move (GES-V6-pull-110-narrow: 0.0293 = 311.73 − 308.80; the e2e 60 px
+    // drag peaks at 0.5143, recordings/E2E-touchdrag-dy60.json), so a 60 px finger travel alone would
+    // give ≈ 0.54, not the AT's 0.6.
     for step in 1..=6 {
         h.touch(1, rune::TouchPhase::Moved, x, y + step as f32);
         h.frame();

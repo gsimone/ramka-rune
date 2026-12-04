@@ -2,7 +2,7 @@
 // ramka.dev at Pixel 7 — awaited CDP sends, `waitForTimeout(8)` between moves, no planned timestamps —
 // and records what Chrome does after the release (AT-E24/E25). Output: recordings/E2E-touchdrag-<n>.json.
 //
-//   node e2e-touchdrag.mjs [--repeat 5] [--dx -330] [--back]
+//   node e2e-touchdrag.mjs [--repeat 5] [--dx -330] [--back] [--dy 60]   (--dy: a vertical pull instead)
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -48,7 +48,8 @@ for (let r = 0; r < repeat; r++) {
     }
     await send('touchEnd', from.x + delta.x, from.y + delta.y);
   };
-  await touchDrag(centre, { x: dx, y: 0 });
+  const dy = Number(arg('dy', 0));
+  await touchDrag(centre, { x: dy ? 0 : dx, y: dy });
   const atRelease = await page.evaluate(() => document.querySelector('[data-ramka-slides]').getAttribute('data-active-index'));
   await sleep(1500);
   if (back) {
@@ -62,10 +63,11 @@ for (let r = 0; r < repeat; r++) {
   const last = rec.frames[rec.frames.length - 1];
   const idx = [...new Set(rec.frames.map((f) => f.active_index))];
   const gaps = moves.slice(1).map((t, i) => +(t - moves[i]).toFixed(1));
-  const summary = { rep: r, dx, centre, at_release: atRelease, final_index: last.active_index, final_scroll: last.scroll_left, indices: idx, move_gaps_ms: gaps, moves_seen: moves.length };
+  const pulls = rec.frames.map((f) => f.pull_progress).filter((v) => v != null);
+  const summary = { rep: r, dx: dy ? 0 : dx, dy, centre, peak_pull_progress: pulls.length ? Math.max(...pulls) : null, open_at_end: last.open, at_release: atRelease, final_index: last.active_index, final_scroll: last.scroll_left, indices: idx, move_gaps_ms: gaps, moves_seen: moves.length };
   console.log(JSON.stringify(summary));
   out.push({ summary, frames: rec.frames, events: rec.events });
   await ctx.close();
 }
 await browser.close();
-fs.writeFileSync(path.join(HERE, 'recordings', `E2E-touchdrag${back ? '-back' : ''}.json`), JSON.stringify(out));
+fs.writeFileSync(path.join(HERE, 'recordings', `E2E-touchdrag${back ? '-back' : ''}${arg('dy', 0) ? '-dy' + arg('dy', 0) : ''}.json`), JSON.stringify(out));

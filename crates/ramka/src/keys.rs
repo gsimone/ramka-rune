@@ -27,6 +27,11 @@ pub fn stage() -> &'static str {
     "ramka/stage"
 }
 /// Slides scrollport (clip).
+/// The slides scrollport's keyboard Tab stop (`Slides::tab_stop`, Chrome's keyboard-focusable scrollers).
+pub fn slides_focus() -> &'static str {
+    "ramka/slides-focus"
+}
+
 pub fn slides() -> &'static str {
     "ramka/slides"
 }
@@ -113,6 +118,9 @@ pub fn focus_target_of(key: Option<&str>) -> FocusTarget {
     };
     let fixed = [
         (content(), FocusTarget::Content),
+        // The slides scrollport as a keyboard-focusable scroller (`Slides::tab_stop`): keys reach
+        // Content's handler exactly as from Content itself (no Stage on such a page).
+        (slides_focus(), FocusTarget::Content),
         ("ramka/close", FocusTarget::Control(ControlId::Close)),
         ("ramka/previous", FocusTarget::Control(ControlId::Previous)),
         ("ramka/next", FocusTarget::Control(ControlId::Next)),
