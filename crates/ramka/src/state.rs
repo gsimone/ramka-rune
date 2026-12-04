@@ -40,6 +40,10 @@ use crate::input::InputAdapter;
 use crate::keys;
 use crate::live::Lives;
 
+#[cfg(target_arch = "wasm32")]
+#[path = "state_web.rs"]
+mod web;
+
 /// One step of a timed synthetic input script (doc-hidden; headless snapshot scenes and harnesses use it for
 /// input Rune's `--script` cannot express, e.g. touches).
 #[doc(hidden)]
@@ -83,7 +87,7 @@ pub struct LightboxState {
     adapter: InputAdapter,
     /// Clock (s) of the poll round that deferred the core frame (ICR W0-SPIKES-1).
     deferred_at: Option<f64>,
-    /// Clock (s) of the last core frame (the frame runs once per clock value).
+    /// Lightbox ms of the last core frame (the frame runs once per frame time).
     framed_at: Option<f64>,
     /// Lightbox time (ms) of the last poll.
     now_ms: f64,
@@ -104,9 +108,9 @@ pub struct LightboxState {
     ghost: Option<ViewState>,
     /// Timed synthetic steps `(lightbox ms, step)`, replayed by `poll` when due.
     script: Vec<(f64, ScriptStep)>,
-    /// Raw DOM taps on the canvas (I-RAWINPUT, SPIKES S9).
+    /// Raw DOM taps and the frame clock on the web (I-RAWINPUT, SPIKES S9).
     #[cfg(target_arch = "wasm32")]
-    raw: Option<Rc<RefCell<crate::raw_web::RawTap>>>,
+    web: web::WebClock,
 }
 
 impl LightboxState {
@@ -142,7 +146,7 @@ impl LightboxState {
             ghost: None,
             script: Vec::new(),
             #[cfg(target_arch = "wasm32")]
-            raw: None,
+            web: web::WebClock::default(),
         };
         let view = s.view().clone();
         s.lives.publish(&view);
@@ -161,28 +165,31 @@ impl LightboxState {
     }
 
     /// Forward from `AppSpec::poll` (`now_s` = frame clock seconds). True when the view must rebuild.
+    ///
+    /// Web: the core runs on the frame time (`document.timeline`), not Rune's poll time, and a poll inside a
+    /// discrete input task between frames runs no core frame (its result shows in the next frame).
     pub fn poll(&mut self, now_s: f64, tx: &mut Tx) -> bool {
-        let now = now_s * 1000.0;
-        self.now_ms = now;
-        self.clock.anchor(now);
         #[cfg(target_arch = "wasm32")]
-        {
-            if self.raw.is_none() {
-                self.raw = crate::raw_web::install();
-                if let (Some(raw), Some(w)) = (&self.raw, &self.waker) {
-                    raw.borrow_mut().waker = Some(w.clone());
-                }
-            }
-            if let Some(raw) = &self.raw {
-                raw.borrow_mut().anchor(now);
-            }
+        let (now, in_frame) = self.web_frame(now_s * 1000.0);
+        #[cfg(not(target_arch = "wasm32"))]
+        let (now, in_frame) = (now_s * 1000.0, true);
+        self.now_ms = now;
+        #[cfg(target_arch = "wasm32")]
+        match crate::raw_web::perf_now().and_then(|p| self.web_ms(p)) {
+            Some(t) => self.clock.anchor(t),
+            None => self.clock.anchor(now),
         }
+        #[cfg(not(target_arch = "wasm32"))]
+        self.clock.anchor(now);
         if self.core.is_none() {
             return false;
         }
         self.sync(now);
         #[cfg(target_arch = "wasm32")]
-        self.raw_wheels(tx);
+        {
+            self.web_take_wheels();
+            self.web_deliver(tx);
+        }
         self.replay_script(now, tx);
         let actions = std::mem::take(&mut self.pending_actions);
         if !actions.is_empty() {
@@ -211,12 +218,20 @@ impl LightboxState {
         if defer {
             self.deferred_at = Some(now_s);
             tx.request_poll();
+        } else if !in_frame {
+            // Between frames (web): the next frame's poll runs the core frame.
+            tx.wake_after(Duration::ZERO);
         } else if unmeasured {
             // Once only: a lightbox without a Content part must not stall.
             self.mount_waited = Some(now_s);
             tx.wake_after(Duration::ZERO);
-        } else if self.framed_at != Some(now_s) {
-            self.framed_at = Some(now_s);
+        } else if self.framed_at != Some(now) {
+            self.framed_at = Some(now);
+            #[cfg(target_arch = "wasm32")]
+            {
+                self.web.framed_prev = self.web.framed;
+                self.web.framed = Some(now);
+            }
             let out = self.core.as_mut().map(|c| c.frame(now)).unwrap_or_default();
             if out.animating {
                 tx.wake_after(Duration::ZERO);
@@ -227,6 +242,42 @@ impl LightboxState {
         }
         self.flush(tx);
         self.rebuild_needed()
+    }
+
+    /// Lightbox time (ms) of the last poll: the core's frame time.
+    pub fn now_ms(&self) -> f64 {
+        self.now_ms
+    }
+
+    /// Web: `(frame time on the performance clock, the last poll ran inside a frame)`; native: `(None, true)`.
+    #[doc(hidden)]
+    pub fn frame_stamp(&self) -> (Option<f64>, bool) {
+        #[cfg(target_arch = "wasm32")]
+        return (self.web.raf, self.web.in_frame);
+        #[cfg(not(target_arch = "wasm32"))]
+        (None, true)
+    }
+
+    /// The time an input handled now takes effect on the lightbox clock, for app state animated alongside the
+    /// lightbox (the demo skin): native, the handler's clock; web, the frame the input's time reaches (the next
+    /// frame for an input that arrived after the last one; web input timing).
+    pub fn input_now(&self, tx: &Tx) -> f64 {
+        #[cfg(target_arch = "wasm32")]
+        return self.web_input_now(tx);
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            tx.clock() * 1000.0
+        }
+    }
+
+    /// The lightbox time an input handler runs at (native: the Rune clock; web: the frame time).
+    fn handler_now(&self, tx: &Tx) -> f64 {
+        #[cfg(target_arch = "wasm32")]
+        return self.web_handler_now(tx);
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            tx.clock() * 1000.0
+        }
     }
 
     /// The last published view state.
@@ -325,7 +376,7 @@ impl LightboxState {
     /// Dispatch several `Action`s inside one task (INT-003 row 6: `handle.close(); handle.open()` in a
     /// single event): the microtasks they queue run once, after the last action.
     pub fn actions(&mut self, actions: &[Action], tx: &mut Tx) {
-        let now = tx.clock() * 1000.0;
+        let now = self.handler_now(tx);
         match self.core.as_mut() {
             Some(core) => {
                 core.actions(actions, now);
@@ -338,7 +389,7 @@ impl LightboxState {
 
     /// Resolve the in-flight `onBeforeOpen` (OPN-022) with the consumer's synchronous outcome.
     pub fn resolve_before_open(&mut self, result: ramka_core::BeforeOpenResult, tx: &mut Tx) {
-        let now = tx.clock() * 1000.0;
+        let now = self.handler_now(tx);
         let Some(core) = self.core.as_mut() else {
             return;
         };
@@ -444,9 +495,14 @@ impl LightboxState {
     // ── semantic activations and raw input (ICR B-CHROME-2 / B-TRIGGER-1, B-OVERLAY-3, B-THUMBS-2) ─────
 
     /// Apply a part's semantic activation at the handler's clock and run its effects, or queue it when there is
-    /// no core (part tests).
+    /// no core (part tests). Web: applied after the core frame that reaches its event time (web input timing).
     pub fn dispatch(&mut self, action: Action, tx: &mut Tx) {
-        let now = tx.clock() * 1000.0;
+        #[cfg(target_arch = "wasm32")]
+        if self.core.is_some() && self.web_dispatch(action.clone(), tx) {
+            return;
+        }
+        let now = self.handler_now(tx);
+
         match self.core.as_mut() {
             Some(core) => {
                 core.action(action, now);
@@ -465,7 +521,7 @@ impl LightboxState {
 
     /// Forward one DOM-shaped input now (ICR B-THUMBS-2). Returns the core's consumption flags.
     pub fn push_input(&mut self, ev: Input, tx: &mut Tx) -> ramka_core::Consumed {
-        let now = tx.clock() * 1000.0;
+        let now = self.handler_now(tx);
         let Some(core) = self.core.as_mut() else {
             return ramka_core::Consumed::default();
         };
@@ -476,7 +532,8 @@ impl LightboxState {
     }
 
     fn input_all(&mut self, inputs: Vec<Input>, tx: &mut Tx) -> ramka_core::Consumed {
-        let now = tx.clock() * 1000.0;
+        let now = self.handler_now(tx);
+
         let mut out = ramka_core::Consumed::default();
         let Some(core) = self.core.as_mut() else {
             return out;
@@ -504,9 +561,14 @@ impl LightboxState {
             .map_or([0.0, 0.0], |r| [r.left as f32, r.top as f32])
     }
 
-    /// Content's `on_drag` (PLAN §3.4): pointer (+ touch) inputs.
+    /// Content's `on_drag` (PLAN §3.4): pointer (+ touch) inputs. Web: every coalesced DOM sample of the
+    /// routed pointer with its own time (web input timing).
     pub fn drag(&mut self, d: &mut Drag, tx: &mut Tx) {
         if self.core.is_none() {
+            return;
+        }
+        #[cfg(target_arch = "wasm32")]
+        if self.web_drag(d, tx) {
             return;
         }
         // SPIKES S1: `tx.hovered()` is None exactly for touch; the adapter latches the kind on Down.
@@ -515,88 +577,22 @@ impl LightboxState {
         } else {
             PointerKind::Mouse
         };
-        let t = self.clock.map(tx.input_time(), tx.clock() * 1000.0);
-        #[cfg(target_arch = "wasm32")]
-        let (kind, t) = self.raw_pointer(d.phase, kind, t, tx.clock() * 1000.0);
-        self.input_probe = Some(("drag", t, tx.clock() * 1000.0));
+        let t = self.clock.map(tx.input_time(), self.handler_now(tx));
+        self.input_probe = Some(("drag", t, self.handler_now(tx)));
         let mut adapter = std::mem::take(&mut self.adapter);
         let inputs = adapter.on_drag(d, kind, t, &self.hit_fn());
         self.adapter = adapter;
         self.input_all(inputs, tx);
     }
 
-    /// Raw DOM facts for a Rune drag phase (I-RAWINPUT): `pointerType` on Down, `timeStamp` always.
-    #[cfg(target_arch = "wasm32")]
-    fn raw_pointer(&self, phase: Phase, kind: PointerKind, t: f64, now: f64) -> (PointerKind, f64) {
-        let Some(raw) = &self.raw else {
-            return (kind, t);
-        };
-        let raw = raw.borrow();
-        let ev = match phase {
-            Phase::Down => raw.down,
-            Phase::Move => raw.moved,
-            Phase::Up => raw.up,
-        };
-        let Some(ev) = ev else {
-            return (kind, t);
-        };
-        let kind = if phase == Phase::Down { ev.kind } else { kind };
-        (kind, raw.map(ev.time_stamp, now).unwrap_or(t))
-    }
-
     /// The host waker (web: the raw wheel listener wakes the host so the wheel is taken in Chrome's dispatch
     /// frame). Native: unused.
     pub fn set_waker(&mut self, waker: rune::Waker) {
         #[cfg(target_arch = "wasm32")]
-        if let Some(raw) = &self.raw {
+        if let Some(raw) = &self.web.raw {
             raw.borrow_mut().waker = Some(waker.clone());
         }
         self.waker = Some(waker);
-    }
-
-    /// The raw wheel path (wasm): DOM wheels over Content, taken in the frame Chrome dispatched them (Rune's
-    /// web host delivers them one or two frames later; `wheel` then skips them). Ctrl (pinch) and Shift wheels
-    /// keep Rune's path.
-    #[cfg(target_arch = "wasm32")]
-    fn raw_wheels(&mut self, tx: &mut Tx) {
-        let Some(raw) = self.raw.clone() else {
-            return;
-        };
-        let wheels = std::mem::take(&mut raw.borrow_mut().wheels);
-        if !self.view().mounted {
-            return;
-        }
-        let content = self.sent_measurements.as_ref().and_then(|m| m.content);
-        let now = tx.clock() * 1000.0;
-        for w in wheels {
-            if w.ctrl || w.shift {
-                continue;
-            }
-            let inside = content.is_some_and(|r| {
-                w.x >= r.left && w.x <= r.left + r.width && w.y >= r.top && w.y <= r.top + r.height
-            });
-            if !inside || (w.dx == 0.0 && w.dy == 0.0) {
-                continue;
-            }
-            self.raw_wheel_path = true;
-            let t = raw.borrow().map(w.time_stamp, now).unwrap_or(now);
-            let p = Point::new(w.x, w.y);
-            self.input_probe = Some(("wheel", t, now));
-            let input = Input::Wheel(ramka_core::WheelInput {
-                delta_x: w.dx,
-                delta_y: w.dy,
-                delta_mode: 0,
-                ctrl: false,
-                meta: w.meta,
-                phase: ramka_core::ScrollPhase::Unknown,
-                precise: w.precise,
-                x: p.x,
-                y: p.y,
-                t,
-                target: self.hit_target(p),
-            });
-            self.input_all(vec![input], tx);
-        }
     }
 
     /// Content's `on_wheel`.
@@ -609,17 +605,16 @@ impl LightboxState {
         if self.raw_wheel_path && self.view().mounted && !e.mods.ctrl && !e.mods.shift {
             return true;
         }
-        let t = self.clock.map(tx.input_time(), tx.clock() * 1000.0);
+        let t = self.clock.map(tx.input_time(), self.handler_now(tx));
         #[cfg(target_arch = "wasm32")]
         let t = self
+            .web
             .raw
             .as_ref()
-            .and_then(|raw| {
-                let raw = raw.borrow();
-                raw.wheel.and_then(|ts| raw.map(ts, tx.clock() * 1000.0))
-            })
-            .unwrap_or(t);
-        self.input_probe = Some(("wheel", t, tx.clock() * 1000.0));
+            .and_then(|raw| raw.borrow().wheel)
+            .and_then(|ts| self.web_ms(ts))
+            .map_or(t, |w| w.min(self.handler_now(tx)));
+        self.input_probe = Some(("wheel", t, self.handler_now(tx)));
         let origin = self.content_origin();
         let mut adapter = std::mem::take(&mut self.adapter);
         let inputs = adapter.on_wheel(&e, origin, t, &self.hit_fn());
@@ -634,7 +629,7 @@ impl LightboxState {
         if self.core.is_none() {
             return false;
         }
-        let t = self.clock.map(tx.input_time(), tx.clock() * 1000.0);
+        let t = self.clock.map(tx.input_time(), self.handler_now(tx));
         let origin = self.content_origin();
         let mut adapter = std::mem::take(&mut self.adapter);
         let inputs = adapter.on_magnify(&e, origin, t, &self.hit_fn());
@@ -649,7 +644,7 @@ impl LightboxState {
             return false;
         }
         let focus = keys::focus_target_of(tx.focused());
-        let t = self.clock.map(tx.input_time(), tx.clock() * 1000.0);
+        let t = self.clock.map(tx.input_time(), self.handler_now(tx));
         let mut ev = match self.adapter.on_key(e, down, focus, false, t) {
             Some(ev) => ev,
             None => return false,
@@ -660,6 +655,10 @@ impl LightboxState {
         } else {
             Input::KeyUp(ev)
         };
+        #[cfg(target_arch = "wasm32")]
+        if let Some(c) = self.web_key(input, tx) {
+            return c.prevent_default;
+        }
         let c = self.input_all(vec![input], tx);
         c.prevent_default
     }
@@ -711,7 +710,7 @@ impl LightboxState {
                 rune::Modifier::ControlLeft | rune::Modifier::ControlRight
             )
         {
-            let t = self.clock.map(tx.input_time(), tx.clock() * 1000.0);
+            let t = self.clock.map(tx.input_time(), self.handler_now(tx));
             let ev = ramka_core::KeyInput {
                 key: Key::Control,
                 shift: e.mods.shift,
@@ -729,6 +728,10 @@ impl LightboxState {
             } else {
                 Input::KeyUp(ev)
             };
+            #[cfg(target_arch = "wasm32")]
+            if self.web_key(input, tx).is_some() {
+                return false;
+            }
             self.input_all(vec![input], tx);
         }
         false

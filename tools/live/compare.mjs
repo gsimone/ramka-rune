@@ -282,7 +282,10 @@ export function compareOne(rec, portIn, lane) {
   const live = rec.frames.filter((f) => f.t != null).map((f) => (f.raf != null ? { ...f, t: f.raf } : f));
   const header = portIn[0] && portIn[0].lane ? portIn.shift() : {};
   let portRaw = portIn;
-  if (header.lane === 'web' && header.origin_perf != null) {
+  if (header.lane === 'web' && header.origin_perf != null && portIn.some((f) => f.raf != null)) {
+    // Frame-stamped trace: the record's rAF time is its frame time.
+    portRaw = portIn.filter((f) => f.raf != null).map((f) => ({ ...f, t: Math.round((f.raf - header.origin_perf) * 100) / 100 }));
+  } else if (header.lane === 'web' && header.origin_perf != null) {
     const offs = portIn.filter((f) => f.perf != null && f.now != null).map((f) => f.perf - f.now).sort((a, b) => a - b);
     if (offs.length) {
       const off = offs[offs.length >> 1];

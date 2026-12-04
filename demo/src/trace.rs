@@ -68,11 +68,11 @@ pub fn probe() -> String {
 
 /// Called by `app::poll` after the lightbox and the skin polled: append this frame's record when enabled and
 /// refresh the probe.
-pub fn on_poll(s: &DemoApp, now_s: f64, tx: &mut Tx) {
+pub fn on_poll(s: &DemoApp, _now_s: f64, tx: &mut Tx) {
     let on = BUF.with(|b| {
         let mut b = b.borrow_mut();
         if b.on {
-            let rec = trace_record(s, now_s * 1000.0, tx);
+            let rec = trace_record(s, s.lb.now_ms(), tx);
             b.lines.push(rec);
         }
         b.probe = probe_json(s);
@@ -266,6 +266,13 @@ pub fn trace_record(s: &DemoApp, now_ms: f64, tx: &Tx) -> String {
     let mut o = Obj::new();
     o.num("now", now_ms);
     o.opt("perf", perf_now());
+    // Web: the frame time this record shows (performance clock) and whether the poll ran inside a frame (a
+    // poll in a discrete input task between frames is not presented; its result shows in the next frame).
+    let (raf, in_frame) = s.lb.frame_stamp();
+    if let Some(raf) = raf {
+        o.num("raf", raf);
+        o.bool("in_frame", in_frame);
+    }
     if let Some((kind, t, at)) = s.lb.input_probe {
         o.raw("input", &format!("[\"{kind}\",{t:.2},{at:.2}]"));
     }
@@ -378,10 +385,13 @@ pub fn trace_record(s: &DemoApp, now_ms: f64, tx: &Tx) -> String {
     o.opt("trigger_opacity", hidden.map(|h| v.triggers[h].opacity));
     // While the ghost shows, Rune's focus still sits on the ghost's Content; the core has unmounted the
     // overlay, so keys reach nothing: the equivalent of ramka.dev's `body` focus between commit and return.
-    let focus = if ghost {
+    // After the ghost, Rune's focus may still name the removed overlay for a frame before the return lands: a
+    // DOM focus on a removed element is `body` too.
+    let focus = focus_name(tx.focused());
+    let focus = if ghost || (!v.mounted && !focus.starts_with("trigger-") && focus != "body") {
         "body".to_string()
     } else {
-        focus_name(tx.focused())
+        focus
     };
     o.bool("focus_visible", focus != "body" && tx.focus_visible());
     o.str("focus", Some(&focus));

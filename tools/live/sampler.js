@@ -212,7 +212,9 @@
   const evOpts = { capture: true, passive: true };
   function onEvent(e) {
     if (!running) return;
-    const r = { t: r4(e.timeStamp), type: e.type, target: describe(e.target) };
+    // `pt`: when the page handled it (performance.now()); `tl`: the document timeline then (the last frame's
+    // time between frames, the frame's own inside one) — which frame an input reached.
+    const r = { t: r4(e.timeStamp), pt: r4(performance.now()), tl: document.timeline.currentTime == null ? null : r4(document.timeline.currentTime), type: e.type, target: describe(e.target) };
     if (e.type === 'wheel') {
       Object.assign(r, { dx: e.deltaX, dy: e.deltaY, mode: e.deltaMode, ctrl: e.ctrlKey, meta: e.metaKey, x: e.clientX, y: e.clientY });
     } else if (e.type.startsWith('touch')) {

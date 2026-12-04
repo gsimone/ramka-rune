@@ -186,7 +186,11 @@ async function runOne(browser, base, id, rep = null) {
   // mouse to the wheel position first (ramka.dev ignores the move: wheels carry clientX/Y).
   let mouseAt = touch ? null : [sc.park_mouse?.[0] ?? 2, sc.park_mouse?.[1] ?? 2];
   for (const st0 of steps) {
-    const st = st0;
+    // Under device-metrics emulation at DPR ≠ 1, Chromium reports CDP wheel deltas to the DOM divided by the DPR
+    // while its compositor scrolls the full CDP delta (ramka.dev, DPR 2: DOM deltaX −23.4, carousel −46.8 per
+    // event). The port scrolls from the DOM delta, so it gets the delta ramka.dev's compositor applied (as on a
+    // real display, where the two agree). Ctrl wheels go to ramka's JS (DOM delta) and stay as recorded.
+    const st = st0.wheel && !st0.wheel.ctrl && (sc.dpr ?? 1) !== 1 ? { ...st0, wheel: { ...st0.wheel, dx: (st0.wheel.dx ?? 0) * sc.dpr, dy: (st0.wheel.dy ?? 0) * sc.dpr } } : st0;
     if (st.mouse) mouseAt = [st.mouse.x ?? mouseAt?.[0], st.mouse.y ?? mouseAt?.[1]];
     if (st.hover) mouseAt = st.hover;
     if (st.wheel && (!mouseAt || mouseAt[0] !== st.wheel.x || mouseAt[1] !== st.wheel.y)) {
@@ -211,10 +215,16 @@ async function runOne(browser, base, id, rep = null) {
   const first = events.find((e) => INPUT.test(e.type));
   const origin = first ? first.t : null;
   const recs = trace.split('\n').filter(Boolean).map((l) => JSON.parse(l));
-  // One record per perf stamp (Rune may poll more than once per rAF): keep the last.
-  const byPerf = new Map();
-  for (const r of recs) byPerf.set(r.perf, r);
-  const frames = [...byPerf.values()].map((r) => ({ ...r, t: origin == null ? null : Math.round((r.perf - origin) * 100) / 100 }));
+  // One record per frame: the port stamps each record with its frame time (`raf`, the rAF timestamp the core
+  // ran at) and whether the poll ran inside a frame; polls in a discrete input task between frames are not
+  // presented. Rune may poll more than once per frame: keep the last. (Older builds: one per perf stamp.)
+  const byFrame = new Map();
+  for (const r of recs) {
+    if (r.raf != null) {
+      if (r.in_frame !== false) byFrame.set(r.raf, r);
+    } else byFrame.set(r.perf, r);
+  }
+  const frames = [...byFrame.values()].map((r) => ({ ...r, t: origin == null ? null : Math.round(((r.raf ?? r.perf) - origin) * 100) / 100 }));
   const firstRaf = origin == null ? null : rafs.filter((t) => t != null && t >= origin).sort((a, b) => a - b)[0];
   const header = { lane: 'web', id, dpr: sc.dpr, remap, origin_perf: origin, phase_wanted: phase, clock: lock.map, phase: firstRaf == null ? null : Math.round((firstRaf - origin) * 100) / 100, events: events.filter((e) => INPUT.test(e.type)).map((e) => ({ ...e, t: origin == null ? e.t : Math.round((e.t - origin) * 100) / 100 })), console_errors: logs.slice(0, 5) };
   fs.mkdirSync(RUN_DIR, { recursive: true });

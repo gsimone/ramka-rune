@@ -479,6 +479,7 @@ impl Skin {
         prefs: &mut Prefs,
         reduced_motion: bool,
         ghost: Vec<GhostMedia>,
+        now_ms: f64,
         tx: &mut Tx,
     ) {
         let next = match prefs.slides_layout {
@@ -494,13 +495,12 @@ impl Skin {
             None
         } else {
             Some(Crossfade {
-                start_ms: tx.clock() * 1000.0,
+                start_ms: now_ms,
                 ghost,
             })
         };
         // The remounted dock and strip fade in again (UI-620/701; the demo CSS has no reduced-motion override).
-        let now = tx.clock() * 1000.0;
-        self.dock_mount = Transition::mount(1.0, &chrome_mount(), now);
+        self.dock_mount = Transition::mount(1.0, &chrome_mount(), now_ms);
         self.strip = Transition::new(0.0);
         if self.crossfade.is_some() {
             tx.wake_after(std::time::Duration::ZERO);
@@ -1138,7 +1138,7 @@ mod tests {
         poll(&mut skin, 0.0, &view);
         assert_eq!(prefs.slides_layout, SlidesLayout::Snug, "default snug");
 
-        skin.toggle_layout(&mut prefs, false, Vec::new(), &mut Tx::default());
+        skin.toggle_layout(&mut prefs, false, Vec::new(), 0.0, &mut Tx::default());
         assert_eq!(skin.slides_layout(), SlidesLayout::Bleed);
         assert_eq!(prefs.slides_layout.as_str(), "bleed");
         let start = skin.layout_crossfade().expect("crossfade starts");
@@ -1153,13 +1153,19 @@ mod tests {
         poll(&mut skin, 250.0, &view);
         assert_eq!(skin.layout_crossfade(), None, "250 ms");
 
-        skin.toggle_layout(&mut prefs, false, Vec::new(), &mut Tx::default());
+        skin.toggle_layout(&mut prefs, false, Vec::new(), 0.0, &mut Tx::default());
         assert_eq!(skin.slides_layout(), SlidesLayout::Snug);
         assert_eq!(prefs.slides_layout.as_str(), "snug");
 
         let mut reduced = Skin::default();
         let mut reduced_prefs = Prefs::default();
-        reduced.toggle_layout(&mut reduced_prefs, true, Vec::new(), &mut Tx::default());
+        reduced.toggle_layout(
+            &mut reduced_prefs,
+            true,
+            Vec::new(),
+            0.0,
+            &mut Tx::default(),
+        );
         assert_eq!(
             reduced.layout_crossfade(),
             None,

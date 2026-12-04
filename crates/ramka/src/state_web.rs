@@ -1,0 +1,374 @@
+//! Web input timing (wasm only, I-RAWINPUT). The core runs on the **frame time** (`document.timeline`, the rAF
+//! timestamp) instead of Rune's poll time, and pointer, wheel and semantic inputs reach it in the same order
+//! relative to its frames as in the headless lane: an input of time `t` is applied after the first core frame
+//! whose time is ≥ `t` (keyboard activations: ≥ `t − 3 ms`), at that frame's time. Every coalesced DOM pointer
+//! sample is fed with its own position and timestamp (Chrome's compositor sees each device move; Rune merges
+//! them per frame).
+
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::time::Duration;
+
+use ramka_core::{Action, Input, Point, PointerKind};
+use rune::{Drag, Phase, Tx};
+
+use super::LightboxState;
+use crate::raw_web::{RawPhase, RawPointer, RawTap, RawWheel};
+
+fn at_rune(d: &Drag) -> Point {
+    let [x, y] = d.window_point();
+    Point::new(f64::from(x), f64::from(y))
+}
+
+/// How far past a frame's time a keyboard activation still counts as that frame's input (the headless lane's
+/// `FRAME_CALLBACK_SLACK_MS`).
+const KEY_SLACK_MS: f64 = 3.0;
+
+pub(super) enum Deferred {
+    Pointer {
+        phase: Phase,
+        cancelled: bool,
+        p: Point,
+        kind: PointerKind,
+    },
+    Wheel(RawWheel),
+    Action(Action),
+    /// A key: applied like the other inputs; its handler answers from a dry run on a copy of the core.
+    Input(Input),
+}
+
+pub(super) struct Pending {
+    /// Event time (lightbox ms).
+    t: f64,
+    slack: f64,
+    item: Deferred,
+}
+
+#[derive(Default)]
+pub(super) struct WebClock {
+    pub(super) raw: Option<Rc<RefCell<RawTap>>>,
+    pending: Vec<Pending>,
+    /// Lightbox ms of the last core frame and of the one before it.
+    pub(super) framed: Option<f64>,
+    pub(super) framed_prev: Option<f64>,
+    /// The current poll runs inside a frame (not in a discrete input task between frames).
+    pub(super) in_frame: bool,
+    /// The current poll's frame time on the performance clock.
+    pub(super) raf: Option<f64>,
+    /// Pointer id of the drag Rune routed to Content.
+    drag_id: Option<i32>,
+}
+
+impl LightboxState {
+    fn adapter_last(&self) -> Option<Point> {
+        self.adapter.last_point()
+    }
+
+    /// Install the tap, fix the clock offset and read the frame time: `(lightbox ms, inside a frame)`.
+    pub(super) fn web_frame(&mut self, rune_ms: f64) -> (f64, bool) {
+        if self.web.raw.is_none() {
+            self.web.raw = crate::raw_web::install();
+            if let (Some(raw), Some(w)) = (&self.web.raw, &self.waker) {
+                raw.borrow_mut().waker = Some(w.clone());
+            }
+        }
+        let Some(raw) = self.web.raw.clone() else {
+            self.web.in_frame = true;
+            self.web.raf = None;
+            return (rune_ms, true);
+        };
+        raw.borrow_mut().fix_offset(rune_ms);
+        let raw = raw.borrow();
+        let (Some(t), Some(off)) = (crate::raw_web::timeline_now(), raw.off) else {
+            self.web.in_frame = true;
+            self.web.raf = None;
+            return (rune_ms, true);
+        };
+        let in_frame = raw.discrete_now().is_none();
+        self.web.in_frame = in_frame;
+        self.web.raf = Some(t);
+        let mut now = t - off;
+        if let Some(f) = self.web.framed {
+            now = now.max(f);
+        }
+        (now, in_frame)
+    }
+
+    /// The lightbox time an input handler runs at: the current frame time (between frames: the last one's).
+    pub(super) fn web_handler_now(&self, tx: &Tx) -> f64 {
+        let off = self.web.raw.as_ref().and_then(|r| r.borrow().off);
+        let t = crate::raw_web::timeline_now()
+            .zip(off)
+            .map(|(t, off)| t - off);
+        let now = t.unwrap_or(tx.clock() * 1000.0);
+        self.web.framed.map_or(now, |f| now.max(f))
+    }
+
+    /// `LightboxState::input_now` on the web: the frame time if the input's time is not past it, else the next
+    /// frame's.
+    pub(super) fn web_input_now(&self, tx: &Tx) -> f64 {
+        let now = self.web_handler_now(tx);
+        let (t, slack) = self.web_event_time(tx);
+        if t - slack > now {
+            now + 1000.0 / 60.0
+        } else {
+            now
+        }
+    }
+
+    /// Performance-clock ms of `perf` on the lightbox clock.
+    pub(super) fn web_ms(&self, perf: f64) -> Option<f64> {
+        self.web.raw.as_ref()?.borrow().ms(perf)
+    }
+
+    /// `(event time, slack)` of the input whose handler runs now: the discrete event's own time inside its task,
+    /// else the frame time.
+    fn web_event_time(&self, tx: &Tx) -> (f64, f64) {
+        let now = self.web_handler_now(tx);
+        let d = self
+            .web
+            .raw
+            .as_ref()
+            .and_then(|r| r.borrow().discrete_now());
+        match d.and_then(|d| Some((self.web_ms(d.time_stamp)?, d.key))) {
+            Some((t, key)) => (t, if key { KEY_SLACK_MS } else { 0.0 }),
+            None => (now, 0.0),
+        }
+    }
+
+    /// Queue a semantic activation at its event time (applied after the next core frame unless one already
+    /// passed it). True when the web path took it.
+    pub(super) fn web_dispatch(&mut self, action: Action, tx: &mut Tx) -> bool {
+        if self.web.raw.is_none() {
+            return false;
+        }
+        let (t, slack) = self.web_event_time(tx);
+        self.web.pending.push(Pending {
+            t,
+            slack,
+            item: Deferred::Action(action),
+        });
+        self.web_deliver(tx);
+        true
+    }
+
+    /// A key input on the web: queued like the other inputs (applied after the core frame its time reaches,
+    /// with the 3 ms key slack), so a key that lands before the frame's rAF ran shows one frame later, as in the
+    /// headless lane. Rune needs the `preventDefault` answer now: a dry run on a copy of the core gives it.
+    pub(super) fn web_key(&mut self, input: Input, tx: &mut Tx) -> Option<ramka_core::Consumed> {
+        self.web.raw.as_ref()?;
+        let now = self.web_handler_now(tx);
+        let (t, slack) = self.web_event_time(tx);
+        let consumed = self.core.clone()?.input(input, now);
+        self.web.pending.push(Pending {
+            t,
+            slack: slack.max(KEY_SLACK_MS),
+            item: Deferred::Input(input),
+        });
+        self.web_deliver(tx);
+        Some(consumed)
+    }
+
+    /// Content's drag on the web: the raw samples of the routed pointer (all coalesced moves, their own times),
+    /// queued for the core. False when there is no raw tap (Rune's merged event is used then).
+    pub(super) fn web_drag(&mut self, d: &Drag, tx: &mut Tx) -> bool {
+        let Some(raw) = self.web.raw.clone() else {
+            return false;
+        };
+        // CSS px → Rune logical px (the canvas is whole device pixels: 412.19 logical at DPR 2.625).
+        let scale = self
+            .sent_measurements
+            .as_ref()
+            .map(|m| m.viewport.width)
+            .zip(
+                web_sys::window()
+                    .and_then(|w| w.inner_width().ok())
+                    .and_then(|w| w.as_f64()),
+            )
+            .filter(|(_, css)| *css > 0.0)
+            .map_or(1.0, |(rune, css)| rune / css);
+        let at = |r: &RawPointer| Point::new(r.x * scale, r.y * scale);
+        let fallback_t = self.web_handler_now(tx);
+        let mut samples: Vec<(Phase, bool, Point, PointerKind, f64)> = Vec::new();
+        match d.phase {
+            Phase::Down => {
+                let Some(down) = raw.borrow_mut().take_down() else {
+                    return false;
+                };
+                self.web.drag_id = Some(down.id);
+                let t = self.web_ms(down.time_stamp).unwrap_or(fallback_t);
+                samples.push((Phase::Down, false, at(&down), down.kind, t));
+            }
+            Phase::Move | Phase::Up => {
+                let Some(id) = self.web.drag_id else {
+                    return false;
+                };
+                // Every DOM sample queued so far; a Rune move with none left (Rune splits or repeats the DOM
+                // moves; the zero-travel move before a lift) adds nothing.
+                let mut taken = if d.phase == Phase::Move {
+                    raw.borrow_mut().take_moves(id)
+                } else {
+                    raw.borrow_mut()
+                        .take_until(id, &[RawPhase::Up, RawPhase::Cancel])
+                };
+                let end = if d.phase == Phase::Up {
+                    taken.pop_if(|e| matches!(e.phase, RawPhase::Up | RawPhase::Cancel))
+                } else {
+                    None
+                };
+                for r in &taken {
+                    let t = self.web_ms(r.time_stamp).unwrap_or(fallback_t);
+                    samples.push((Phase::Move, false, at(r), r.kind, t));
+                }
+                if d.phase == Phase::Up {
+                    let t = end
+                        .and_then(|e| self.web_ms(e.time_stamp))
+                        .unwrap_or(fallback_t);
+                    // The lift point is the last moved point (a DOM pointerup reports it too).
+                    let p = taken
+                        .last()
+                        .or(end.as_ref())
+                        .map_or_else(|| self.adapter_last().unwrap_or_else(|| at_rune(d)), at);
+                    samples.push((Phase::Up, d.cancelled(), p, PointerKind::Mouse, t));
+                    self.web.drag_id = None;
+                }
+            }
+        }
+        for (phase, cancelled, p, kind, t) in samples {
+            self.web.pending.push(Pending {
+                t,
+                slack: 0.0,
+                item: Deferred::Pointer {
+                    phase,
+                    cancelled,
+                    p,
+                    kind,
+                },
+            });
+        }
+        self.web_deliver(tx);
+        true
+    }
+
+    /// The raw wheel path: DOM wheels over Content, queued at their dispatch time (Rune's web host delivers them
+    /// one or two frames later; `wheel` then skips them). Ctrl (pinch) and Shift wheels keep Rune's path.
+    pub(super) fn web_take_wheels(&mut self) {
+        let Some(raw) = self.web.raw.clone() else {
+            return;
+        };
+        let wheels = std::mem::take(&mut raw.borrow_mut().wheels);
+        if !self.view().mounted {
+            return;
+        }
+        let content = self.sent_measurements.as_ref().and_then(|m| m.content);
+        for w in wheels {
+            if w.ctrl || w.shift {
+                continue;
+            }
+            let inside = content.is_some_and(|r| {
+                w.x >= r.left && w.x <= r.left + r.width && w.y >= r.top && w.y <= r.top + r.height
+            });
+            if !inside || (w.dx == 0.0 && w.dy == 0.0) {
+                continue;
+            }
+            self.raw_wheel_path = true;
+            let Some(t) = self.web_ms(w.time_stamp) else {
+                continue;
+            };
+            self.web.pending.push(Pending {
+                t,
+                slack: 0.0,
+                item: Deferred::Wheel(w),
+            });
+        }
+    }
+
+    /// Apply every queued input whose time a core frame has reached, at that frame's time. Inside a frame whose
+    /// core frame already ran, only inputs the previous core frame reached: the rest would show in this frame,
+    /// one frame before the headless lane shows them.
+    pub(super) fn web_deliver(&mut self, tx: &mut Tx) {
+        if self.web.pending.is_empty() {
+            return;
+        }
+        let in_frame = self
+            .web
+            .raw
+            .as_ref()
+            .is_none_or(|r| r.borrow().discrete_now().is_none());
+        let frame_now = self.web_handler_now(tx);
+        let bound = crate::input::delivery_bound(
+            self.web.framed,
+            self.web.framed_prev,
+            in_frame,
+            frame_now,
+        );
+        let due = |p: &Pending| bound.is_none_or(|f| p.t - p.slack <= f);
+        let n = self.web.pending.iter().take_while(|p| due(p)).count();
+        if n > 0 {
+            let items: Vec<Pending> = self.web.pending.drain(..n).collect();
+            let now = self.web.framed.unwrap_or(frame_now);
+            for p in items {
+                self.web_apply(p, now);
+            }
+            self.flush(tx);
+        }
+        // An input may start an animation after this frame's core frame already ran; queued input needs a frame.
+        tx.wake_after(Duration::ZERO);
+    }
+
+    fn web_apply(&mut self, p: Pending, now: f64) {
+        let t = p.t.min(now);
+        match p.item {
+            Deferred::Input(mut ev) => {
+                // The key's own time, at most the frame it is applied at (the headless replay's rule).
+                if let Input::KeyDown(k) | Input::KeyUp(k) = &mut ev {
+                    k.t = t;
+                }
+                if let Some(core) = self.core.as_mut() {
+                    let _ = core.input(ev, now);
+                }
+            }
+            Deferred::Action(a) => {
+                if let Some(core) = self.core.as_mut() {
+                    core.action(a, now);
+                }
+            }
+            Deferred::Pointer {
+                phase,
+                cancelled,
+                p: point,
+                kind,
+            } => {
+                self.input_probe = Some(("drag", t, now));
+                let mut adapter = std::mem::take(&mut self.adapter);
+                let inputs = adapter.on_pointer(phase, cancelled, point, kind, t, &self.hit_fn());
+                self.adapter = adapter;
+                if let Some(core) = self.core.as_mut() {
+                    for ev in inputs {
+                        let _ = core.input(ev, now);
+                    }
+                }
+            }
+            Deferred::Wheel(w) => {
+                let point = Point::new(w.x, w.y);
+                self.input_probe = Some(("wheel", t, now));
+                let input = Input::Wheel(ramka_core::WheelInput {
+                    delta_x: w.dx,
+                    delta_y: w.dy,
+                    delta_mode: 0,
+                    ctrl: false,
+                    meta: w.meta,
+                    phase: ramka_core::ScrollPhase::Unknown,
+                    precise: w.precise,
+                    x: point.x,
+                    y: point.y,
+                    t,
+                    target: self.hit_target(point),
+                });
+                if let Some(core) = self.core.as_mut() {
+                    let _ = core.input(input, now);
+                }
+            }
+        }
+    }
+}

@@ -316,3 +316,24 @@ fn ui_100_key_mapping() {
     assert!(k.shift && !k.ctrl && !k.handled);
     assert_eq!((k.t, k.focus), (12.0, FocusTarget::Content));
 }
+
+#[test]
+fn web_delivery_bound_waits_for_the_next_frame_inside_a_framed_frame() {
+    use crate::input::delivery_bound;
+    // Before this frame's core frame: inputs the last core frame reached.
+    assert_eq!(
+        delivery_bound(Some(100.0), Some(83.3), true, 116.7),
+        Some(100.0)
+    );
+    // After it, in the same frame: only the previous one (an input applied now must not show in this frame).
+    assert_eq!(
+        delivery_bound(Some(116.7), Some(100.0), true, 116.7),
+        Some(100.0)
+    );
+    // Between frames (a discrete input task): the last core frame.
+    assert_eq!(
+        delivery_bound(Some(116.7), Some(100.0), false, 116.7),
+        Some(116.7)
+    );
+    assert_eq!(delivery_bound(None, None, true, 5.0), None);
+}

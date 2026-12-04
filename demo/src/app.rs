@@ -96,7 +96,8 @@ pub fn view(s: &DemoApp, cx: &mut Cx<DemoApp>) -> El {
 /// ICR D-SKIN-4: the skin must see this frame's published view).
 pub fn poll(s: &mut DemoApp, now: f64, tx: &mut Tx) -> bool {
     let lb = s.lb.poll(now, tx);
-    let skin = s.skin.poll(now, &s.lb, tx);
+    // The skin steps on the lightbox's frame time (web: the frame's rAF time, not Rune's poll time).
+    let skin = s.skin.poll(s.lb.now_ms() / 1000.0, &s.lb, tx);
     crate::trace::on_poll(s, now, tx);
     // AT-L16: the pending destination image "decodes" at its deadline (the real media would fire
     // `load`); the view rebuild then registers the decoded image with the core.

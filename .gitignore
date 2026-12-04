@@ -8,3 +8,4 @@ node_modules/
 tools/live/report/runs/
 tools/live/report/pixels/*.png
 tools/live/recordings/repeats/
+tools/live/recordings/probes/

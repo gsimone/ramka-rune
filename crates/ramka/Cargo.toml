@@ -16,7 +16,7 @@ js-sys.workspace = true
 web-sys = { workspace = true, features = [
     "Window", "Navigator", "Document", "Element", "HtmlElement", "HtmlCanvasElement", "EventTarget",
     "AddEventListenerOptions", "Event", "PointerEvent", "MouseEvent", "WheelEvent", "TouchEvent",
-    "TouchList", "Touch", "Performance", "MediaQueryList",
+    "TouchList", "Touch", "Performance", "MediaQueryList", "AnimationTimeline", "DocumentTimeline",
 ] }
 
 [lints]

@@ -67,6 +67,22 @@ pub fn pointer_kind(tx: &rune::Tx) -> PointerKind {
     }
 }
 
+/// Web input timing: the latest core frame time a queued input may be applied after (`None` = no core frame
+/// yet: apply at once). Inside a frame whose core frame already ran (`framed ≥ frame_now`), only the previous
+/// core frame counts, so an input applied now does not show in this frame (the headless lane applies an input
+/// after the first core frame its time reaches, and shows it in the next one).
+pub fn delivery_bound(
+    framed: Option<Ms>,
+    framed_prev: Option<Ms>,
+    in_frame: bool,
+    frame_now: Ms,
+) -> Option<Ms> {
+    match framed {
+        Some(f) if in_frame && f >= frame_now => framed_prev,
+        f => f,
+    }
+}
+
 /// The synthetic two-pointer touch pinch (S2).
 #[derive(Clone, Copy, Debug, Default)]
 struct Pinch {
@@ -142,9 +158,27 @@ impl InputAdapter {
     ) -> Vec<Input> {
         let [wx, wy] = d.window_point();
         let p = Point::new(f64::from(wx), f64::from(wy));
+        self.on_pointer(d.phase, d.cancelled(), p, kind, t, hit)
+    }
+
+    /// The last delivered point of the current drag.
+    pub fn last_point(&self) -> Option<Point> {
+        self.last
+    }
+
+    /// One drag phase at window point `p` (the web lane feeds every coalesced DOM sample through this).
+    pub fn on_pointer(
+        &mut self,
+        phase: Phase,
+        cancelled: bool,
+        p: Point,
+        kind: PointerKind,
+        t: Ms,
+        hit: &dyn Fn(Point) -> HitTarget,
+    ) -> Vec<Input> {
         let target = hit(p);
         let mut out = Vec::new();
-        match d.phase {
+        match phase {
             Phase::Down => {
                 self.kind = kind;
                 self.last = Some(p);
@@ -167,7 +201,7 @@ impl InputAdapter {
             Phase::Up => {
                 self.last = None;
                 self.lift = Some(p);
-                if d.cancelled() {
+                if cancelled {
                     out.push(pointer(PointerPhase::Cancel, 1, self.kind, p, t, target));
                     if self.kind == PointerKind::Touch {
                         out.push(touch(TouchPhase::Cancel, 0, p, t, target));

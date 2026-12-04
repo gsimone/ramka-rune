@@ -20,5 +20,6 @@ cargo check --workspace --all-targets
 
 echo "== check wasm32"
 cargo check -p ramka-core -p ramka -p ramka-demo --target wasm32-unknown-unknown
+cargo clippy -p ramka -p ramka-demo --target wasm32-unknown-unknown -- -D warnings
 
 echo "check.sh: OK"

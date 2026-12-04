@@ -405,7 +405,8 @@ fn activate_layout(s: &mut DemoApp, tx: &mut Tx) {
     // ICR D-CHROME-4: the skin flips, persists and starts the UI-710 crossfade.
     let reduced = s.lb.published_pass().env.reduced_motion;
     let ghost = crate::gallery::viewer::ghost_frame(s);
-    s.skin.toggle_layout(&mut s.prefs, reduced, ghost, tx);
+    let now = s.lb.input_now(tx);
+    s.skin.toggle_layout(&mut s.prefs, reduced, ghost, now, tx);
 }
 
 /// UI-617: Base UI's tooltip look on Rune's help overlay.

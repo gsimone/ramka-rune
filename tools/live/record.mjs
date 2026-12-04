@@ -817,11 +817,14 @@ async function main() {
   // --spread n: n more recordings per scenario for ramka.dev's own run-to-run spread, each locked to the
   // reference recording's frame phase → recordings/repeats/<id>.<k>.json (git-ignored; compare.mjs --live-spread).
   const spread = Number(opt('spread', '0'));
+  // --out <dir> [--repeat n]: probe recordings, locked to the reference's phase → recordings/<dir>/<id>.<k>.json
+  // (git-ignored); the references stay untouched.
+  const out = opt('out', null);
   try {
     for (const id of ids) {
       const sc = all.get(id);
       const refFile = path.join(REC_DIR, id + '.json');
-      const lock = spread && fs.existsSync(refFile) ? recPhase(JSON.parse(fs.readFileSync(refFile, 'utf8'))) : null;
+      const lock = (spread || out) && fs.existsSync(refFile) ? recPhase(JSON.parse(fs.readFileSync(refFile, 'utf8'))) : null;
       for (let rep = 0; rep < (spread || reps); rep++) {
         const t = Date.now();
         let rec;
@@ -831,10 +834,10 @@ async function main() {
           console.error(id, 'FAILED', e.message);
           continue;
         }
-        const name = spread ? path.join('repeats', id + '.' + rep) : reps > 1 ? id + '.' + rep : id;
-        fs.mkdirSync(path.join(REC_DIR, 'repeats'), { recursive: true });
+        const name = out ? path.join(out, id + '.' + rep) : spread ? path.join('repeats', id + '.' + rep) : reps > 1 ? id + '.' + rep : id;
+        fs.mkdirSync(path.dirname(path.join(REC_DIR, name)), { recursive: true });
         fs.writeFileSync(path.join(REC_DIR, name + '.json'), JSON.stringify(rec));
-        if (!spread) fs.writeFileSync(path.join(REC_DIR, name + '.jsonl'), rec.frames.map((f) => JSON.stringify(f)).join('\n') + '\n');
+        if (!spread && !out) fs.writeFileSync(path.join(REC_DIR, name + '.jsonl'), rec.frames.map((f) => JSON.stringify(f)).join('\n') + '\n');
         const a = analyse(rec);
         console.log(name, (Date.now() - t) + 'ms', 'frames', rec.frames.length, 'idx', JSON.stringify(a.index_sequence), 'pos', a.pos_from, '→', a.pos_to);
       }
