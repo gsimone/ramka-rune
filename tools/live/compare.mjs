@@ -139,7 +139,15 @@ const asArr = (v) => (v == null ? null : Array.isArray(v) ? v : [v]);
 
 /** Port value at time t: linear interpolation between the bracketing port frames (hold at the ends). */
 function sampler(port, fn) {
-  const pts = port.filter((f) => f.t != null).map((f) => [f.t, asArr(fn(f))]);
+  // One value per port frame: the last poll record of a frame time is the state that frame presents (the
+  // earlier polls of the same frame run before its input and its scroll/animation steps).
+  const pts = [];
+  for (const f of port) {
+    if (f.t == null) continue;
+    const v = [f.t, asArr(fn(f))];
+    if (pts.length && pts[pts.length - 1][0] === f.t) pts[pts.length - 1] = v;
+    else pts.push(v);
+  }
   return (t) => {
     let lo = -1;
     let a = 0;
@@ -163,7 +171,7 @@ function sampler(port, fn) {
 
 function nearest(port, t) {
   let best = null;
-  for (const f of port) if (f.t != null && f.t <= t + 1 && (!best || f.t > best.t)) best = f;
+  for (const f of port) if (f.t != null && f.t <= t + 1 && (!best || f.t >= best.t)) best = f;
   return best;
 }
 

@@ -15,15 +15,33 @@ pub enum Projection {
     /// Chromium: `D = scalar × first inertial delta`, first delta ≈ `v × frame_ms / 1000`.
     ChromiumFling { scalar: f64, frame_ms: f64 },
     /// Chrome 159 desktop (LIVE-MEASUREMENTS §1.5 step 4): native Aura `ui::FlingCurve`
-    /// `p(t) = α·e^(−γt) − β·t − α` (t in s) for `native_ms`, starting `start_delay_ms` after touchend, then the
-    /// snap curve from the reached position. `D(v)` is the native phase's displacement.
+    /// `p(t) = α·e^(−γt) − β·t − α` (t in s) progressed once per frame (the update generated at the previous
+    /// frame's time is applied in the next one), curve time 0 at `t_last − origin_interval_frac·Δ` (the last
+    /// touchmove and its interval to the one before). The `cc::SnapFlingController` takes over at update
+    /// `snap_update` (`snap_update_long` when the first update spans more than `long_first_ms` of curve time),
+    /// from the position the earlier updates reached, toward the first snap beyond it. `D(v)` (provisional
+    /// target only) is the displacement over `provisional_ms`.
     ChromiumNativeThenSnap {
         alpha: f64,
         beta: f64,
         gamma: f64,
-        start_delay_ms: f64,
-        native_ms: f64,
+        origin_interval_frac: f64,
+        long_first_ms: f64,
+        snap_update: u32,
+        snap_update_long: u32,
+        provisional_ms: f64,
     },
+}
+
+/// Release velocity estimator (GES-153 step 1).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum VelocityEstimator {
+    /// Slope between the first and last finger sample of the last 100 ms before the release.
+    #[default]
+    Window100,
+    /// Chromium `ui::VelocityTracker` LSQ2: unweighted degree-2 least squares over the samples within 100 ms of
+    /// the newest (≤ 20), history cleared by a 40 ms gap between moves or an 80 ms gap before the lift.
+    Lsq2,
 }
 
 /// `scroll-snap-stop: always` limit (GES-153 step 3).
@@ -105,6 +123,10 @@ pub struct ProfileParams {
     /// Pixels per wheel line (GES-161: 40).
     pub line_px: f64,
     pub wheel_snap: WheelSnap,
+    pub velocity: VelocityEstimator,
+    /// A touch that has not started scrolling stops a running snap animation (WebKit, GES-155). Chromium: only
+    /// its scroll begin does; a stationary touch cancels the native fling phase only (the content then snaps).
+    pub touch_stops_snap: bool,
 }
 
 /// Parameters for a profile (GES-151…154 values).
@@ -136,19 +158,26 @@ pub fn profile(p: ScrollProfile) -> ProfileParams {
             line_px: 40.0,
             // GES-156 WebKit: nearest, limited to `i0 ± 1` by the stop rule. VERIFY-LIVE
             wheel_snap: WheelSnap::Nearest,
+            velocity: VelocityEstimator::Window100,
+            // GES-155. VERIFY-LIVE
+            touch_stops_snap: true,
         },
         ScrollProfile::Chromium => ProfileParams {
             // LIVE-MEASUREMENTS §1.2: 15 px, subtracted (no jump).
             touch_slop: 15.0,
             // LIVE-MEASUREMENTS §1.3: hard clamp.
             rubber_band: false,
-            // LIVE-MEASUREMENTS §1.5 step 4: 50 ms Aura fling starting 15 ms after touchend.
+            // LIVE-MEASUREMENTS §1.5 step 4 (fling start refit, tools/live/fit/fling-fit.mjs): Aura curve from
+            // `t_last − 0.6·Δ`, snap curve on the 4th update (2nd when the first spans > 24 ms).
             projection: Projection::ChromiumNativeThenSnap {
                 alpha: -5707.62,
                 beta: 172.0,
                 gamma: 3.7,
-                start_delay_ms: 15.0,
-                native_ms: 50.0,
+                origin_interval_frac: 0.6,
+                long_first_ms: 24.0,
+                snap_update: 4,
+                snap_update_long: 2,
+                provisional_ms: 55.0,
             },
             // LIVE-MEASUREMENTS §1.5 step 3 (43/48 recordings).
             stop_rule: StopRule::FirstBeyondLookAhead {
@@ -175,6 +204,11 @@ pub fn profile(p: ScrollProfile) -> ProfileParams {
             line_px: 40.0,
             // LIVE-MEASUREMENTS §1.7: nearest for precise deltas, directional for line wheels.
             wheel_snap: WheelSnap::DirectionalForLineDeltas,
+            // LIVE-MEASUREMENTS §1.5: `ui::VelocityTracker` default strategy.
+            velocity: VelocityEstimator::Lsq2,
+            // LIVE-MEASUREMENTS §1.6 (GES-155-interrupt-{desk,pixel}): a second touch 76 ms after a fling release
+            // leaves the snap-fling curve running to its end.
+            touch_stops_snap: false,
         },
     }
 }

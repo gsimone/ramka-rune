@@ -3,8 +3,21 @@
 //! to `≤ now_ms`; falls back to `now_ms` when `input_time()` is `None` (headless, synthetic). Owner: **I-INPUT**.
 //! Arithmetic verified by SPIKES S3 (`s3_input_clock_mapping_arithmetic_on_rune_instant`).
 
+use std::cell::Cell;
+
 use ramka_core::Ms;
 use rune::time::Instant;
+
+thread_local! {
+    static REPLAY_TIME: Cell<Option<Ms>> = const { Cell::new(None) };
+}
+
+/// Headless replays (L-COMPARE lane, acceptance harness): the lightbox-clock time of the input about to be
+/// delivered, used when Rune reports no `input_time()` (headless input has none). `None` restores the
+/// frame-clock fallback. Live hosts never set it.
+pub fn set_replay_input_time(ms: Option<Ms>) {
+    REPLAY_TIME.with(|c| c.set(ms));
+}
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct InputClock {
@@ -20,7 +33,10 @@ impl InputClock {
     /// Event timestamp on the lightbox clock.
     pub fn map(&self, input_time: Option<Instant>, now_ms: Ms) -> Ms {
         let (Some(i), Some((a, a_ms))) = (input_time, self.anchor) else {
-            return now_ms;
+            return match REPLAY_TIME.with(Cell::get) {
+                Some(t) if t <= now_ms => t,
+                _ => now_ms,
+            };
         };
         let d = if i >= a {
             i.duration_since(a).as_secs_f64() * 1000.0

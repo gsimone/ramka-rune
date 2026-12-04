@@ -232,12 +232,16 @@ pub fn replay(rec: &Value) -> Vec<String> {
     };
 
     trace::enable();
-    let t0 = lane.clock;
+    // Frame phase: the virtual 60 Hz frames land on the recording's rAF times (mod one frame), so the per-frame
+    // browser models (fling updates, snap starts) see the same input-to-frame offsets as ramka.dev did.
+    // Two frames ahead of the first input, so the trace starts before it.
+    let t0 = lane.clock - live_frame_phase(rec) / 1000.0 + 2.0 * DT;
     let duration = sc["duration_ms"].as_f64().unwrap_or(1500.0) / 1000.0;
     let steps: Vec<Value> = sc["steps_expanded"].as_array().cloned().unwrap_or_default();
     let mut next = 0;
     let mut mods = Mods::default();
     let mut presented_checks = Vec::new();
+    let mut last_touch: Vec<(u64, f32, f32)> = Vec::new();
     let mut header = serde_json::json!({
         "lane": "headless",
         "id": rec["id"],
@@ -252,8 +256,13 @@ pub fn replay(rec: &Value) -> Vec<String> {
             next += 1;
             let mounted = lane.rt.state.lb.view().mounted;
             let at = lane.clock;
+            // The step's own time (Rune's headless input carries no arrival time; the scroller's velocity and
+            // fling origin need the real event times, not the frame they are delivered in).
+            ramka::clock::set_replay_input_time(Some(
+                t0 * 1000.0 + st["t"].as_f64().unwrap_or(0.0),
+            ));
             if let Some(tch) = st.get("touch") {
-                let (x, y) = map_xy(f(tch, "x"), f(tch, "y"), mounted);
+                let (mut x, mut y) = map_xy(f(tch, "x"), f(tch, "y"), mounted);
                 let id = tch["id"].as_u64().unwrap_or(1);
                 let phase = match tch["phase"].as_str() {
                     Some("start") => TouchPhase::Started,
@@ -261,6 +270,16 @@ pub fn replay(rec: &Value) -> Vec<String> {
                     Some("end") => TouchPhase::Ended,
                     _ => TouchPhase::Cancelled,
                 };
+                // CDP `touchEnd` coordinates are not a move: Chrome's touchend reports the last moved point.
+                if matches!(phase, TouchPhase::Ended | TouchPhase::Cancelled)
+                    && let Some(&(_, lx, ly)) = last_touch.iter().find(|(i, _, _)| *i == id)
+                {
+                    (x, y) = (lx, ly);
+                }
+                last_touch.retain(|(i, _, _)| *i != id);
+                if !matches!(phase, TouchPhase::Ended | TouchPhase::Cancelled) {
+                    last_touch.push((id, x, y));
+                }
                 lane.rt.touch(id, phase, x, y, at);
             } else if let Some(m) = st.get("mouse") {
                 let (x, y) = map_xy(f(m, "x"), f(m, "y"), mounted);
@@ -319,8 +338,14 @@ pub fn replay(rec: &Value) -> Vec<String> {
             } else if st.get("gesture").is_some() || st.get("pinch").is_some() {
                 skipped.push(st.clone());
             }
+            // Dispatch this step's handlers now (a zero-length frame: the clock and the core frame do not
+            // advance), so each event sees its own time instead of the frame's last one.
+            lane.rt.frame(0.0);
+            // Its polls are not a presented frame (the next 60 Hz frame presents the result).
+            drop(trace::drain());
         }
         lane.frame();
+        ramka::clock::set_replay_input_time(None);
         // Validate trace's composed item rect against Rune's presented rect.
         let v = lane.rt.state.lb.view();
         if v.mounted
@@ -347,6 +372,23 @@ pub fn replay(rec: &Value) -> Vec<String> {
     let mut all = vec![header.to_string()];
     all.extend(out);
     all
+}
+
+/// Median rAF phase (ms in `[0, DT)`) of the recording's frames relative to its first input.
+fn live_frame_phase(rec: &Value) -> f64 {
+    let dt = DT * 1000.0;
+    let mut ph: Vec<f64> = rec["frames"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|f| f.get("raf").and_then(Value::as_f64))
+        .map(|r| r.rem_euclid(dt))
+        .collect();
+    if ph.is_empty() {
+        return 0.0;
+    }
+    ph.sort_by(f64::total_cmp);
+    ph[ph.len() / 2]
 }
 
 /// Add `t` (ms since the first input) from the record's `now`.

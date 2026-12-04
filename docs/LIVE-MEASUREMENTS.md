@@ -34,7 +34,8 @@ model evaluated at the rAF timestamp, free start offset ≤ 2 frames unless stat
 | `fling_threshold` | any non-zero release velocity flings; **150 px/s flings**, a release after a ≥ 200 ms hold (v = 0) does not | §1.5 |
 | `projection` / `stop_rule` | target = **first snap strictly beyond `p_release + v·0.055 s`** in the direction of `v` (never backwards, at most the next stop beyond that point) | §1.5 |
 | `snap_curve` (fling) | `cc::SnapFlingCurve`: ρ = **0.92** per **16 ms**, `n = ceil(−ln(1 − D(1 − 1/ρ))/ln ρ)`, first delta `D(1−ρ)/(1−ρⁿ)`, `dist(t) = min(first·(1 − ρ^(t/16+1))/(1−ρ), D)`, ends at `t ≥ min(16n, 5000)` ms or within 1 px | §1.5 |
-| native fling phase before the snap curve | Aura `FlingCurve` (α = −5707.62, β = 172, γ = 3.7) for **50 ms**, starting **15 ms** after touchend | §1.5 |
+| native fling phase before the snap curve | Aura `FlingCurve` (α = −5707.62, β = 172, γ = 3.7) progressed **once per vsync** (the update generated at the previous frame's time is shown in the next frame, none before touchend), curve time 0 at **`t_last − 0.6·Δ`** (last touchmove, Δ = its interval to the one before); the **4th update** is replaced by the snap curve (the **2nd** when the first update spans > 24 ms of curve time), which starts from the position reached, toward the first snap beyond it, its time origin the replaced update's | §1.5 (refit 2026-12-04) |
+| release velocity | `ui::VelocityTracker` **LSQ2** (degree-2 least squares over the samples within 100 ms of the newest; 40 ms move gap / 80 ms lift gap clear it) | §1.5 |
 | `release_curve` (no fling, and wheel/trackpad scroll end) | ease-in-out **cubic-bezier(0.42, 0, 0.58, 1)**, duration **`clamp(14 − |Δ|/60, 6, 12)/60 s`** (Chromium `kInverseDelta`: 200 ms for \|Δ\| ≤ 120 px, 100 ms for ≥ 480 px), target = **nearest snap** (no snap-stop) | §1.4, §1.7 |
 | `trackpad_snap_max_ms` | Chromium: same `release_curve` (≤ 200 ms); real trackpad momentum not synthesisable | §1.7 |
 | `line_px` | **not measurable** (CDP wheels are always `deltaMode 0`); keep 40 (GES-161) | §1.8 |
@@ -109,14 +110,35 @@ Recordings: `GES-V4b-flick-{300,800,2000,4000}-*`, `GES-V4s-sweep-{150…8000}-*
    2–4 frames where Chromium's fling start is jittery). The SnapFlingCurve tail itself fits to RMS **0.17–0.33 px**,
    max ≤ 0.8 px (free ratio fit = 0.918–0.922) once its start frame is fitted.
    Total settle after release: 330–830 ms (e.g. 2000 px/s Pixel: 580 ms; 4000 px/s desk two slides: 822 ms).
+
+   **Refit of the fling start (2026-12-04, `tools/live/fit/fling-fit.mjs`, 26 new `FIT-fling-*` recordings: 600 /
+   2000 / 3500 px/s × moves every 8 / 16 ms × touchend 0 / 8 / 16 / 24 ms after the last move, plus eased
+   swipes).** The first 2–4 frames after release are not jitter but the per-frame pipeline: the frame right after
+   touchend still shows the drag; then each frame shows the Aura curve at the *previous* frame's time measured from
+   `t_last − 0.6·Δ` (8 ms moves: 4.8 ms before the last move; 16 ms: 9.6 ms); the snap curve replaces the 4th
+   update (3 native frames shown) unless the first update already spans > 24 ms of curve time (a touchend ≥ 16 ms
+   after the last move), then the 2nd; it starts from the position the native updates reached, targets the first
+   snap beyond it (this is what the 55 ms look-ahead approximated) and, its time origin being the replaced
+   update's generation time, its first shown frame already carries two frames of distance. Fling frames only
+   (frames from the first native update on), Pixel + FIT recordings: median RMS **1.3 px** (40 / 58 below 3 px;
+   was 3.8 px end-to-end). Remaining misfits: releases while ramka's index change re-renders (main-thread jank in
+   the sampled frame, e.g. `GES-V4b-flick-4000-pixel`: 2 native frames), very fast 2–4-move sweeps (5000–8000
+   px/s, +11…22 px), touchend 24 ms after the last 8 ms move (bimodal), `pos-360` (Chromium nondeterministic).
+   Chromium source cross-check: `components/input/fling_controller.cc` (`start_time = last_seen_scroll_update_`,
+   updates generated at begin-frame times), `cc/input/snap_fling_controller.cc` (curve origin = the update's
+   event time, `Animate(event_time)` then the frame's own animate), `ui/events/velocity_tracker` (LSQ2 default).
+   The exact update count (the code's 0.96 decay test would hand over on the 3rd) is the recordings' value.
 5. **GES-V1 pass bar.** Per-frame tolerance "2 % of the slide step" (8.6 px at 432 px) is met by the median fling but
    not by the p90; L-COMPARE should compare against the recordings with the two-phase model and report residuals.
 
 ### 1.6 Interruption (GES-155)
 
-`GES-155-interrupt-{desk,pixel}`: a second touch 80 ms after a 2000 px/s release stops the fling on the next frame
-(position frozen while the finger is down); on lift (no motion ⇒ v = 0) it snaps to the **nearest** snap with the
-§1.4 curve (RMS 1.7 / 2.2 px with the model duration, free fit 73 / 125 ms — short distances).
+`GES-155-interrupt-{desk,pixel}`: a second, stationary touch 76 ms after a 2000 px/s release (the snap curve
+is already running) does **not** stop it: the snap-fling curve runs to its end under the finger (both recordings,
+frame by frame), the lift does nothing (corrected 2026-12-04; the earlier "frozen" reading was wrong). Chromium:
+the touch's `GestureFlingCancel` only cancels the browser-side fling; `cc::SnapFlingController` filters the
+resulting scroll end while its curve is active, and only a new scroll begin (the touch passing the slop) clears it.
+A touch during the native phase (not recorded) cancels the fling, whose scroll end snaps to the nearest snap.
 
 ### 1.7 Wheel and trackpad (GES-156, GES-160, UI-711, GES-V5)
 

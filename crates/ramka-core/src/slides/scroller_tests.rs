@@ -91,6 +91,16 @@ impl Run {
         }
         panic!("scroller never settled");
     }
+    /// Frames until the animation ends while a touch is down (bounded).
+    fn settle_touching(&mut self) {
+        for _ in 0..2000 {
+            if !self.s.is_moving() {
+                return;
+            }
+            self.frame();
+        }
+        panic!("animation never ended");
+    }
     /// Programmatic jump to snap `i` and flush its events.
     fn rest_at(&mut self, p: f64) {
         self.s.jump_to(p);
@@ -206,7 +216,17 @@ fn profile_chromium_live_measurements_1_1() {
     );
     let nf = native_fling_params(p.projection).unwrap();
     assert_eq!((nf.alpha, nf.beta, nf.gamma), (-5707.62, 172.0, 3.7));
-    assert_eq!((nf.start_delay_ms, nf.duration_ms), (15.0, 50.0));
+    assert_eq!(
+        (
+            nf.origin_interval_frac,
+            nf.long_first_ms,
+            nf.snap_update,
+            nf.snap_update_long
+        ),
+        (0.6, 24.0, 4, 2)
+    );
+    assert_eq!(p.velocity, VelocityEstimator::Lsq2);
+    assert!(!p.touch_stops_snap);
 }
 
 // ---- curve math (GES-152/153/154) ------------------------------------------------------------------------
@@ -562,7 +582,10 @@ fn ges_v4c_chromium_reverse_flick_goes_past_the_start_slide() {
 }
 
 #[test]
-fn ges_154_chromium_fling_motion_native_phase_then_snap_fling_curve() {
+fn ges_154_chromium_fling_motion_native_updates_then_snap_fling_curve() {
+    // LIVE-MEASUREMENTS §1.5 step 4: the Aura curve (origin t_last − 0.6·Δ) is applied once per frame, the update
+    // generated at the previous frame's time; the 4th update is replaced by the snap curve from the position
+    // reached, toward the first snap beyond it, with that update's time as the curve origin.
     let mut r = Run::chromium(12, 432.0);
     r.rest_at(5.0 * 432.0);
     let finger = 250.0 + 15.0;
@@ -571,33 +594,46 @@ fn ges_154_chromium_fling_motion_native_phase_then_snap_fling_curve() {
     r.log.clear();
     assert!(r.s.is_moving() && r.s.wants_frame());
     let nf = native_fling_params(profile(ScrollProfile::Chromium).projection).unwrap();
-    // sample frame by frame against the model
-    let p1 = p_rel + native_displacement(&nf, 4000.0, 50.0);
-    let total = 7.0 * 432.0 - p1;
-    let n = snap_fling_frames(total, 0.92);
-    let first = snap_fling_first_delta(total, 0.92, n);
+    let steps = (finger / 4000.0 * 1000.0 / MOVE_MS).ceil();
+    let interval = finger / 4000.0 * 1000.0 / steps;
+    let t0 = t_end - 0.6 * interval;
+    let mut prev = r.now;
+    let mut updates = 0;
+    let mut snap: Option<(f64, f64, f64, f64, f64)> = None;
     loop {
-        if !r.s.is_moving() {
-            break;
-        }
         r.frame();
-        let now = r.now;
-        let p = r.s.position();
+        let (now, p) = (r.now, r.s.position());
         if !r.s.is_moving() {
             assert_eq!(p, 7.0 * 432.0);
             break;
         }
-        let expected = if now < t_end + 15.0 {
-            p_rel
-        } else if now < t_end + 65.0 {
-            p_rel + native_displacement(&nf, 4000.0, now - (t_end + 15.0))
-        } else {
-            p1 + snap_fling_distance(first, 0.92, now - (t_end + 65.0), 16.0, total)
+        let b = prev;
+        prev = now;
+        let expected = match snap {
+            Some((from, total, first, b0, _)) => {
+                from + snap_fling_distance(first, 0.92, now - b0, 16.0, total)
+            }
+            None if b <= t_end => p_rel,
+            None => {
+                updates += 1;
+                let reached = p_rel + native_displacement(&nf, 4000.0, b - t0);
+                if updates < 4 {
+                    reached
+                } else {
+                    let from = p_rel + native_displacement(&nf, 4000.0, (b - FRAME) - t0);
+                    // the first snap beyond the reached position: S_6 or, past it, S_7
+                    let to = if from < 6.0 * 432.0 { 6.0 } else { 7.0 } * 432.0;
+                    let total = to - from;
+                    let n = snap_fling_frames(total, 0.92);
+                    let first = snap_fling_first_delta(total, 0.92, n);
+                    snap = Some((from, total, first, b, to));
+                    from + snap_fling_distance(first, 0.92, now - b, 16.0, total)
+                }
+            }
         };
-        assert_close!(p, expected, 1e-9);
+        assert_close!(p, expected, 1e-6);
     }
-    // ends at the target within the curve's duration
-    assert!(r.now <= t_end + 65.0 + n * 16.0 + FRAME);
+    assert_eq!(updates, 4);
     r.settle();
     let ps = r.positions();
     assert!(ps.windows(2).all(|w| w[1] > w[0]));
@@ -613,6 +649,30 @@ fn ges_154_chromium_fling_motion_native_phase_then_snap_fling_curve() {
         .unwrap()
         .0;
     assert_close!(r.log.last().unwrap().0 - last_pos_t, FRAME, 1e-9);
+}
+
+#[test]
+fn chromium_velocity_is_lsq2() {
+    // constant speed: exact
+    let samples: Vec<(f64, f64)> = (0..10)
+        .map(|i| (i as f64 * 8.0, -2.0 * i as f64 * 8.0))
+        .collect();
+    assert_close!(velocity_lsq2(&samples, 72.0), -2000.0, 1e-6);
+    // decelerating x = 2000τ − 5000τ² (τ s): the slope at the newest sample
+    let samples: Vec<(f64, f64)> = (0..12)
+        .map(|i| {
+            let t = i as f64 * 8.0 / 1000.0;
+            (i as f64 * 8.0, 2000.0 * t - 5000.0 * t * t)
+        })
+        .collect();
+    assert_close!(
+        velocity_lsq2(&samples, 88.0),
+        2000.0 - 10_000.0 * 0.088,
+        1e-6
+    );
+    // the lift ≥ 80 ms after the newest move ⇒ 0; two samples ⇒ slope
+    assert_eq!(velocity_lsq2(&samples, 168.0), 0.0);
+    assert_close!(velocity_lsq2(&[(0.0, 0.0), (10.0, 5.0)], 10.0), 500.0, 1e-9);
 }
 
 #[test]
@@ -714,34 +774,68 @@ fn ges_154_webkit_exponential_curve() {
 // ---- interruption (GES-155) ------------------------------------------------------------------------------
 
 #[test]
-fn ges_155_touch_stops_the_fling_and_lift_snaps_to_nearest() {
+fn ges_155_chromium_stationary_touch_leaves_the_snap_running() {
+    // LIVE-MEASUREMENTS §1.6 (GES-155-interrupt-{desk,pixel}): a second touch 76 ms after a 2000 px/s release does
+    // not stop the snap-fling curve; the lift without motion does nothing.
     let mut r = Run::chromium(12, 432.0);
     r.rest_at(5.0 * 432.0);
     let finger = 100.0 + 15.0;
     let (_, t_end) = r.drag(380.0, 400.0, -finger, 0.0, finger / 2000.0 * 1000.0, 0.0);
-    // second touch 80 ms after the release
-    r.advance_to(t_end + 80.0);
-    r.s.touch_start(1, 200.0, 400.0, t_end + 80.0);
-    assert!(!r.s.is_moving());
-    assert!(r.s.has_contact());
-    let frozen = r.s.position();
-    r.frame();
-    r.log.clear();
-    // frozen while the finger is down: no motion, no scroll end
-    for _ in 0..10 {
-        assert!(r.frame().is_empty());
+    r.advance_to(t_end + 76.0);
+    assert!(r.s.is_moving());
+    r.s.touch_start(1, 200.0, 400.0, r.now + 1.0);
+    assert!(r.s.is_moving() && r.s.has_contact());
+    let mut last = r.s.position();
+    for _ in 0..5 {
+        r.frame();
+        assert!(r.s.position() > last);
+        last = r.s.position();
     }
-    assert_eq!(r.s.position(), frozen);
-    // lift without motion (v = 0): nearest snap with the release curve
-    let nearest = if frozen - 2160.0 < 216.0 {
+    r.settle_touching();
+    assert_eq!(r.s.position(), 6.0 * 432.0);
+    r.s.touch_end(1, r.now + 1.0);
+    r.settle();
+    assert_eq!(r.s.position(), 6.0 * 432.0);
+    assert_eq!(r.scroll_ends(), 1);
+
+    // the touch's scroll begin (past the slop) stops it; the lift without motion snaps to the nearest
+    let mut r = Run::chromium(12, 432.0);
+    r.rest_at(5.0 * 432.0);
+    let (_, t_end) = r.drag(380.0, 400.0, -finger, 0.0, finger / 2000.0 * 1000.0, 0.0);
+    r.advance_to(t_end + 76.0);
+    let t = r.now + 1.0;
+    r.s.touch_start(1, 200.0, 400.0, t);
+    assert_eq!(
+        r.s.touch_move(1, 184.0, 400.0, t + 8.0, true),
+        Claim::Claimed
+    );
+    assert!(!r.s.is_moving());
+    let held = r.s.position();
+    for _ in 0..10 {
+        r.frame();
+    }
+    assert_eq!(r.s.position(), held);
+    r.s.touch_end(1, r.now + 200.0);
+    r.settle();
+    let nearest = if held - 2160.0 < 216.0 {
         2160.0
     } else {
         2592.0
     };
-    r.s.touch_end(1, r.now + 1.0);
-    r.settle();
     assert_eq!(r.s.position(), nearest);
-    assert_eq!(r.scroll_ends(), 1);
+
+    // a touch during the native phase cancels it: the content snaps to the nearest snap
+    let mut r = Run::chromium(12, 432.0);
+    r.rest_at(5.0 * 432.0);
+    let (_, t_end) = r.drag(380.0, 400.0, -finger, 0.0, finger / 2000.0 * 1000.0, 0.0);
+    r.advance_to(t_end + 20.0);
+    r.s.touch_start(1, 200.0, 400.0, r.now + 1.0);
+    let at = r.s.position();
+    r.settle_touching();
+    assert_eq!(
+        r.s.position(),
+        if at - 2160.0 < 216.0 { 2160.0 } else { 2592.0 }
+    );
 }
 
 #[test]

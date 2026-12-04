@@ -1,0 +1,1146 @@
+[
+ {
+  "sample": [
+   "active_index",
+   "slides_inline"
+  ],
+  "covers": [
+   "GES-153",
+   "GES-154"
+  ],
+  "kind": "flick",
+  "device": "Pixel 7",
+  "viewport": [
+   412,
+   839
+  ],
+  "dpr": 2.625,
+  "mobile": true,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "duration_ms": 1200,
+  "id": "FIT-fling-600-f8-r0",
+  "description": "fling fit: 200 px at 600 px/s, moves every 8 ms, touchend 0 ms after the last move",
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 300,
+     "y": 420,
+     "dx": -200,
+     "dy": 0,
+     "ms": 336,
+     "frame_ms": 8,
+     "release_ms": 0
+    }
+   }
+  ]
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline"
+  ],
+  "covers": [
+   "GES-153",
+   "GES-154"
+  ],
+  "kind": "flick",
+  "device": "Pixel 7",
+  "viewport": [
+   412,
+   839
+  ],
+  "dpr": 2.625,
+  "mobile": true,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "duration_ms": 1200,
+  "id": "FIT-fling-600-f8-r8",
+  "description": "fling fit: 200 px at 600 px/s, moves every 8 ms, touchend 8 ms after the last move",
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 300,
+     "y": 420,
+     "dx": -200,
+     "dy": 0,
+     "ms": 336,
+     "frame_ms": 8,
+     "release_ms": 8
+    }
+   }
+  ]
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline"
+  ],
+  "covers": [
+   "GES-153",
+   "GES-154"
+  ],
+  "kind": "flick",
+  "device": "Pixel 7",
+  "viewport": [
+   412,
+   839
+  ],
+  "dpr": 2.625,
+  "mobile": true,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "duration_ms": 1200,
+  "id": "FIT-fling-600-f8-r16",
+  "description": "fling fit: 200 px at 600 px/s, moves every 8 ms, touchend 16 ms after the last move",
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 300,
+     "y": 420,
+     "dx": -200,
+     "dy": 0,
+     "ms": 336,
+     "frame_ms": 8,
+     "release_ms": 16
+    }
+   }
+  ]
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline"
+  ],
+  "covers": [
+   "GES-153",
+   "GES-154"
+  ],
+  "kind": "flick",
+  "device": "Pixel 7",
+  "viewport": [
+   412,
+   839
+  ],
+  "dpr": 2.625,
+  "mobile": true,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "duration_ms": 1200,
+  "id": "FIT-fling-600-f8-r24",
+  "description": "fling fit: 200 px at 600 px/s, moves every 8 ms, touchend 24 ms after the last move",
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 300,
+     "y": 420,
+     "dx": -200,
+     "dy": 0,
+     "ms": 336,
+     "frame_ms": 8,
+     "release_ms": 24
+    }
+   }
+  ]
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline"
+  ],
+  "covers": [
+   "GES-153",
+   "GES-154"
+  ],
+  "kind": "flick",
+  "device": "Pixel 7",
+  "viewport": [
+   412,
+   839
+  ],
+  "dpr": 2.625,
+  "mobile": true,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "duration_ms": 1200,
+  "id": "FIT-fling-600-f16-r0",
+  "description": "fling fit: 200 px at 600 px/s, moves every 16 ms, touchend 0 ms after the last move",
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 300,
+     "y": 420,
+     "dx": -200,
+     "dy": 0,
+     "ms": 336,
+     "frame_ms": 16,
+     "release_ms": 0
+    }
+   }
+  ]
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline"
+  ],
+  "covers": [
+   "GES-153",
+   "GES-154"
+  ],
+  "kind": "flick",
+  "device": "Pixel 7",
+  "viewport": [
+   412,
+   839
+  ],
+  "dpr": 2.625,
+  "mobile": true,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "duration_ms": 1200,
+  "id": "FIT-fling-600-f16-r8",
+  "description": "fling fit: 200 px at 600 px/s, moves every 16 ms, touchend 8 ms after the last move",
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 300,
+     "y": 420,
+     "dx": -200,
+     "dy": 0,
+     "ms": 336,
+     "frame_ms": 16,
+     "release_ms": 8
+    }
+   }
+  ]
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline"
+  ],
+  "covers": [
+   "GES-153",
+   "GES-154"
+  ],
+  "kind": "flick",
+  "device": "Pixel 7",
+  "viewport": [
+   412,
+   839
+  ],
+  "dpr": 2.625,
+  "mobile": true,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "duration_ms": 1200,
+  "id": "FIT-fling-600-f16-r16",
+  "description": "fling fit: 200 px at 600 px/s, moves every 16 ms, touchend 16 ms after the last move",
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 300,
+     "y": 420,
+     "dx": -200,
+     "dy": 0,
+     "ms": 336,
+     "frame_ms": 16,
+     "release_ms": 16
+    }
+   }
+  ]
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline"
+  ],
+  "covers": [
+   "GES-153",
+   "GES-154"
+  ],
+  "kind": "flick",
+  "device": "Pixel 7",
+  "viewport": [
+   412,
+   839
+  ],
+  "dpr": 2.625,
+  "mobile": true,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "duration_ms": 1200,
+  "id": "FIT-fling-600-f16-r24",
+  "description": "fling fit: 200 px at 600 px/s, moves every 16 ms, touchend 24 ms after the last move",
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 300,
+     "y": 420,
+     "dx": -200,
+     "dy": 0,
+     "ms": 336,
+     "frame_ms": 16,
+     "release_ms": 24
+    }
+   }
+  ]
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline"
+  ],
+  "covers": [
+   "GES-153",
+   "GES-154"
+  ],
+  "kind": "flick",
+  "device": "Pixel 7",
+  "viewport": [
+   412,
+   839
+  ],
+  "dpr": 2.625,
+  "mobile": true,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "duration_ms": 1200,
+  "id": "FIT-fling-2000-f8-r0",
+  "description": "fling fit: 200 px at 2000 px/s, moves every 8 ms, touchend 0 ms after the last move",
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 300,
+     "y": 420,
+     "dx": -200,
+     "dy": 0,
+     "ms": 104,
+     "frame_ms": 8,
+     "release_ms": 0
+    }
+   }
+  ]
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline"
+  ],
+  "covers": [
+   "GES-153",
+   "GES-154"
+  ],
+  "kind": "flick",
+  "device": "Pixel 7",
+  "viewport": [
+   412,
+   839
+  ],
+  "dpr": 2.625,
+  "mobile": true,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "duration_ms": 1200,
+  "id": "FIT-fling-2000-f8-r8",
+  "description": "fling fit: 200 px at 2000 px/s, moves every 8 ms, touchend 8 ms after the last move",
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 300,
+     "y": 420,
+     "dx": -200,
+     "dy": 0,
+     "ms": 104,
+     "frame_ms": 8,
+     "release_ms": 8
+    }
+   }
+  ]
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline"
+  ],
+  "covers": [
+   "GES-153",
+   "GES-154"
+  ],
+  "kind": "flick",
+  "device": "Pixel 7",
+  "viewport": [
+   412,
+   839
+  ],
+  "dpr": 2.625,
+  "mobile": true,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "duration_ms": 1200,
+  "id": "FIT-fling-2000-f8-r16",
+  "description": "fling fit: 200 px at 2000 px/s, moves every 8 ms, touchend 16 ms after the last move",
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 300,
+     "y": 420,
+     "dx": -200,
+     "dy": 0,
+     "ms": 104,
+     "frame_ms": 8,
+     "release_ms": 16
+    }
+   }
+  ]
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline"
+  ],
+  "covers": [
+   "GES-153",
+   "GES-154"
+  ],
+  "kind": "flick",
+  "device": "Pixel 7",
+  "viewport": [
+   412,
+   839
+  ],
+  "dpr": 2.625,
+  "mobile": true,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "duration_ms": 1200,
+  "id": "FIT-fling-2000-f8-r24",
+  "description": "fling fit: 200 px at 2000 px/s, moves every 8 ms, touchend 24 ms after the last move",
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 300,
+     "y": 420,
+     "dx": -200,
+     "dy": 0,
+     "ms": 104,
+     "frame_ms": 8,
+     "release_ms": 24
+    }
+   }
+  ]
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline"
+  ],
+  "covers": [
+   "GES-153",
+   "GES-154"
+  ],
+  "kind": "flick",
+  "device": "Pixel 7",
+  "viewport": [
+   412,
+   839
+  ],
+  "dpr": 2.625,
+  "mobile": true,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "duration_ms": 1200,
+  "id": "FIT-fling-2000-f16-r0",
+  "description": "fling fit: 200 px at 2000 px/s, moves every 16 ms, touchend 0 ms after the last move",
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 300,
+     "y": 420,
+     "dx": -200,
+     "dy": 0,
+     "ms": 96,
+     "frame_ms": 16,
+     "release_ms": 0
+    }
+   }
+  ]
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline"
+  ],
+  "covers": [
+   "GES-153",
+   "GES-154"
+  ],
+  "kind": "flick",
+  "device": "Pixel 7",
+  "viewport": [
+   412,
+   839
+  ],
+  "dpr": 2.625,
+  "mobile": true,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "duration_ms": 1200,
+  "id": "FIT-fling-2000-f16-r8",
+  "description": "fling fit: 200 px at 2000 px/s, moves every 16 ms, touchend 8 ms after the last move",
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 300,
+     "y": 420,
+     "dx": -200,
+     "dy": 0,
+     "ms": 96,
+     "frame_ms": 16,
+     "release_ms": 8
+    }
+   }
+  ]
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline"
+  ],
+  "covers": [
+   "GES-153",
+   "GES-154"
+  ],
+  "kind": "flick",
+  "device": "Pixel 7",
+  "viewport": [
+   412,
+   839
+  ],
+  "dpr": 2.625,
+  "mobile": true,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "duration_ms": 1200,
+  "id": "FIT-fling-2000-f16-r16",
+  "description": "fling fit: 200 px at 2000 px/s, moves every 16 ms, touchend 16 ms after the last move",
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 300,
+     "y": 420,
+     "dx": -200,
+     "dy": 0,
+     "ms": 96,
+     "frame_ms": 16,
+     "release_ms": 16
+    }
+   }
+  ]
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline"
+  ],
+  "covers": [
+   "GES-153",
+   "GES-154"
+  ],
+  "kind": "flick",
+  "device": "Pixel 7",
+  "viewport": [
+   412,
+   839
+  ],
+  "dpr": 2.625,
+  "mobile": true,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "duration_ms": 1200,
+  "id": "FIT-fling-2000-f16-r24",
+  "description": "fling fit: 200 px at 2000 px/s, moves every 16 ms, touchend 24 ms after the last move",
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 300,
+     "y": 420,
+     "dx": -200,
+     "dy": 0,
+     "ms": 96,
+     "frame_ms": 16,
+     "release_ms": 24
+    }
+   }
+  ]
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline"
+  ],
+  "covers": [
+   "GES-153",
+   "GES-154"
+  ],
+  "kind": "flick",
+  "device": "Pixel 7",
+  "viewport": [
+   412,
+   839
+  ],
+  "dpr": 2.625,
+  "mobile": true,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "duration_ms": 1200,
+  "id": "FIT-fling-3500-f8-r0",
+  "description": "fling fit: 200 px at 3500 px/s, moves every 8 ms, touchend 0 ms after the last move",
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 300,
+     "y": 420,
+     "dx": -200,
+     "dy": 0,
+     "ms": 56,
+     "frame_ms": 8,
+     "release_ms": 0
+    }
+   }
+  ]
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline"
+  ],
+  "covers": [
+   "GES-153",
+   "GES-154"
+  ],
+  "kind": "flick",
+  "device": "Pixel 7",
+  "viewport": [
+   412,
+   839
+  ],
+  "dpr": 2.625,
+  "mobile": true,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "duration_ms": 1200,
+  "id": "FIT-fling-3500-f8-r8",
+  "description": "fling fit: 200 px at 3500 px/s, moves every 8 ms, touchend 8 ms after the last move",
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 300,
+     "y": 420,
+     "dx": -200,
+     "dy": 0,
+     "ms": 56,
+     "frame_ms": 8,
+     "release_ms": 8
+    }
+   }
+  ]
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline"
+  ],
+  "covers": [
+   "GES-153",
+   "GES-154"
+  ],
+  "kind": "flick",
+  "device": "Pixel 7",
+  "viewport": [
+   412,
+   839
+  ],
+  "dpr": 2.625,
+  "mobile": true,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "duration_ms": 1200,
+  "id": "FIT-fling-3500-f8-r16",
+  "description": "fling fit: 200 px at 3500 px/s, moves every 8 ms, touchend 16 ms after the last move",
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 300,
+     "y": 420,
+     "dx": -200,
+     "dy": 0,
+     "ms": 56,
+     "frame_ms": 8,
+     "release_ms": 16
+    }
+   }
+  ]
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline"
+  ],
+  "covers": [
+   "GES-153",
+   "GES-154"
+  ],
+  "kind": "flick",
+  "device": "Pixel 7",
+  "viewport": [
+   412,
+   839
+  ],
+  "dpr": 2.625,
+  "mobile": true,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "duration_ms": 1200,
+  "id": "FIT-fling-3500-f8-r24",
+  "description": "fling fit: 200 px at 3500 px/s, moves every 8 ms, touchend 24 ms after the last move",
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 300,
+     "y": 420,
+     "dx": -200,
+     "dy": 0,
+     "ms": 56,
+     "frame_ms": 8,
+     "release_ms": 24
+    }
+   }
+  ]
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline"
+  ],
+  "covers": [
+   "GES-153",
+   "GES-154"
+  ],
+  "kind": "flick",
+  "device": "Pixel 7",
+  "viewport": [
+   412,
+   839
+  ],
+  "dpr": 2.625,
+  "mobile": true,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "duration_ms": 1200,
+  "id": "FIT-fling-3500-f16-r0",
+  "description": "fling fit: 200 px at 3500 px/s, moves every 16 ms, touchend 0 ms after the last move",
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 300,
+     "y": 420,
+     "dx": -200,
+     "dy": 0,
+     "ms": 64,
+     "frame_ms": 16,
+     "release_ms": 0
+    }
+   }
+  ]
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline"
+  ],
+  "covers": [
+   "GES-153",
+   "GES-154"
+  ],
+  "kind": "flick",
+  "device": "Pixel 7",
+  "viewport": [
+   412,
+   839
+  ],
+  "dpr": 2.625,
+  "mobile": true,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "duration_ms": 1200,
+  "id": "FIT-fling-3500-f16-r8",
+  "description": "fling fit: 200 px at 3500 px/s, moves every 16 ms, touchend 8 ms after the last move",
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 300,
+     "y": 420,
+     "dx": -200,
+     "dy": 0,
+     "ms": 64,
+     "frame_ms": 16,
+     "release_ms": 8
+    }
+   }
+  ]
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline"
+  ],
+  "covers": [
+   "GES-153",
+   "GES-154"
+  ],
+  "kind": "flick",
+  "device": "Pixel 7",
+  "viewport": [
+   412,
+   839
+  ],
+  "dpr": 2.625,
+  "mobile": true,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "duration_ms": 1200,
+  "id": "FIT-fling-3500-f16-r16",
+  "description": "fling fit: 200 px at 3500 px/s, moves every 16 ms, touchend 16 ms after the last move",
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 300,
+     "y": 420,
+     "dx": -200,
+     "dy": 0,
+     "ms": 64,
+     "frame_ms": 16,
+     "release_ms": 16
+    }
+   }
+  ]
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline"
+  ],
+  "covers": [
+   "GES-153",
+   "GES-154"
+  ],
+  "kind": "flick",
+  "device": "Pixel 7",
+  "viewport": [
+   412,
+   839
+  ],
+  "dpr": 2.625,
+  "mobile": true,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "duration_ms": 1200,
+  "id": "FIT-fling-3500-f16-r24",
+  "description": "fling fit: 200 px at 3500 px/s, moves every 16 ms, touchend 24 ms after the last move",
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 300,
+     "y": 420,
+     "dx": -200,
+     "dy": 0,
+     "ms": 64,
+     "frame_ms": 16,
+     "release_ms": 24
+    }
+   }
+  ]
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline"
+  ],
+  "covers": [
+   "GES-153",
+   "GES-154"
+  ],
+  "kind": "flick",
+  "device": "Pixel 7",
+  "viewport": [
+   412,
+   839
+  ],
+  "dpr": 2.625,
+  "mobile": true,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "duration_ms": 1200,
+  "id": "FIT-fling-2000-decel",
+  "description": "fling fit: 200 px eased (decel) over 100 ms",
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 300,
+     "y": 420,
+     "dx": -200,
+     "dy": 0,
+     "ms": 96,
+     "frame_ms": 16,
+     "ease": "decel"
+    }
+   }
+  ]
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline"
+  ],
+  "covers": [
+   "GES-153",
+   "GES-154"
+  ],
+  "kind": "flick",
+  "device": "Pixel 7",
+  "viewport": [
+   412,
+   839
+  ],
+  "dpr": 2.625,
+  "mobile": true,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "duration_ms": 1200,
+  "id": "FIT-fling-2000-accel",
+  "description": "fling fit: 200 px eased (accel) over 100 ms",
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 300,
+     "y": 420,
+     "dx": -200,
+     "dy": 0,
+     "ms": 96,
+     "frame_ms": 16,
+     "ease": "accel"
+    }
+   }
+  ]
+ }
+]

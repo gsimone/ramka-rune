@@ -28,7 +28,8 @@
 //!   a scroll sequence with no contact, no animation and no position change.
 
 use super::profile::{
-    self, ProfileParams, Projection, ReleaseCurve, SnapCurve, StopRule, WheelSnap,
+    self, ProfileParams, Projection, ReleaseCurve, SnapCurve, StopRule, VelocityEstimator,
+    WheelSnap,
 };
 use crate::easing::EASE_IN_OUT;
 use crate::input::ScrollPhase;
@@ -36,12 +37,19 @@ use crate::js::{clamp, hypot, js_max, js_min, js_sign};
 use crate::types::{Dir, FrameClock, Ms, ScrollProfile};
 
 /// Velocity estimator window before the release (LIVE-MEASUREMENTS §1.5: "velocity over the last 100 ms of
-/// moves"; a hold ⇒ v = 0).
+/// moves"; a hold ⇒ v = 0). Also `ui::VelocityTracker`'s LSQ2 horizon.
 const VELOCITY_WINDOW_MS: f64 = 100.0;
+/// `ui::VelocityTracker` `kAssumePointerMoveStoppedTimeMs` / `kAssumePointerUpStoppedTimeMs` / `kHistorySize`.
+const LSQ_MOVE_STOPPED_MS: f64 = 40.0;
+const LSQ_UP_STOPPED_MS: f64 = 80.0;
+const LSQ_HISTORY: usize = 20;
 /// UIScrollView rubber-band coefficient (GES-152).
 const RUBBER_BAND_COEFFICIENT: f64 = 0.55;
 /// cc `kDurationDivisor`: animation durations are expressed in 60 Hz frames.
 const DURATION_DIVISOR: f64 = 60.0;
+/// A frame closer than this to the previous one is not a vsync (an extra host frame, e.g. one run for an input
+/// event): it generates no Chromium fling update (120 Hz frames still do).
+const MIN_UPDATE_GAP_MS: f64 = 6.0;
 /// `cc::SnapFlingCurve` ends within 1 px of the target (GES-154).
 const SNAP_FLING_FINISH_PX: f64 = 1.0;
 
@@ -126,14 +134,20 @@ enum Curve {
     },
 }
 
-/// Chromium's native fling phase preceding the snap curve.
+/// Chromium's native fling, progressed once per frame until the snap curve takes over (LIVE-MEASUREMENTS §1.5).
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct NativePhase {
     params: NativeFling,
     from: f64,
     speed: f64,
     sign: f64,
+    /// Curve time origin.
     t0: Ms,
+    /// Touchend: updates are generated at frame times after it.
+    t_end: Ms,
+    /// Updates applied so far; the update that starts the snap curve (decided on the first one).
+    updates: u32,
+    snap_at: u32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -141,7 +155,8 @@ struct Anim {
     target_index: usize,
     from: f64,
     to: f64,
-    /// `None` = starts at the next frame's `now` (the frame after the release).
+    /// `None` = starts at the next frame's `now` (the frame after the release). While `native` runs, `from`,
+    /// `to`, `start` and `curve` are provisional (decided when the snap curve takes over).
     start: Option<Ms>,
     curve: Curve,
     native: Option<NativePhase>,
@@ -163,6 +178,8 @@ pub struct Scroller {
     /// A momentum-phase stream was turned into a snap; its further events are swallowed (GES-154 trackpad).
     momentum: bool,
     anim: Option<Anim>,
+    /// The previous vsync frame time (Chromium's fling update is generated at the previous frame).
+    last_frame: Option<Ms>,
 }
 
 impl Scroller {
@@ -179,6 +196,7 @@ impl Scroller {
             wheel: None,
             momentum: false,
             anim: None,
+            last_frame: None,
         }
     }
     pub fn set_dir(&mut self, dir: Dir) {
@@ -221,8 +239,6 @@ impl Scroller {
             }
             return;
         }
-        // GES-155: a new touch stops momentum/snap at the current position.
-        let interrupted = self.anim.is_some() || self.wheel.is_some();
         let i0 = match &self.anim {
             Some(a) => a.target_index,
             None => match &self.wheel {
@@ -230,7 +246,20 @@ impl Scroller {
                 None => self.nearest(self.p),
             },
         };
-        self.anim = None;
+        let interrupted = if self.params.touch_stops_snap {
+            // GES-155: a new touch stops momentum/snap at the current position.
+            let stopped = self.anim.is_some() || self.wheel.is_some();
+            self.anim = None;
+            stopped
+        } else {
+            // Chromium: the touch's GestureFlingCancel ends the native fling (its scroll end snaps to the nearest
+            // snap); a snap animation keeps running until the touch starts scrolling.
+            if self.anim.is_some_and(|a| a.native.is_some()) {
+                self.anim = None;
+                self.end_snap();
+            }
+            self.wheel.is_some()
+        };
         self.wheel = None;
         self.momentum = false;
         self.touch = Some(Touch {
@@ -257,6 +286,14 @@ impl Scroller {
         if touch.id != id {
             return touch.state;
         }
+        if self.params.velocity == VelocityEstimator::Lsq2
+            && touch
+                .samples
+                .last()
+                .is_some_and(|&(ts, _)| t - ts >= LSQ_MOVE_STOPPED_MS)
+        {
+            touch.samples.clear();
+        }
         touch.samples.push((t, x));
         let from = t - VELOCITY_WINDOW_MS;
         touch.samples.retain(|&(ts, _)| ts >= from);
@@ -275,6 +312,8 @@ impl Scroller {
                     return Claim::Refused;
                 }
                 touch.state = Claim::Claimed;
+                // The scroll begins: it stops a snap animation still running under the touch (Chromium).
+                self.anim = None;
                 // The slop is subtracted along the travel vector: no jump (LIVE-MEASUREMENTS §1.2).
                 let anchor_x = touch.x0 + dx * (slop / distance);
                 touch.anchor_x = anchor_x;
@@ -302,8 +341,13 @@ impl Scroller {
         };
         match touch.state {
             Claim::Claimed => {
-                let v = -self.dir_sign() * velocity(&touch.samples, t);
-                self.release(v, Some(t), touch.i0);
+                let v = -self.dir_sign()
+                    * match self.params.velocity {
+                        VelocityEstimator::Window100 => velocity(&touch.samples, t),
+                        VelocityEstimator::Lsq2 => velocity_lsq2(&touch.samples, t),
+                    };
+                let origin = fling_origin_samples(&touch.samples);
+                self.release_with_origin(v, Some(t), touch.i0, origin);
             }
             _ if touch.interrupted => self.release(0.0, Some(t), touch.i0),
             _ => {}
@@ -425,10 +469,16 @@ impl Scroller {
             self.wheel = None;
             self.wheel_end_snap(i0, precise, cum);
         }
-        if let Some(mut anim) = self.anim {
-            let (p, finished) = sample(&mut anim, now, self.snaps.pmax);
-            self.p = p;
-            self.anim = if finished { None } else { Some(anim) };
+        // Chromium progresses a fling once per vsync: an extra host frame shortly after the last one (e.g. run
+        // for an input event) generates no update.
+        let vsync = self.last_frame.is_none_or(|p| now - p >= MIN_UPDATE_GAP_MS);
+        let prev = if vsync {
+            self.last_frame.replace(now)
+        } else {
+            None
+        };
+        if let Some(anim) = self.anim {
+            self.anim = self.step(anim, prev, now);
         }
         let mut events = Vec::new();
         if self.p != self.emitted {
@@ -449,6 +499,56 @@ impl Scroller {
     }
 
     // ---- private -------------------------------------------------------------------------------------
+
+    /// Advance an animation to frame time `now` (`prev` = the previous frame time).
+    fn step(&mut self, mut anim: Anim, prev: Option<Ms>, now: Ms) -> Option<Anim> {
+        if let Some(mut n) = anim.native {
+            // Chromium generates the fling update at the previous frame's time and applies it in this one; none
+            // before the touchend.
+            let Some(b) = prev.filter(|&b| b > n.t_end) else {
+                return Some(anim);
+            };
+            n.updates += 1;
+            if n.updates == 1 {
+                n.snap_at = if b - n.t0 > n.params.long_first_ms {
+                    n.params.snap_update_long
+                } else {
+                    n.params.snap_update
+                };
+            }
+            if n.updates < n.snap_at {
+                anim.native = Some(n);
+                self.p = clamp(
+                    n.from + n.sign * native_displacement(&n.params, n.speed, b - n.t0),
+                    0.0,
+                    self.snaps.pmax,
+                );
+                return Some(anim);
+            }
+            // `cc::SnapFlingController`: the snap curve replaces this update, from the position reached, toward
+            // the first snap beyond it (snap-stop: always), its time origin the update's.
+            if self.snaps.snaps.is_empty() {
+                return None;
+            }
+            let from = self.p;
+            let k = self.first_beyond(from, n.sign);
+            let to = self.snaps.snaps[k];
+            if to == from {
+                return None;
+            }
+            anim = Anim {
+                target_index: k,
+                from,
+                to,
+                start: Some(b),
+                curve: self.curve(false, from, to, n.sign * n.speed, None),
+                native: None,
+            };
+        }
+        let (p, finished) = sample(&mut anim, now);
+        self.p = p;
+        if finished { None } else { Some(anim) }
+    }
 
     /// +1 LTR, −1 RTL: `p = p_claim − s·(x − x_claim)` (GES-151).
     fn dir_sign(&self) -> f64 {
@@ -520,7 +620,7 @@ impl Scroller {
             Projection::ChromiumNativeThenSnap { .. } => {
                 let nf = native_fling_params(self.params.projection)
                     .expect("ChromiumNativeThenSnap has native parameters");
-                js_sign(v) * native_displacement(&nf, v.abs(), nf.duration_ms)
+                js_sign(v) * native_displacement(&nf, v.abs(), nf.provisional_ms)
             }
         }
     }
@@ -614,6 +714,12 @@ impl Scroller {
 
     /// Touch release (GES-153/154). `t` = touchend time (None for touchcancel).
     fn release(&mut self, v: f64, t: Option<Ms>, i0: usize) {
+        self.release_with_origin(v, t, i0, None);
+    }
+
+    /// [`Self::release`] with the last finger sample time and its interval to the one before (Chromium's
+    /// native fling time origin).
+    fn release_with_origin(&mut self, v: f64, t: Option<Ms>, i0: usize, origin: Option<(Ms, Ms)>) {
         if self.snaps.snaps.is_empty() {
             return;
         }
@@ -625,26 +731,25 @@ impl Scroller {
             return;
         }
         if fling && let (Some(nf), Some(t_end)) = (native_fling_params(self.params.projection), t) {
-            let t0 = t_end + nf.start_delay_ms;
-            let speed = v.abs();
-            let sign = js_sign(v);
-            let p1 = clamp(
-                p_rel + sign * native_displacement(&nf, speed, nf.duration_ms),
-                0.0,
-                self.snaps.pmax,
-            );
+            let t0 = match origin {
+                Some((t_last, interval)) => t_last - nf.origin_interval_frac * interval,
+                None => t_end,
+            };
             self.anim = Some(Anim {
                 target_index: k,
-                from: p1,
+                from: p_rel,
                 to,
-                start: Some(t0 + nf.duration_ms),
-                curve: self.curve(false, p1, to, v, None),
+                start: None,
+                curve: self.curve(false, p_rel, to, v, None),
                 native: Some(NativePhase {
                     params: nf,
                     from: p_rel,
-                    speed,
-                    sign,
+                    speed: v.abs(),
+                    sign: js_sign(v),
                     t0,
+                    t_end,
+                    updates: 0,
+                    snap_at: nf.snap_update,
                 }),
             });
             return;
@@ -685,6 +790,27 @@ impl Scroller {
             to,
             start: None,
             curve: self.curve(true, from, to, 0.0, cap),
+            native: None,
+        });
+    }
+
+    /// Scroll end without a fling: the nearest snap with the release curve, from the next frame.
+    fn end_snap(&mut self) {
+        if self.snaps.snaps.is_empty() {
+            return;
+        }
+        let from = self.p;
+        let k = self.nearest(from);
+        let to = self.snaps.snaps[k];
+        if to == from {
+            return;
+        }
+        self.anim = Some(Anim {
+            target_index: k,
+            from,
+            to,
+            start: None,
+            curve: self.curve(true, from, to, 0.0, None),
             native: None,
         });
     }
@@ -733,6 +859,75 @@ fn velocity(samples: &[(Ms, f64)], t_ref: Ms) -> f64 {
     match (first, last) {
         (Some((t0, x0)), Some((t1, x1))) if t1 > t0 => (x1 - x0) / (t1 - t0) * 1000.0,
         _ => 0.0,
+    }
+}
+
+/// The last finger sample's time and its interval to the one before with an earlier time (`None` without
+/// samples; a host may stamp two coalesced deliveries with the same event time).
+fn fling_origin_samples(samples: &[(Ms, f64)]) -> Option<(Ms, Ms)> {
+    let (t_last, _) = *samples.last()?;
+    let interval = samples
+        .iter()
+        .rev()
+        .find(|&&(t, _)| t < t_last)
+        .map_or(0.0, |&(t, _)| t_last - t);
+    Some((t_last, interval))
+}
+
+/// Chromium `ui::VelocityTracker` LSQ2 velocity (units/s) at the newest sample: unweighted least-squares fit of
+/// `x = b0 + b1·τ + b2·τ²` over the samples within 100 ms of the newest (at most 20; degree 1 with two
+/// samples); 0 when the lift comes ≥ 80 ms after the newest sample.
+fn velocity_lsq2(samples: &[(Ms, f64)], t_up: Ms) -> f64 {
+    let Some(&(t_new, _)) = samples.last() else {
+        return 0.0;
+    };
+    if t_up - t_new >= LSQ_UP_STOPPED_MS {
+        return 0.0;
+    }
+    let pts: Vec<(f64, f64)> = samples
+        .iter()
+        .rev()
+        .take(LSQ_HISTORY)
+        .take_while(|&&(t, _)| t_new - t <= VELOCITY_WINDOW_MS)
+        .map(|&(t, x)| ((t - t_new) / 1000.0, x))
+        .collect();
+    match pts.len() {
+        0 | 1 => 0.0,
+        2 => {
+            let (t1, x1) = pts[0];
+            let (t0, x0) = pts[1];
+            if t1 > t0 { (x1 - x0) / (t1 - t0) } else { 0.0 }
+        }
+        _ => {
+            // Normal equations S·c = r for the basis (1, τ, τ²).
+            let mut m = [[0.0f64; 3]; 3];
+            let mut r = [0.0f64; 3];
+            for &(t, x) in &pts {
+                let b = [1.0, t, t * t];
+                for i in 0..3 {
+                    r[i] += b[i] * x;
+                    for j in 0..3 {
+                        m[i][j] += b[i] * b[j];
+                    }
+                }
+            }
+            let det = |a: &[[f64; 3]; 3]| {
+                a[0][0] * (a[1][1] * a[2][2] - a[1][2] * a[2][1])
+                    - a[0][1] * (a[1][0] * a[2][2] - a[1][2] * a[2][0])
+                    + a[0][2] * (a[1][0] * a[2][1] - a[1][1] * a[2][0])
+            };
+            let d = det(&m);
+            if d.abs() < 1e-18 {
+                let (t1, x1) = pts[0];
+                let (t0, x0) = pts[pts.len() - 1];
+                return if t1 > t0 { (x1 - x0) / (t1 - t0) } else { 0.0 };
+            }
+            let mut m1 = m;
+            for i in 0..3 {
+                m1[i][1] = r[i];
+            }
+            det(&m1) / d
+        }
     }
 }
 
@@ -826,15 +1021,17 @@ fn inverse_delta_params(c: ReleaseCurve) -> Option<InverseDelta> {
     }
 }
 
-/// [`Projection::ChromiumNativeThenSnap`] parameters: Aura `ui::FlingCurve` run for `duration_ms`, starting
-/// `start_delay_ms` after touchend, before the snap curve (LIVE-MEASUREMENTS §1.5 step 4).
+/// [`Projection::ChromiumNativeThenSnap`] parameters (LIVE-MEASUREMENTS §1.5 step 4).
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct NativeFling {
     alpha: f64,
     beta: f64,
     gamma: f64,
-    start_delay_ms: f64,
-    duration_ms: f64,
+    origin_interval_frac: f64,
+    long_first_ms: f64,
+    snap_update: u32,
+    snap_update_long: u32,
+    provisional_ms: f64,
 }
 
 fn native_fling_params(p: Projection) -> Option<NativeFling> {
@@ -843,14 +1040,20 @@ fn native_fling_params(p: Projection) -> Option<NativeFling> {
             alpha,
             beta,
             gamma,
-            start_delay_ms,
-            native_ms,
+            origin_interval_frac,
+            long_first_ms,
+            snap_update,
+            snap_update_long,
+            provisional_ms,
         } => Some(NativeFling {
             alpha,
             beta,
             gamma,
-            start_delay_ms,
-            duration_ms: native_ms,
+            origin_interval_frac,
+            long_first_ms,
+            snap_update,
+            snap_update_long,
+            provisional_ms,
         }),
         _ => None,
     }
@@ -895,20 +1098,7 @@ fn native_displacement(c: &NativeFling, speed: f64, tau_ms: f64) -> f64 {
 }
 
 /// Position of an animation at frame time `now`; `true` once it has reached its target.
-fn sample(anim: &mut Anim, now: Ms, pmax: f64) -> (f64, bool) {
-    if let (Some(n), Some(start)) = (anim.native, anim.start)
-        && now < start
-    {
-        if now < n.t0 {
-            return (n.from, false);
-        }
-        let p = clamp(
-            n.from + n.sign * native_displacement(&n.params, n.speed, now - n.t0),
-            0.0,
-            pmax,
-        );
-        return (p, false);
-    }
+fn sample(anim: &mut Anim, now: Ms) -> (f64, bool) {
     let start = *anim.start.get_or_insert(now);
     let t = js_max(now - start, 0.0);
     let (from, to) = (anim.from, anim.to);
