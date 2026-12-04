@@ -6,3 +6,4 @@ node_modules/
 .wt-*/
 .gate.log
 tools/live/report/runs/
+tools/live/report/pixels/*.png

@@ -238,6 +238,12 @@ function channelErrors(live, port, until, note, shift) {
         const pf = nearest(port, f.t + shift);
         if (!pf || !SAME_TRIGGER(f, pf)) continue;
       }
+      // item_rect is the *active* item's box: only comparable while both sides agree on the active index
+      // (the index timing itself is the discrete `active_index` channel).
+      if (ch === 'item_rect') {
+        const pf = nearest(port, f.t + shift);
+        if (!pf || pf.active_index !== f.active_index) continue;
+      }
       const pv = ps(f.t);
       // Optional per-scenario scaling (compare-notes.json): content px / relative zoom at extreme zoom.
       const k = note.content_px && f.zoom ? (UNIT[ch] === 'px' || UNIT[ch] === 'x' ? Math.max(1, f.zoom[0]) : 1) : 1;
@@ -327,6 +333,7 @@ export function compareOne(rec, portIn, lane) {
     const same = err(fn.live_from, fn.port_from) < 1 && err(fn.live_to, fn.port_to) < 1;
     if (!same) {
       res.channels.flight_rect = { unit: 'px', n: fn.n, max: fn.max, rms: fn.rms, max1f: fn.max, normalised: true };
+      if (res.aligned) res.aligned = { ...res.aligned, flight_rect: res.channels.flight_rect };
     }
   }
   for (const [k, fnc] of Object.entries(DISCRETE)) {
