@@ -192,6 +192,8 @@ impl H {
     /// (H-01). The two zero-time frames commit and lay the page out.
     pub fn new(kind: FixtureKind, device: Device) -> H {
         let (w, h) = device.viewport();
+        // Never the developer's real `ramka-docs/prefs.json`: every harness starts on the default layout.
+        ramka_demo::gallery::skin::isolate_prefs();
         let mut rt = rune::Runtime::new(
             ramka_demo::init(kind),
             ramka_demo::view,

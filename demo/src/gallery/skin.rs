@@ -94,7 +94,6 @@ const LAYOUT_CROSSFADE_MS: f64 = 250.0;
 const LAYOUT_KEY: &str = "ramka-docs-slides-layout";
 /// Native settings store id: `<config>/ramka-docs/prefs.json`, holding [`LAYOUT_KEY`].
 #[cfg(not(target_arch = "wasm32"))]
-#[cfg_attr(test, allow(dead_code))] // unit tests use the in-memory store (see `open_store`)
 const PREFS_APP: &str = "ramka-docs";
 
 /// Slides layout (UI-616).
@@ -135,14 +134,43 @@ impl Prefs {
     /// Read once at mount (UI-616); storage failures and unknown values ⇒ defaults (snug).
     pub fn load() -> Self {
         Prefs {
-            slides_layout: read_layout().unwrap_or_default(),
+            slides_layout: ISOLATED
+                .with(|store| *store.borrow())
+                .unwrap_or_else(read_layout)
+                .unwrap_or_default(),
         }
     }
 
     /// Persist (failures ignored).
     pub fn save(&self) {
-        write_layout(self.slides_layout);
+        let isolated = ISOLATED.with(|store| match store.borrow_mut().as_mut() {
+            Some(value) => {
+                *value = Some(self.slides_layout);
+                true
+            }
+            None => false,
+        });
+        if !isolated {
+            write_layout(self.slides_layout);
+        }
     }
+}
+
+thread_local! {
+    /// This thread's in-memory preference store once [`isolate_prefs`] ran (`Some(stored value)`); `None`
+    /// routes to the real store. Unit tests start isolated.
+    static ISOLATED: std::cell::RefCell<Option<Option<SlidesLayout>>> =
+        const { std::cell::RefCell::new(if cfg!(test) { Some(None) } else { None }) };
+}
+
+/// Route this thread's [`Prefs::load`]/[`Prefs::save`] to an in-memory store (empty on the first call; later
+/// calls keep it), so headless runs (acceptance harness, e2e tests, the replay tool) never read or rewrite the
+/// developer's real preferences (`<config>/ramka-docs/prefs.json` natively, `localStorage` on web). Saves
+/// round-trip within the thread, so a second mount reads what the first one stored.
+pub fn isolate_prefs() {
+    ISOLATED.with(|store| {
+        store.borrow_mut().get_or_insert(None);
+    });
 }
 
 /// UI-616: `localStorage` on the web under the exact reference key; a small prefs file natively.
@@ -162,26 +190,12 @@ fn write_layout(layout: SlidesLayout) {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn read_layout() -> Option<SlidesLayout> {
-    read_layout_from(&open_store())
+    read_layout_from(&rune::prefs::Prefs::open(PREFS_APP))
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 fn write_layout(layout: SlidesLayout) {
-    write_layout_to(&mut open_store(), layout);
-}
-
-/// The native settings store. Unit tests use an in-memory store so a test run never reads or rewrites the
-/// developer's real preferences (the encoding itself is covered against a temporary file).
-#[cfg(not(target_arch = "wasm32"))]
-fn open_store() -> rune::prefs::Prefs {
-    #[cfg(test)]
-    {
-        rune::prefs::Prefs::memory()
-    }
-    #[cfg(not(test))]
-    {
-        rune::prefs::Prefs::open(PREFS_APP)
-    }
+    write_layout_to(&mut rune::prefs::Prefs::open(PREFS_APP), layout);
 }
 
 #[cfg(not(target_arch = "wasm32"))]

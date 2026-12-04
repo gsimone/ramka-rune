@@ -6,8 +6,7 @@
 //! Two harness facts shape the sampling below:
 //! * Input dispatched between frames is handled at the **next** frame's lightbox clock, so a scrub started
 //!   by a click at `t0` has the click's frame (`h.t_ms` after the click) as its `currentTime = 0`.
-//! * The demo reads the persisted `slidesLayout` preference at boot (natively from the developer's prefs
-//!   file), so every F-HOME test pins the spec's snug layout explicitly instead of inheriting it.
+//! * The harness's preference store is in memory and starts empty, so F-HOME boots snug (UI-630).
 
 use ramka::core::easing::{EASE, STRIP_SCRUB};
 use ramka::core::slides_geometry::{SlidesGeometry, slides_scroll_progress_at};
@@ -15,7 +14,7 @@ use ramka::core::strip_geometry::{midline_padding, thumb_travel_at_progress};
 use ramka::core::{Action, LightboxEvent, NavSource};
 use ramka_acceptance::{Device, FRAME_MS, H};
 use ramka_demo::FixtureKind;
-use ramka_demo::gallery::skin::{Skin, SlidesLayout};
+use ramka_demo::gallery::skin::SlidesLayout;
 
 /// F-HOME item/thumb count (UI-620).
 const HOME_COUNT: usize = 14;
@@ -24,15 +23,11 @@ const THUMB_STEP: f64 = 82.0;
 /// UI-509.4 `STRIP_SCRUB` duration.
 const SCRUB_MS: f64 = 450.0;
 
-/// F-HOME at `device` with the spec's snug layout (UI-630) pinned.
+/// F-HOME at `device`. The harness's preference store is in memory and empty, so this is a first visit:
+/// snug (UI-630, "no stored layout preference").
 fn home(device: Device) -> H {
-    let mut h = H::new(FixtureKind::Home, device);
-    h.update(|s| {
-        s.prefs.slides_layout = SlidesLayout::Snug;
-        s.skin = Skin::new(&s.fixture, &s.prefs);
-    });
-    h.rt.invalidate();
-    h.frame();
+    let h = H::new(FixtureKind::Home, device);
+    assert_eq!(h.rt.state.skin.slides_layout(), SlidesLayout::Snug);
     h
 }
 

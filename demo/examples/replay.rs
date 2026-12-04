@@ -122,6 +122,8 @@ fn trigger_rect(rt: &Runtime<DemoApp>, i: usize) -> Option<[f64; 4]> {
 }
 
 fn init_home() -> DemoApp {
+    // The comparator replays ramka.dev's default (snug) layout, never the developer's saved preference.
+    ramka_demo::gallery::skin::isolate_prefs();
     ramka_demo::init(FixtureKind::Home)
 }
 

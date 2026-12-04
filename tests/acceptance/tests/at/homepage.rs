@@ -6,7 +6,7 @@
 use ramka::core::TriggerId;
 use ramka_acceptance::{Device, H};
 use ramka_demo::fixtures::FixtureKind;
-use ramka_demo::gallery::skin::{Prefs, Skin, SlidesLayout};
+use ramka_demo::gallery::skin::{Prefs, SlidesLayout};
 use ramka_demo::page;
 
 /// UI-602/630: the 12 grid tiles, `[x, y, w, h]` relative to the grid origin at 1280 (gap 12, c 235).
@@ -41,16 +41,11 @@ const GRID_412: [(usize, [f64; 4]); 12] = [
     (11, [248.0, 321.25, 116.0, 108.75]),
 ];
 
+/// F-HOME at `device`. The harness's preference store is in memory and empty, so this is a first visit:
+/// snug (UI-630, "no stored layout preference").
 fn home(device: Device) -> H {
-    let mut h = H::new(FixtureKind::Home, device);
-    // UI-630: F-HOME is snug on a first visit ("no stored layout preference"). The demo's native prefs
-    // store is a real file shared with the developer's app, so pin the fixture's documented default here
-    // instead of inheriting whatever layout the last run persisted (see the ICR note in the final reply).
-    h.update(|s| {
-        s.prefs.slides_layout = SlidesLayout::Snug;
-        s.skin = Skin::new(&s.fixture, &s.prefs);
-    });
-    h.frame();
+    let h = H::new(FixtureKind::Home, device);
+    assert_eq!(h.rt.state.skin.slides_layout(), SlidesLayout::Snug);
     h
 }
 
@@ -918,7 +913,6 @@ fn layout_toggle_key() -> String {
 /// swap as a 250 ms full-viewport crossfade (none under reduced motion).
 #[test]
 fn at_h11_layout_toggle() {
-    let original = Prefs::load();
     let mut h = home(Device::Desktop1280);
     h.open_at(3);
     h.settle();
@@ -1034,11 +1028,6 @@ fn at_h11_layout_toggle() {
         [0.0, 0.0, 1280.0, 720.0],
         "the swap still happens",
     );
-
-    // Leave the developer's store as it was found (the suite shares it; see the ICR note).
-    let mut restore = Prefs::load();
-    restore.slides_layout = original.slides_layout;
-    restore.save();
 }
 
 // ── AT-H12 ───────────────────────────────────────────────────────────────────────────────────────

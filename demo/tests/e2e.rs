@@ -9,6 +9,7 @@ use rune::{Env, Key, KeyEvent, MagnifyEvent, Mods, Runtime, TouchPhase};
 const DT: f64 = 1.0 / 120.0;
 
 fn rt(w: f32, h: f32) -> Runtime<DemoApp> {
+    ramka_demo::gallery::skin::isolate_prefs();
     let mut rt = Runtime::new(
         ramka_demo::init(FixtureKind::Home),
         ramka_demo::view,
@@ -338,6 +339,7 @@ fn ui_404_a_click_on_the_letterbox_does_not_close() {
 
 #[test]
 fn ui_802_rtl_handle_overlay_buttons_go_to() {
+    ramka_demo::gallery::skin::isolate_prefs();
     let mut rt = Runtime::new(
         ramka_demo::init(FixtureKind::RtlHandle),
         ramka_demo::view,

@@ -3,7 +3,7 @@
 use ramka::core::ControlId;
 use ramka_acceptance::{Device, H, Keys};
 use ramka_demo::fixtures::item_meta;
-use ramka_demo::gallery::skin::{Prefs, Skin, SlidesLayout};
+use ramka_demo::gallery::skin::SlidesLayout;
 use ramka_demo::{FixtureKind, MiniSpec};
 use serde_json::Value;
 
@@ -15,19 +15,6 @@ fn mini(items: usize, loop_: bool) -> FixtureKind {
         stage: false,
         text_field: false,
     })
-}
-
-/// AT-A04 needs the documented "Snug" setup. The demo reads its layout preference from the developer's
-/// `ramka-docs/prefs.json` (D-SKIN note 1; `#[cfg(test)]`'s in-memory store does not apply to this crate),
-/// so a machine that once used the theater layout boots into bleed. Pin the fixture's own default instead.
-fn force_snug(h: &mut H) {
-    h.rt.update(|s, _| {
-        s.prefs = Prefs::default();
-        s.skin = Skin::new(&s.fixture, &s.prefs);
-    });
-    h.rt.invalidate();
-    h.frame();
-    assert_eq!(h.rt.state.skin.slides_layout(), SlidesLayout::Snug);
 }
 
 // ── accessibility-tree helpers (the `--tree` JSON of `Runtime::accessibility_json`) ──────────────────────
@@ -298,9 +285,9 @@ fn at_a03_live_announcements() {
 /// "Theater". After activation: pressed false, "Switch to peek layout", tooltip "Peek".
 #[test]
 fn at_a04_layout_toggle_state() {
+    // The harness's in-memory preference store starts empty: a first visit is snug (UI-630).
     let mut h = H::new(FixtureKind::Home, Device::Desktop1280);
-    let persisted = h.rt.state.prefs.slides_layout;
-    force_snug(&mut h);
+    assert_eq!(h.rt.state.skin.slides_layout(), SlidesLayout::Snug);
     h.open_at(0);
     let key = Keys.control(ControlId::LayoutToggle);
 
@@ -348,15 +335,6 @@ fn at_a04_layout_toggle_state() {
         node_states(toggle).contains(&"unchecked"),
         "aria-pressed is false after the activation: {toggle}"
     );
-
-    // `toggle_layout` persists to the developer's `ramka-docs/prefs.json`; leave that file as it was.
-    if h.rt.state.prefs.slides_layout != persisted {
-        h.update(|s| {
-            s.prefs.slides_layout = persisted;
-            s.prefs.save();
-        });
-        assert_eq!(h.rt.state.prefs.slides_layout, persisted);
-    }
 }
 
 /// **AT-A05 Item roles without strip** — Gallery with `thumbnails="never"`: items are groups with
