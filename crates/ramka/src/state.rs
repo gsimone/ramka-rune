@@ -58,6 +58,10 @@ pub struct LightboxState {
     /// Diagnostics (L-COMPARE trace): the last pointer/wheel input's `(kind, event time, clock when handled)`
     /// in lightbox ms.
     pub input_probe: Option<(&'static str, f64, f64)>,
+    /// The raw wheel path has taken a wheel (wasm): Rune's later copies are skipped.
+    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    raw_wheel_path: bool,
+    waker: Option<rune::Waker>,
     pub(crate) cfg: LightboxConfig,
     /// `None` only in `for_test`.
     pub(crate) core: Option<LightboxCore>,
@@ -112,6 +116,8 @@ impl LightboxState {
             core: Some(core),
             fallback_view: ViewState::default(),
             input_probe: None,
+            raw_wheel_path: false,
+            waker: None,
             pass: RefCell::new(PassRegistry::default()),
             published: RefCell::new(PassRegistry::default()),
             pending_actions: Vec::new(),
@@ -160,6 +166,9 @@ impl LightboxState {
         {
             if self.raw.is_none() {
                 self.raw = crate::raw_web::install();
+                if let (Some(raw), Some(w)) = (&self.raw, &self.waker) {
+                    raw.borrow_mut().waker = Some(w.clone());
+                }
             }
             if let Some(raw) = &self.raw {
                 raw.borrow_mut().anchor(now);
@@ -169,6 +178,8 @@ impl LightboxState {
             return false;
         }
         self.sync(now);
+        #[cfg(target_arch = "wasm32")]
+        self.raw_wheels(tx);
         self.replay_script(now, tx);
         let actions = std::mem::take(&mut self.pending_actions);
         if !actions.is_empty() {
@@ -487,10 +498,70 @@ impl LightboxState {
         (kind, raw.map(ev.time_stamp, now).unwrap_or(t))
     }
 
+    /// The host waker (web: the raw wheel listener wakes the host so the wheel is taken in Chrome's dispatch
+    /// frame). Native: unused.
+    pub fn set_waker(&mut self, waker: rune::Waker) {
+        #[cfg(target_arch = "wasm32")]
+        if let Some(raw) = &self.raw {
+            raw.borrow_mut().waker = Some(waker.clone());
+        }
+        self.waker = Some(waker);
+    }
+
+    /// The raw wheel path (wasm): DOM wheels over Content, taken in the frame Chrome dispatched them (Rune's
+    /// web host delivers them one or two frames later; `wheel` then skips them). Ctrl (pinch) and Shift wheels
+    /// keep Rune's path.
+    #[cfg(target_arch = "wasm32")]
+    fn raw_wheels(&mut self, tx: &mut Tx) {
+        let Some(raw) = self.raw.clone() else {
+            return;
+        };
+        let wheels = std::mem::take(&mut raw.borrow_mut().wheels);
+        if !self.view().mounted {
+            return;
+        }
+        let content = self.sent_measurements.as_ref().and_then(|m| m.content);
+        let now = tx.clock() * 1000.0;
+        for w in wheels {
+            if w.ctrl || w.shift {
+                continue;
+            }
+            let inside = content.is_some_and(|r| {
+                w.x >= r.left && w.x <= r.left + r.width && w.y >= r.top && w.y <= r.top + r.height
+            });
+            if !inside || (w.dx == 0.0 && w.dy == 0.0) {
+                continue;
+            }
+            self.raw_wheel_path = true;
+            let t = raw.borrow().map(w.time_stamp, now).unwrap_or(now);
+            let p = Point::new(w.x, w.y);
+            self.input_probe = Some(("wheel", t, now));
+            let input = Input::Wheel(ramka_core::WheelInput {
+                delta_x: w.dx,
+                delta_y: w.dy,
+                delta_mode: 0,
+                ctrl: false,
+                meta: w.meta,
+                phase: ramka_core::ScrollPhase::Unknown,
+                precise: w.precise,
+                x: p.x,
+                y: p.y,
+                t,
+                target: self.hit_target(p),
+            });
+            self.input_all(vec![input], tx);
+        }
+    }
+
     /// Content's `on_wheel`.
     pub fn wheel(&mut self, e: WheelEvent, tx: &mut Tx) -> bool {
         if self.core.is_none() {
             return false;
+        }
+        // Taken by the raw wheel path already (same DOM event, delivered late by Rune).
+        #[cfg(target_arch = "wasm32")]
+        if self.raw_wheel_path && self.view().mounted && !e.mods.ctrl && !e.mods.shift {
+            return true;
         }
         let t = self.clock.map(tx.input_time(), tx.clock() * 1000.0);
         #[cfg(target_arch = "wasm32")]

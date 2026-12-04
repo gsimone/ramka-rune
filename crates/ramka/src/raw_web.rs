@@ -32,13 +32,35 @@ pub struct RawEvent {
     pub time_stamp: f64,
 }
 
+/// One DOM wheel event as Chrome dispatched it (rAF-aligned, before the frame's rAF callbacks).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RawWheel {
+    pub time_stamp: f64,
+    /// DOM `deltaX` / `deltaY` in px (line deltas × 40, page deltas × the viewport).
+    pub dx: f64,
+    pub dy: f64,
+    pub precise: bool,
+    /// Client (= canvas, full window) point.
+    pub x: f64,
+    pub y: f64,
+    pub ctrl: bool,
+    pub meta: bool,
+    pub shift: bool,
+}
+
 /// What the listeners recorded (shared with `LightboxState` through an `Rc`).
-#[derive(Debug, Default)]
+#[derive(Default)]
 pub struct RawTap {
     pub down: Option<RawEvent>,
     pub moved: Option<RawEvent>,
     pub up: Option<RawEvent>,
     pub wheel: Option<f64>,
+    /// Wheel events not yet taken by `LightboxState::poll` (the raw wheel path, L-COMPARE item 4: Rune's web
+    /// host delivers wheels one or two frames after Chrome dispatched them).
+    pub wheels: Vec<RawWheel>,
+    /// Wakes the host for a frame when a wheel arrives (an idle Rune web host otherwise first polls when it
+    /// delivers the wheel itself, a frame or two later).
+    pub waker: Option<rune::Waker>,
     /// `(performance.now(), lightbox ms)` captured by `anchor`.
     anchor: Option<(f64, Ms)>,
 }
@@ -112,7 +134,42 @@ pub fn install() -> Option<Rc<RefCell<RawTap>>> {
         let target = canvas.clone();
         let cb = Closure::<dyn FnMut(web_sys::WheelEvent)>::new(move |e: web_sys::WheelEvent| {
             if e.target().as_ref() == Some(&target) {
-                tap.borrow_mut().wheel = Some(e.time_stamp());
+                let (lx, ly) = match e.delta_mode() {
+                    1 => (40.0, 40.0),
+                    2 => {
+                        let w = web_sys::window();
+                        let iw = w
+                            .as_ref()
+                            .and_then(|w| w.inner_width().ok()?.as_f64())
+                            .unwrap_or(800.0);
+                        let ih = w
+                            .as_ref()
+                            .and_then(|w| w.inner_height().ok()?.as_f64())
+                            .unwrap_or(600.0);
+                        (iw, ih)
+                    }
+                    _ => (1.0, 1.0),
+                };
+                let mut t = tap.borrow_mut();
+                t.wheel = Some(e.time_stamp());
+                if t.wheels.len() < 64 {
+                    t.wheels.push(RawWheel {
+                        time_stamp: e.time_stamp(),
+                        dx: e.delta_x() * lx,
+                        dy: e.delta_y() * ly,
+                        precise: e.delta_mode() == 0,
+                        x: f64::from(e.client_x()),
+                        y: f64::from(e.client_y()),
+                        ctrl: e.ctrl_key(),
+                        meta: e.meta_key(),
+                        shift: e.shift_key(),
+                    });
+                }
+                let waker = t.waker.clone();
+                drop(t);
+                if let Some(w) = waker {
+                    w();
+                }
             }
         });
         window

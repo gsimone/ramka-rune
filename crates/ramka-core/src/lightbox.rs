@@ -1628,7 +1628,8 @@ impl ArbiterHost for Core {
         self.pull.touch_move(ev)
     }
     fn pull_wheel(&mut self, ev: &WheelInput) {
-        self.pull_call(|p, c| p.wheel(ev, c));
+        let dispatch = crate::js::js_max(self.now, ev.t);
+        self.pull_call(|p, c| p.wheel_at(ev, c, dispatch));
     }
     fn slides_touch(&mut self, ev: &TouchInput) {
         let ctx = self.slides_ctx();

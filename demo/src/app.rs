@@ -46,6 +46,7 @@ fn init_home() -> DemoApp {
 
 /// Load every photo through an `ImageCache` (native: `demo/assets/`; web: page-relative `assets/`).
 pub fn setup(s: &mut DemoApp, waker: Waker) {
+    s.lb.set_waker(waker.clone());
     let cache = ImageCache::new(waker);
     s.images.photos = PHOTOS
         .iter()

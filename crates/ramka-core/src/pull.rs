@@ -630,7 +630,14 @@ impl Pull {
 
     /// L/use-pull-to-dismiss.ts:692-810 `handleWheel` (passive: never prevents default).
     pub fn wheel(&mut self, ev: &WheelInput, c: &PullCtx) {
-        self.fire_timers(ev.t, c);
+        self.wheel_at(ev, c, ev.t);
+    }
+
+    /// [`Self::wheel`] with the handler's run time: ramka's `setTimeout`s start when the (rAF-aligned) wheel
+    /// handler runs, not at `event.timeStamp` (L/use-pull-to-dismiss.ts:661, 673); the stream gap keeps the
+    /// event time (L:693).
+    pub fn wheel_at(&mut self, ev: &WheelInput, c: &PullCtx, dispatch: Ms) {
+        self.fire_timers(dispatch, c);
         if !c.enabled {
             return;
         }
@@ -639,7 +646,7 @@ impl Pull {
         self.last_wheel_time = ev.t;
         // Already committed to dismissing — ignore the momentum tail.
         if self.wheel_dismissed {
-            self.schedule_slides_unlock(ev.t);
+            self.schedule_slides_unlock(dispatch);
             return;
         }
         // Precision devices report pixel-mode deltas; classic mouse wheels report lines/pages.
@@ -662,20 +669,20 @@ impl Pull {
         }
         // A just-resolved pull's momentum tail: ignore it until the stream stops.
         if self.wheel_tail {
-            self.arm_wheel_tail(ev.t);
+            self.arm_wheel_tail(dispatch);
             return;
         }
         // Gallery scroll owns this wheel sequence until `scrollend`.
         if c.locked && self.wheel_dir != Axis::Vertical {
             self.wheel_dir = Axis::Horizontal;
             self.wheel_locked_by_scroll = true;
-            self.schedule_wheel_idle(ev.t);
+            self.schedule_wheel_idle(dispatch);
             return;
         }
         // `scrollend` fired, but the gallery's stream may not have: only a new gesture may pull.
         if self.wheel_locked_by_scroll {
             if wheel_gap < WHEEL_STREAM_GAP {
-                self.schedule_wheel_idle(ev.t);
+                self.schedule_wheel_idle(dispatch);
                 return;
             }
             self.wheel_locked_by_scroll = false;
@@ -690,12 +697,12 @@ impl Pull {
             // Horizontal swipes belong to the scroll gallery — let them scroll natively.
             if axis == Axis::Horizontal {
                 self.wheel_dir = Axis::Horizontal;
-                self.schedule_wheel_idle(ev.t);
+                self.schedule_wheel_idle(dispatch);
                 return;
             }
             let Some(drag_target) = c.drag_target else {
                 self.wheel_dir = Axis::Horizontal; // nothing to pull — bail gesture
-                self.schedule_wheel_idle(ev.t);
+                self.schedule_wheel_idle(dispatch);
                 return;
             };
             // Cancel any in-flight snap-back and take over the drag target.
@@ -714,7 +721,7 @@ impl Pull {
         }
 
         if self.wheel_dir != Axis::Vertical {
-            self.schedule_wheel_idle(ev.t);
+            self.schedule_wheel_idle(dispatch);
             return;
         }
 
@@ -725,7 +732,7 @@ impl Pull {
             return;
         }
 
-        self.schedule_wheel_idle(ev.t);
+        self.schedule_wheel_idle(dispatch);
 
         // Content follows the fingers (natural scroll: fingers down/right → negative deltas).
         self.wheel_pull_x += -ev.delta_x;
