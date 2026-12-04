@@ -973,6 +973,25 @@ fn at_l17_int003_open_during_plain_close_settle() {
         !events.contains(&Lc::Complete(false)),
         "the stale close settle fires no OpenChangeComplete(false): {events:?}"
     );
+    // R:1233-1250 (`runWithoutViewTransition`): the close commits and fires `onOpenChange(false)` at once;
+    // the open's `commitOpen` fires `onOpenChange(true)` and, its generation current, completes after its
+    // enter animations: `onOpenChangeComplete(true)`.
+    let open_false = events.iter().position(|e| *e == Lc::Open(false));
+    let open_true = events.iter().position(|e| *e == Lc::Open(true));
+    assert!(
+        matches!((open_false, open_true), (Some(a), Some(b)) if a < b),
+        "onOpenChange(false) then onOpenChange(true): {events:?}"
+    );
+    assert!(
+        events.contains(&Lc::Complete(true)),
+        "the open completes: {events:?}"
+    );
+    // The stale settle also skips `focusReturnTarget(closeTrigger)`: focus stays in the lightbox.
+    let focus = h.focus_key().unwrap_or_default();
+    assert!(
+        !focus.starts_with("ramka/trigger-"),
+        "no focus return to the trigger: {focus}"
+    );
 }
 
 /// **AT-L18** — INT-003 row 4 / OPN-022: `onBeforeOpen` throws while current, then resolves. Expected:
