@@ -10,7 +10,7 @@ assert on. Everything it needs from other packages is listed here; nothing block
 
 Status legend: **W** = worked around locally, **B** = blocks a spec'd test until fixed elsewhere.
 
-## 1. Lightbox events for AT-L (callback orders) — **B**, owner I-BIND
+## 1. Lightbox events for AT-L (callback orders) — **resolved**
 
 `LightboxState.events` is `pub(crate) Vec<LightboxEvent>` (`crates/ramka/src/state.rs`). AT-L01… need
 `OPN-028`/`CLS-012` callback *orders* (`OpenChange`, `OpenChangeComplete`, `ValueChange`,
@@ -25,10 +25,10 @@ impl LightboxState {
     pub fn events(&self) -> &[ramka_core::LightboxEvent];
 }
 ```
-The harness would expose `H::take_events()` alongside the current `H::events()` (which reads Rune's
-input markers).
+Implemented: `LightboxState::{events, take_events}`; the harness exposes `H::lightbox_events` /
+`H::take_lightbox_events` (`H::events`/`H::take_events` remain Rune's input markers).
 
-## 2. Low-end device profile for AT-E42/E43 — **B**, owners I-BIND (env) and W0 (Runtime)
+## 2. Low-end device profile for AT-E42/E43 — **resolved** (`ramka::DeviceProfile` + `LightboxState::set_device_profile`)
 
 `ramka::env::is_low_end_device()` hard-codes `false` on native, and `rune::Env` carries no
 `hardwareConcurrency`/`deviceMemory`. AT-E42 ("no morph on a low-end device") and AT-E43 ("morph on a
@@ -40,10 +40,10 @@ Requested, in preference order:
 2. `LightboxState::set_environment_override(Option<ramka_core::Environment>)` — the harness would set
    `low_end: true/false`.
 
-This is the same knob H-01 describes ("capable; reduced motion off unless stated"), and reduced motion
-already works (`rt.set_system_reduced_motion`).
+Implemented as option 1: `H::set_device_profile(Some(ramka::DeviceProfile { hardware_concurrency, device_memory }))`.
+Reduced motion still works through `rt.set_system_reduced_motion`.
 
-## 3. Mini fixture's Stage and text field — **B**, owners D-VIEWER / D-PAGE
+## 3. Mini fixture's Stage and text field — **resolved** (D-FIXTURES-3)
 
 `FixtureKind::Mini(MiniSpec { stage, text_field, .. })` sets `config.has_stage` but the demo viewer
 never mounts `parts::stage`, and `MiniSpec.text_field` is consumed nowhere (`demo/src/page.rs:128`
@@ -52,10 +52,9 @@ matches `Mini(_)` only; no field is rendered). Consequently:
   `ramka/stage` element and no sidebar to focus;
 * AT-K07 (typing surface inside Content) has no text field.
 
-Requested: when `MiniSpec.stage`, wrap the Slides in `parts::stage` inside Content and render a
-focusable sidebar sibling; when `MiniSpec.text_field`, render a text field inside Content. Stable keys
-the harness/tests can use, e.g. `mini/sidebar` and `mini/text` (please document them in
-`docs/icr/D-FIXTURES.md`'s answer/`demo/src/fixtures.rs`).
+Implemented: `MiniSpec.stage` wraps the Slides in `parts::stage` and mounts a focusable sidebar
+(`ramka/control-9`, a custom control key so the core knows it is inside Content); `MiniSpec.text_field`
+mounts `ramka/text-field` (role textbox, `FocusTarget::TextField`). See `docs/icr/D-FIXTURES.md`.
 
 ## 4. `portal.dir` observable (UI-001) — **W**, owner I-CORE / W0 (`view.rs`)
 

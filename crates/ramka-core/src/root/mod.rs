@@ -4,5 +4,5 @@
 pub mod lifecycle;
 pub mod registry;
 
-pub use lifecycle::{Root, RootConfig, RootFacts, RootOut, RootView};
+pub use lifecycle::{BeforeOpenResult, Root, RootConfig, RootFacts, RootOut, RootView};
 pub use registry::{ItemSpec, Registry, RegistryEvent, TriggerSpec};

@@ -46,7 +46,7 @@ pub mod lightbox;
 pub use easing::{CubicBezier, Easing, LinearStops};
 pub use input::*;
 pub use lightbox::{Environment, LightboxConfig, LightboxCore};
-pub use root::{ItemSpec, RootConfig, TriggerSpec};
+pub use root::{BeforeOpenResult, ItemSpec, RootConfig, TriggerSpec};
 pub use timers::{FrameRequest, Timer};
 pub use types::*;
 pub use view::*;

@@ -53,7 +53,7 @@ use crate::keyboard::{
 use crate::media::{item_distance, item_visible};
 use crate::placeholder::{Placeholder, PlaceholderEvent};
 use crate::pull::{Pull, PullCtx, PullEffect};
-use crate::root::{ItemSpec, Root, RootConfig, RootFacts, RootOut, TriggerSpec};
+use crate::root::{BeforeOpenResult, ItemSpec, Root, RootConfig, RootFacts, RootOut, TriggerSpec};
 use crate::slides::controller::{SlidesController, SlidesCtx, SlidesEffect};
 use crate::slides::scroller::{Claim, Scroller, ScrollerEvent, SnapSet};
 use crate::slides_geometry::SlidesGeometry;
@@ -324,6 +324,36 @@ impl LightboxCore {
         core.advance(now);
         core.begin_task(now, now);
         core.action(a, now);
+        core.end_task();
+        if !core.root.view().mounted {
+            self.arbiter.reset();
+        }
+        core.build_view();
+    }
+
+    /// Dispatch several `Action`s inside **one task** (the reference's `handle.close(); handle.open()`
+    /// in a single React event). Microtasks queued by them (`Promise.allSettled([]).then`) run once at
+    /// the end, as they do at the end of a browser task (INT-003 row 6).
+    pub fn actions(&mut self, actions: &[Action], now: Ms) {
+        let core = &mut self.core;
+        core.advance(now);
+        core.begin_task(now, now);
+        for action in actions {
+            core.action(action.clone(), now);
+        }
+        core.end_task();
+        if !core.root.view().mounted {
+            self.arbiter.reset();
+        }
+        core.build_view();
+    }
+
+    /// `onBeforeOpen` resolved or threw while the prepared overlay waited (OPN-022).
+    pub fn resolve_before_open(&mut self, result: BeforeOpenResult, now: Ms) {
+        let core = &mut self.core;
+        core.advance(now);
+        core.begin_task(now, now);
+        core.with_root(|root, f, _| root.resolve_before_open(result, f));
         core.end_task();
         if !core.root.view().mounted {
             self.arbiter.reset();
@@ -1434,6 +1464,7 @@ impl Core {
             mounted: rv.mounted,
             preparing: rv.preparing,
             open: rv.open,
+            before_open_pending: rv.before_open_pending,
             dir: rv.dir,
             active_index: active,
             direction: rv.direction,

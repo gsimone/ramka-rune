@@ -394,7 +394,6 @@ fn at_e23_reduced_motion_tap_opens_without_a_morph() {
 /// Blocked on the setup: the hints are the only input to the gate (`L/vt-constants.ts:26-49`), and the
 /// harness cannot set them headless — see [`low_end_photos`].
 #[test]
-#[ignore = "BLOCKED: cannot force navigator.hardwareConcurrency/deviceMemory headless (ramka::env::is_low_end_device is hard-coded false on native, no LightboxState environment override)"]
 fn at_e42_low_end_device_skips_the_morph() {
     let mut h = low_end_photos();
 
@@ -425,10 +424,12 @@ fn at_e42_low_end_device_skips_the_morph() {
 /// `LightboxState::set_environment_override(Option<ramka_core::Environment>)` (or a device-profile setter);
 /// this function then becomes `H::new(Photos, Desktop1280)` with `low_end = true`.
 fn low_end_photos() -> H {
-    panic!(
-        "BLOCKED: cannot force a low-end device profile headless — see docs/icr/T-HARNESS.md §2 \
-         (LightboxState environment override)"
-    );
+    let mut h = H::new(PHOTOS, Device::Desktop1280);
+    h.set_device_profile(Some(ramka::DeviceProfile {
+        hardware_concurrency: 2.0,
+        device_memory: 1.0,
+    }));
+    h
 }
 
 /// AT-E43 — capable device: morph (`E/low-end-device.spec.ts:43-55`). Hints 8/8 are the native default

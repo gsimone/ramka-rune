@@ -12,6 +12,24 @@ use crate::ctx::PassEnv;
 const LOW_END_MEMORY_GIB: f64 = 4.0;
 const LOW_END_CORE_COUNT: f64 = 4.0;
 
+/// A forced device profile (H-01/AT-E42): overrides the platform probes so headless runs can report a
+/// low-end (`deviceMemory < 4` GiB or `hardwareConcurrency < 4` cores, `L/vt-constants.ts:26-49`) or a
+/// capable machine. `LightboxState::set_device_profile(Some(profile))`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DeviceProfile {
+    /// `navigator.hardwareConcurrency` (logical cores).
+    pub hardware_concurrency: f64,
+    /// `navigator.deviceMemory` (GiB, the browser's capped hint).
+    pub device_memory: f64,
+}
+
+impl DeviceProfile {
+    /// `isLowEndDevice()` against the profile (`<` both thresholds, as the reference).
+    pub fn is_low_end(&self) -> bool {
+        self.device_memory < LOW_END_MEMORY_GIB || self.hardware_concurrency < LOW_END_CORE_COUNT
+    }
+}
+
 /// `isLowEndDevice()` (L/vt-constants.ts:35-49). Native: false.
 pub fn is_low_end_device() -> bool {
     #[cfg(target_arch = "wasm32")]

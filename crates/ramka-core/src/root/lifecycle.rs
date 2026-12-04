@@ -52,6 +52,9 @@ pub struct RootConfig {
     /// Controlled `value`.
     pub value: Option<ItemId>,
     pub item_ids: Option<Vec<ItemId>>,
+    /// `onBeforeOpen` is provided (OPN-022): after the prepared overlay is measured and the decode wait
+    /// settles, the morph waits for [`Root::resolve_before_open`].
+    pub before_open: bool,
 }
 
 impl Default for RootConfig {
@@ -70,6 +73,7 @@ impl Default for RootConfig {
             default_value: None,
             value: None,
             item_ids: None,
+            before_open: false,
         }
     }
 }
@@ -121,6 +125,8 @@ pub struct RootView {
     pub opening_trigger: Option<TriggerId>,
     /// Open transition settled (placeholder gate, INT-004).
     pub open_settled: bool,
+    /// `onBeforeOpen` is in flight (the prepared overlay waits before the View Transition starts).
+    pub before_open_pending: bool,
     pub vt_duration_ms: f64,
     pub vt_easing: Easing,
 }
@@ -151,6 +157,19 @@ enum OpenPrepStage {
     AwaitPrepared,
     /// `waitForImageDecode` in flight (OPN-021): settles on decode/failure or at `deadline`.
     Decode { deadline: Ms },
+    /// `onBeforeOpen` in flight (OPN-022): waits for [`Root::resolve_before_open`].
+    BeforeOpen,
+}
+
+/// Outcome of the consumer's `onBeforeOpen` (OPN-022), delivered through
+/// [`Root::resolve_before_open`]. An abort caused by a newer open/close is not a result: the newer
+/// generation owns the tree and the pending prep bails at its next generation check.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BeforeOpenResult {
+    /// The returned promise resolved (or returned `undefined`): continue the open.
+    Resolved,
+    /// The callback threw or its promise rejected: tear the prepare down, fire no callbacks.
+    Threw,
 }
 
 /// The synchronous part of `open()` (VM:738-793) carried to the frame where the prepared overlay can be
@@ -226,9 +245,9 @@ struct AnimationWait {
 /// - ramka lays the prepared overlay out synchronously (`flushSync(commitPrepare)`); here the prepared
 ///   tree is built and measured by the binding before the next `on_frame`, so the decode check, the
 ///   `canMorph` decision and the morph start happen at that frame boundary (OPN-025/026).
-/// - `onBeforeOpen` / `reveal` callbacks are not part of `RootConfig`: `onBeforeOpen` is never provided;
-///   a `reveal` flag behaves as a callback that returns `undefined` (no wait), so CLS-021's stable-trigger
-///   wait still runs.
+/// - `onBeforeOpen` is represented by [`RootConfig::before_open`] plus [`Root::resolve_before_open`]
+///   (the consumer resolves it; C-ROOT-4). A `reveal` flag behaves as a callback that returns
+///   `undefined` (no wait), so CLS-021's stable-trigger wait still runs.
 #[derive(Clone, Debug)]
 pub struct Root {
     cfg: RootConfig,
@@ -673,6 +692,13 @@ impl Root {
                 .collect(),
             opening_trigger: self.registry.opening_trigger(),
             open_settled: !self.open_transition_pending,
+            before_open_pending: matches!(
+                self.open_prep,
+                Some(OpenPrep {
+                    stage: OpenPrepStage::BeforeOpen,
+                    ..
+                })
+            ),
             vt_duration_ms: timing.duration,
             vt_easing: Easing::Bezier(timing.css_easing),
         }
@@ -1436,6 +1462,12 @@ impl Root {
         self.push_event(LightboxEvent::OpenChange(true));
     }
 
+    // L/lightbox-root.tsx:1086-1089 (tear down a prepare that never revealed)
+    fn commit_abort_prepare(&mut self) {
+        self.preparing = false;
+        self.mounted = false;
+    }
+
     // L/lightbox-root.tsx:1091-1111 (Android hold SKP-003)
     fn commit_close(&mut self) {
         if !self.is_controlled_open() {
@@ -1516,16 +1548,25 @@ impl Root {
         });
     }
 
-    /// The prepared overlay is measured: decode check (OPN-021), then decide/start (OPN-024).
-    // VM:813-837
+    /// The prepared overlay is measured: decode check (OPN-021), `onBeforeOpen` (OPN-022), then
+    /// decide/start (OPN-024).
+    // VM:813-837, VM:842-866
     fn step_open_prep(&mut self, f: &RootFacts) {
         let fc = self.clock;
         let active = self.active_index();
         let image = find_item(f.m, active).map(|item| item.image);
         let max_wait = self.cfg.decode_max_wait_ms;
-        let Some(prep) = self.open_prep.as_mut() else {
+        let Some(pending_generation) = self.open_prep.map(|prep| prep.generation) else {
             return;
         };
+        if pending_generation != self.generation {
+            // A newer open/close owns the tree: release the stale guard hold and drop the prep
+            // (INT-001). Nothing was committed yet, so there is no teardown.
+            let prep = self.open_prep.take().expect("checked above");
+            self.guard.release(prep.hold);
+            return;
+        }
+        let prep = self.open_prep.as_mut().expect("checked above");
         match prep.stage {
             OpenPrepStage::AwaitPrepared => {
                 if !prep.prepared.take(fc) {
@@ -1535,19 +1576,59 @@ impl Root {
                 // image is complete with zero size: `decode()` rejects at once and the wait settles.
                 if max_wait > 0.0 && image == Some(ImageState::Pending) {
                     let deadline = prep.start + max_wait;
-                    prep.stage = OpenPrepStage::Decode { deadline };
+                    if let Some(prep) = self.open_prep.as_mut() {
+                        prep.stage = OpenPrepStage::Decode { deadline };
+                    }
                     if deadline <= fc.now {
-                        self.continue_open(f);
+                        self.after_decode_waits(f);
                     }
                     return;
                 }
-                self.continue_open(f);
+                self.after_decode_waits(f);
             }
             OpenPrepStage::Decode { .. } => {
                 if image != Some(ImageState::Pending) {
                     // `img.decode().then(settle, settle)`.
-                    self.continue_open(f);
+                    self.after_decode_waits(f);
                 }
+            }
+            // Waiting on the consumer's `onBeforeOpen` promise.
+            OpenPrepStage::BeforeOpen => {}
+        }
+    }
+
+    /// After the decode wait: start `onBeforeOpen` when the consumer provided one (the open waits for
+    /// [`Root::resolve_before_open`]), otherwise run the decide step.
+    // VM:842-885
+    fn after_decode_waits(&mut self, f: &RootFacts) {
+        if self.cfg.before_open {
+            if let Some(prep) = self.open_prep.as_mut() {
+                prep.stage = OpenPrepStage::BeforeOpen;
+            }
+            return;
+        }
+        self.continue_open(f);
+    }
+
+    /// `onBeforeOpen` settled (OPN-022, VM:842-885): `Resolved` continues the open; `Threw` tears the
+    /// prepare down (unmount, no callbacks) and releases the morph guard. A stale generation is handled
+    /// by the prep's own generation check.
+    pub fn resolve_before_open(&mut self, result: BeforeOpenResult, f: &RootFacts) {
+        let Some(prep) = self.open_prep.as_ref() else {
+            return;
+        };
+        if prep.stage != OpenPrepStage::BeforeOpen {
+            return;
+        }
+        match result {
+            BeforeOpenResult::Resolved => self.continue_open(f),
+            BeforeOpenResult::Threw => {
+                let prep = self.open_prep.take().expect("checked above");
+                if self.generation == prep.generation {
+                    // `flushSync(commitAbortPrepare)`: unmount the prepared tree; no OpenChange.
+                    self.commit_abort_prepare();
+                }
+                self.guard.release(prep.hold);
             }
         }
     }

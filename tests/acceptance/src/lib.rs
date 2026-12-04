@@ -1096,6 +1096,35 @@ impl H {
         out.expect("update ran")
     }
 
+    /// Dispatch several semantic actions inside **one task** (INT-003 row 6: `handle.close();
+    /// handle.open()` in a single event), then run the frame they caused.
+    pub fn actions(&mut self, actions: &[ramka::core::Action]) {
+        self.rt.update(|s, tx| s.lb.actions(actions, tx));
+        self.frame();
+    }
+
+    /// Resolve the in-flight `onBeforeOpen` (OPN-022, AT-L18) with the consumer's synchronous outcome.
+    pub fn resolve_before_open(&mut self, result: ramka::core::BeforeOpenResult) {
+        self.rt.update(|s, tx| s.lb.resolve_before_open(result, tx));
+        self.frame();
+    }
+
+    /// Consumer callbacks queued since the last drain, in emit order (non-draining; AT-L orders).
+    pub fn lightbox_events(&self) -> &[ramka::core::LightboxEvent] {
+        self.rt.state.lb.events()
+    }
+
+    /// Drain the consumer callbacks (`onOpenChange`, `onValueChange`, …) in emit order.
+    pub fn take_lightbox_events(&mut self) -> Vec<ramka::core::LightboxEvent> {
+        self.rt.state.lb.take_events()
+    }
+
+    /// Force a device profile (H-01/AT-E42) or `None` for the real platform probes.
+    pub fn set_device_profile(&mut self, profile: Option<ramka::DeviceProfile>) {
+        self.update(move |s| s.lb.set_device_profile(profile));
+        self.frame();
+    }
+
     /// Run frames until `cond` holds, for at most `max_frames`. Returns whether it held.
     pub fn wait_for(&mut self, max_frames: usize, cond: impl Fn(&H) -> bool) -> bool {
         if cond(self) {
@@ -1850,6 +1879,7 @@ mod tests {
             loop_: false,
             stage: false,
             text_field: false,
+            ..ramka_demo::MiniSpec::default()
         };
         let mut mini = H::new(FixtureKind::Mini(spec), Device::Desktop1280);
         mini.settle_open();
@@ -1875,6 +1905,7 @@ mod tests {
             loop_: false,
             stage: false,
             text_field: false,
+            ..ramka_demo::MiniSpec::default()
         };
         let mut h = H::new(FixtureKind::Mini(spec), Device::Desktop1280);
         h.settle_open();

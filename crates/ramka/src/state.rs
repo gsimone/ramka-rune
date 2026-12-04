@@ -85,6 +85,8 @@ pub struct LightboxState {
     sent_items: Option<Vec<ItemSpec>>,
     sent_triggers: Option<Vec<TriggerSpec>>,
     sent_env: Option<Environment>,
+    /// Forced platform profile (AT-E42); `None` = the real probes.
+    device_profile: Option<crate::env::DeviceProfile>,
     pub(crate) sent_measurements: Option<Measurements>,
     /// The view with every Live-published field neutralised, as last returned to Rune.
     built: Option<ViewState>,
@@ -123,6 +125,7 @@ impl LightboxState {
             sent_items: None,
             sent_triggers: None,
             sent_env: None,
+            device_profile: None,
             sent_measurements: None,
             built: None,
             frozen: None,
@@ -284,6 +287,49 @@ impl LightboxState {
     /// Drain consumer callbacks (`onOpenChange`, `onValueChange`, …) as data.
     pub fn take_events(&mut self) -> Vec<LightboxEvent> {
         std::mem::take(&mut self.events)
+    }
+
+    /// Non-draining read of the consumer callbacks queued so far, in emit order.
+    pub fn events(&self) -> &[LightboxEvent] {
+        &self.events
+    }
+
+    /// Force a device profile for the platform probes (`navigator.deviceMemory` /
+    /// `hardwareConcurrency`, H-01/AT-E42), or `None` for the real probes. The next poll sends it to the
+    /// core's [`Environment`].
+    pub fn set_device_profile(&mut self, profile: Option<crate::env::DeviceProfile>) {
+        self.device_profile = profile;
+        self.sent_env = None;
+    }
+
+    /// The forced device profile, if any.
+    pub fn device_profile(&self) -> Option<crate::env::DeviceProfile> {
+        self.device_profile
+    }
+
+    /// Dispatch several `Action`s inside one task (INT-003 row 6: `handle.close(); handle.open()` in a
+    /// single event): the microtasks they queue run once, after the last action.
+    pub fn actions(&mut self, actions: &[Action], tx: &mut Tx) {
+        let now = tx.clock() * 1000.0;
+        match self.core.as_mut() {
+            Some(core) => {
+                core.actions(actions, now);
+                self.flush(tx);
+                tx.wake_after(Duration::ZERO);
+            }
+            None => self.pending_actions.extend_from_slice(actions),
+        }
+    }
+
+    /// Resolve the in-flight `onBeforeOpen` (OPN-022) with the consumer's synchronous outcome.
+    pub fn resolve_before_open(&mut self, result: ramka_core::BeforeOpenResult, tx: &mut Tx) {
+        let now = tx.clock() * 1000.0;
+        let Some(core) = self.core.as_mut() else {
+            return;
+        };
+        core.resolve_before_open(result, now);
+        self.flush(tx);
+        tx.wake_after(Duration::ZERO);
     }
 
     /// Parts tests without a core: render from a fixed `ViewState`.
@@ -615,6 +661,14 @@ impl LightboxState {
             return;
         };
         let env = crate::env::environment(&pass.env);
+        let env = match self.device_profile {
+            // AT-E42/H-01: the forced profile overrides the platform probes (`isLowEndDevice`).
+            Some(profile) => Environment {
+                low_end: profile.is_low_end(),
+                ..env
+            },
+            None => env,
+        };
         if self.sent_env != Some(env) {
             core.set_environment(env);
             self.sent_env = Some(env);
