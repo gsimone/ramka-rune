@@ -89,6 +89,8 @@ pub struct LightboxState {
     deferred_at: Option<f64>,
     /// Lightbox ms of the last core frame (the frame runs once per frame time).
     framed_at: Option<f64>,
+    /// The last `poll` ran the core frame.
+    framed_now: bool,
     /// Lightbox time (ms) of the last poll.
     now_ms: f64,
     /// Clock (s) of the Rune frame in which the core frame waited for the freshly mounted overlay's layout.
@@ -134,6 +136,7 @@ impl LightboxState {
             adapter: InputAdapter::new(),
             deferred_at: None,
             framed_at: None,
+            framed_now: false,
             now_ms: 0.0,
             mount_waited: None,
             sent_items: None,
@@ -174,6 +177,7 @@ impl LightboxState {
         #[cfg(not(target_arch = "wasm32"))]
         let (now, in_frame) = (now_s * 1000.0, true);
         self.now_ms = now;
+        self.framed_now = false;
         #[cfg(target_arch = "wasm32")]
         match crate::raw_web::perf_now().and_then(|p| self.web_ms(p)) {
             Some(t) => self.clock.anchor(t),
@@ -188,6 +192,7 @@ impl LightboxState {
         #[cfg(target_arch = "wasm32")]
         {
             self.web_take_wheels();
+            self.web_take_moves();
             self.web_deliver(tx);
         }
         self.replay_script(now, tx);
@@ -227,6 +232,7 @@ impl LightboxState {
             tx.wake_after(Duration::ZERO);
         } else if self.framed_at != Some(now) {
             self.framed_at = Some(now);
+            self.framed_now = true;
             #[cfg(target_arch = "wasm32")]
             {
                 self.web.framed_prev = self.web.framed;
@@ -247,6 +253,14 @@ impl LightboxState {
     /// Lightbox time (ms) of the last poll: the core's frame time.
     pub fn now_ms(&self) -> f64 {
         self.now_ms
+    }
+
+    /// The last `poll` ran the core frame: the browser's style recalc for this frame. State an input changed
+    /// in a later poll round (its handler ran after the frame, the headless lane's input rounds and the web's
+    /// discrete input tasks) is first rendered, and its CSS transitions start, at the next frame. True without
+    /// a core (part tests).
+    pub fn framed_now(&self) -> bool {
+        self.framed_now || self.core.is_none()
     }
 
     /// Web: `(frame time on the performance clock, the last poll ran inside a frame)`; native: `(None, true)`.

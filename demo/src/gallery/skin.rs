@@ -394,9 +394,12 @@ impl Skin {
         self.mounted = true;
         if inserting {
             self.insert(now, view);
-        } else {
+        } else if lb.framed_now() {
             self.step(now, view);
         }
+        // Otherwise the poll ran no lightbox frame: CSS sees a style change at the next style recalc, so a change
+        // an input made after the frame starts its transition at the next frame (the elements' insertion is
+        // styled at once: `@starting-style`, UI-701).
 
         let running = self.animating(now);
         self.finish_frame(now);

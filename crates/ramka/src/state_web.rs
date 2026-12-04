@@ -175,18 +175,7 @@ impl LightboxState {
         let Some(raw) = self.web.raw.clone() else {
             return false;
         };
-        // CSS px → Rune logical px (the canvas is whole device pixels: 412.19 logical at DPR 2.625).
-        let scale = self
-            .sent_measurements
-            .as_ref()
-            .map(|m| m.viewport.width)
-            .zip(
-                web_sys::window()
-                    .and_then(|w| w.inner_width().ok())
-                    .and_then(|w| w.as_f64()),
-            )
-            .filter(|(_, css)| *css > 0.0)
-            .map_or(1.0, |(rune, css)| rune / css);
+        let scale = self.css_scale();
         let at = |r: &RawPointer| Point::new(r.x * scale, r.y * scale);
         let fallback_t = self.web_handler_now(tx);
         let mut samples: Vec<(Phase, bool, Point, PointerKind, f64)> = Vec::new();
@@ -248,6 +237,48 @@ impl LightboxState {
         }
         self.web_deliver(tx);
         true
+    }
+
+    /// CSS px → Rune logical px (the canvas is whole device pixels: 412.19 logical at DPR 2.625).
+    fn css_scale(&self) -> f64 {
+        self.sent_measurements
+            .as_ref()
+            .map(|m| m.viewport.width)
+            .zip(
+                web_sys::window()
+                    .and_then(|w| w.inner_width().ok())
+                    .and_then(|w| w.as_f64()),
+            )
+            .filter(|(_, css)| *css > 0.0)
+            .map_or(1.0, |(rune, css)| rune / css)
+    }
+
+    /// The routed drag's moves as Chrome dispatched them (Rune hands a drag move over a frame after the DOM
+    /// event): queued at every poll so they reach the core in the frame the headless lane applies them.
+    pub(super) fn web_take_moves(&mut self) {
+        let (Some(raw), Some(id)) = (self.web.raw.clone(), self.web.drag_id) else {
+            return;
+        };
+        let moves = raw.borrow_mut().take_moves(id);
+        if moves.is_empty() {
+            return;
+        }
+        let scale = self.css_scale();
+        for r in moves {
+            let Some(t) = self.web_ms(r.time_stamp) else {
+                continue;
+            };
+            self.web.pending.push(Pending {
+                t,
+                slack: 0.0,
+                item: Deferred::Pointer {
+                    phase: Phase::Move,
+                    cancelled: false,
+                    p: Point::new(r.x * scale, r.y * scale),
+                    kind: r.kind,
+                },
+            });
+        }
     }
 
     /// The raw wheel path: DOM wheels over Content, queued at their dispatch time (Rune's web host delivers them
