@@ -74,6 +74,9 @@ pub struct LightboxState {
     sent_measurements: Option<Measurements>,
     /// The view with every Live-published field neutralised, as last returned to Rune.
     built: Option<ViewState>,
+    /// Raw DOM taps on the canvas (I-RAWINPUT, SPIKES S9).
+    #[cfg(target_arch = "wasm32")]
+    raw: Option<Rc<RefCell<crate::raw_web::RawTap>>>,
 }
 
 impl LightboxState {
@@ -101,6 +104,8 @@ impl LightboxState {
             sent_env: None,
             sent_measurements: None,
             built: None,
+            #[cfg(target_arch = "wasm32")]
+            raw: None,
         };
         let view = s.view().clone();
         s.lives.publish(&view);
@@ -123,6 +128,15 @@ impl LightboxState {
         let now = now_s * 1000.0;
         self.now_ms = now;
         self.clock.anchor(now);
+        #[cfg(target_arch = "wasm32")]
+        {
+            if self.raw.is_none() {
+                self.raw = crate::raw_web::install();
+            }
+            if let Some(raw) = &self.raw {
+                raw.borrow_mut().anchor(now);
+            }
+        }
         if self.core.is_none() {
             return false;
         }
@@ -301,10 +315,31 @@ impl LightboxState {
             PointerKind::Mouse
         };
         let t = self.clock.map(tx.input_time(), tx.clock() * 1000.0);
+        #[cfg(target_arch = "wasm32")]
+        let (kind, t) = self.raw_pointer(d.phase, kind, t, tx.clock() * 1000.0);
         let mut adapter = std::mem::take(&mut self.adapter);
         let inputs = adapter.on_drag(d, kind, t, &self.hit_fn());
         self.adapter = adapter;
         self.input_all(inputs, tx);
+    }
+
+    /// Raw DOM facts for a Rune drag phase (I-RAWINPUT): `pointerType` on Down, `timeStamp` always.
+    #[cfg(target_arch = "wasm32")]
+    fn raw_pointer(&self, phase: Phase, kind: PointerKind, t: f64, now: f64) -> (PointerKind, f64) {
+        let Some(raw) = &self.raw else {
+            return (kind, t);
+        };
+        let raw = raw.borrow();
+        let ev = match phase {
+            Phase::Down => raw.down,
+            Phase::Move => raw.moved,
+            Phase::Up => raw.up,
+        };
+        let Some(ev) = ev else {
+            return (kind, t);
+        };
+        let kind = if phase == Phase::Down { ev.kind } else { kind };
+        (kind, raw.map(ev.time_stamp, now).unwrap_or(t))
     }
 
     /// Content's `on_wheel`.
@@ -313,6 +348,15 @@ impl LightboxState {
             return false;
         }
         let t = self.clock.map(tx.input_time(), tx.clock() * 1000.0);
+        #[cfg(target_arch = "wasm32")]
+        let t = self
+            .raw
+            .as_ref()
+            .and_then(|raw| {
+                let raw = raw.borrow();
+                raw.wheel.and_then(|ts| raw.map(ts, tx.clock() * 1000.0))
+            })
+            .unwrap_or(t);
         let origin = self.content_origin();
         let mut adapter = std::mem::take(&mut self.adapter);
         let inputs = adapter.on_wheel(&e, origin, t, &self.hit_fn());

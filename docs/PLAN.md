@@ -1173,6 +1173,12 @@ D-VIEWER-3 → D-FIXTURES.
   media exists in that first build; `LightboxState::poll` holds the core frame for the Rune frame in which the
   overlay mounted until its layout is measured (once per mount).
 
+### 9.13 I-RAWINPUT (integrator)
+- `raw_web.rs`: `install()` (lazily from the first wasm `poll`) adds passive `pointer*`/`wheel` listeners on
+  `canvas[data-rune-canvas]` recording `pointerType`, `pointerId`, `timeStamp` into an `Rc<RefCell<RawTap>>`;
+  `LightboxState::{drag, wheel}` take the Down kind and the event time from it (`performance.now()` anchored per
+  poll). `raw_macos.rs` is a documented no-op (S10).
+
 ---
 
 ## Appendix A — Spec id → package
