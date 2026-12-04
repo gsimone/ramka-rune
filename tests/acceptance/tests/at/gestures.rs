@@ -616,6 +616,7 @@ fn at_g06_keyboard_pan_coast_numbers_and_edge_clamp() {
             loop_: false,
             stage: false,
             text_field: false,
+            ..MiniSpec::default()
         }),
         Device::Custom {
             width: 400.0,

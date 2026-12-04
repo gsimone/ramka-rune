@@ -119,12 +119,15 @@ pub struct ItemMeta {
 }
 
 /// Library-level mini fixture for keyboard/button tests.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct MiniSpec {
     pub items: usize,
     pub loop_: bool,
     pub stage: bool,
     pub text_field: bool,
+    /// Inset the Slides area inside Content (AT-B05): Content keeps an empty scrim band around the
+    /// scrollport so a press outside the media/Slides closes.
+    pub inset: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -223,12 +226,30 @@ pub fn item_meta(kind: FixtureKind, index: usize) -> ItemMeta {
                 height: photo.height,
             }
         }
-        FixtureKind::Photos | FixtureKind::PhotosRtl | FixtureKind::Mini(_) => {
+        FixtureKind::Photos | FixtureKind::PhotosRtl => {
             let (width, height) = SYNTHETIC_SIZES[index % SYNTHETIC_SIZES.len()];
             ItemMeta {
                 id: format!("photo-{index}"),
                 alt: format!("Photo {}", index + 1),
                 caption: format!("July {}, 2024", index % 28 + 1),
+                width,
+                height,
+            }
+        }
+        // Mini mirrors ramka's library test fixture with a caption-less active item and a fallback
+        // consumer (`TestLightbox` + `<LightboxCaption fallback="X"/>`, AT-C03): item 0 registers no
+        // caption, later items register one, so the registry is non-empty while the active item has
+        // none.
+        FixtureKind::Mini(_) => {
+            let (width, height) = SYNTHETIC_SIZES[index % SYNTHETIC_SIZES.len()];
+            ItemMeta {
+                id: format!("photo-{index}"),
+                alt: format!("Photo {}", index + 1),
+                caption: if index == 0 {
+                    String::new()
+                } else {
+                    format!("July {}, 2024", index % 28 + 1)
+                },
                 width,
                 height,
             }
@@ -714,6 +735,7 @@ mod tests {
                 loop_,
                 stage,
                 text_field: false,
+                ..MiniSpec::default()
             });
             let f = fixture(kind);
             assert_common(&f);
@@ -760,12 +782,14 @@ mod tests {
             loop_: false,
             stage: false,
             text_field: true,
+            ..MiniSpec::default()
         }));
         let without = fixture(FixtureKind::Mini(MiniSpec {
             items: 3,
             loop_: false,
             stage: false,
             text_field: false,
+            ..MiniSpec::default()
         }));
         assert_eq!(with.config, without.config);
         assert_eq!(with.gallery, without.gallery);

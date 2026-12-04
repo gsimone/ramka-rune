@@ -14,6 +14,19 @@ fn mini(items: usize, loop_: bool) -> FixtureKind {
         loop_,
         stage: false,
         text_field: false,
+        ..MiniSpec::default()
+    })
+}
+
+/// A bare library lightbox whose Slides are inset inside Content (AT-B05): Content keeps an empty
+/// scrim band around the scrollport that a press can land on.
+fn mini_inset(items: usize, loop_: bool) -> FixtureKind {
+    FixtureKind::Mini(MiniSpec {
+        items,
+        loop_,
+        stage: false,
+        text_field: false,
+        inset: true,
     })
 }
 
@@ -377,7 +390,6 @@ fn at_a05_item_roles_without_strip() {
 /// `button`); at 2 Next disabled. With loop both always enabled; Next at 2 → 0. With 0 items both disabled
 /// (no loop) and activation is a no-op (with loop).
 #[test]
-#[ignore = "BLOCKED: no fixture mounts ramka/previous or ramka/next (demo/src/gallery/chrome.rs builds close/zoom-in/zoom-out/layout-toggle only), so the Next/Previous activation and its ValueChange source=button cannot be driven"]
 fn at_b01_previous_next() {
     let keys = Keys;
     let mut h = H::new(mini(3, false), Device::Desktop1280);
@@ -587,10 +599,9 @@ fn at_b04_close_modality() {
 /// empty area closes; (b) press on the image, drag onto the empty area, release does not; (c) clicking the
 /// Backdrop closes; all with the ring hint off.
 #[test]
-#[ignore = "BLOCKED: the Mini fixture's Content has no empty area — ramka/slides is the whole window (0,0,1280,720) so every press hits the carousel, and ramka/backdrop sits under Content; needs a fixture whose Slides is inset inside Content (a bare library lightbox)"]
 fn at_b05_scrim_click() {
     let keys = Keys;
-    let mut h = H::new(mini(3, false), Device::Desktop1280);
+    let mut h = H::new(mini_inset(3, false), Device::Desktop1280);
     h.settle_open();
     let content = h.rect("ramka/content");
     let media = h.rect(&keys.media(0));
@@ -610,7 +621,7 @@ fn at_b05_scrim_click() {
     assert!(!h.focus_visible(), "(a) a scrim close draws no ring");
 
     // (b) press on the image, drag onto the empty area, release: the press did not start on the scrim.
-    let mut h = H::new(mini(3, false), Device::Desktop1280);
+    let mut h = H::new(mini_inset(3, false), Device::Desktop1280);
     h.settle_open();
     let image = h.centre_of(&keys.media(0));
     h.pointer_move(image);
@@ -631,7 +642,7 @@ fn at_b05_scrim_click() {
     );
 
     // (c) a press on the Backdrop itself.
-    let mut h = H::new(mini(3, false), Device::Desktop1280);
+    let mut h = H::new(mini_inset(3, false), Device::Desktop1280);
     h.settle_open();
     let backdrop = h.rect("ramka/backdrop");
     let on_backdrop = [backdrop[0] + backdrop[2] / 2.0, backdrop[1] + 8.0];
@@ -667,7 +678,6 @@ fn at_b06_homepage_no_tap_to_close() {
 /// **AT-C01 Counter format** — Default formatter "1 / 12" at index 0 of 12; homepage formatter "1 of 14";
 /// 0 items → "1 / 0".
 #[test]
-#[ignore = "BLOCKED: no fixture mounts the Counter without a format (demo/src/gallery/viewer.rs:478 always passes '{c} of {t}') and the demo skips the Counter when item_count <= 1, so '1 / 12' and '1 / 0' are unobservable; needs a Mini option that mounts the library default Counter"]
 fn at_c01_counter_format() {
     let mut home = H::new(FixtureKind::Home, Device::Desktop1280);
     home.open_at(0);
@@ -729,7 +739,6 @@ fn at_c02_caption_follows_index() {
 /// **AT-C03 Caption fallback** — Caption with fallback "X", items registered without captions: shows nothing
 /// (`has_caption` false) once any caption registered; with no registrations at all shows "X".
 #[test]
-#[ignore = "BLOCKED: the demo Caption part never receives a fallback and every fixture registers a caption ('July n, 2024' / the homepage copy), so neither the empty-registry 'X' nor the registered-but-empty case can be observed; needs MiniSpec options for uncaptioned items and a caption fallback"]
 fn at_c03_caption_fallback() {
     // No item registered a caption at all: the consumer's fallback shows.
     let mut empty = H::new(mini(0, false), Device::Desktop1280);

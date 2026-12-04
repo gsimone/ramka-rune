@@ -215,6 +215,18 @@ fn backdrop_fill(kind: BackdropKind, tokens: Tokens) -> Color {
 
 /// Thumbnail pixels for item `index` (the same file as the viewer media, UI-620).
 fn pixels_at(s: &DemoApp, index: usize) -> Option<Pixels> {
+    // AT-L16/PLH-010: the destination media is still loading while the trigger thumbnail exists.
+    if s.images
+        .pending_destination
+        .is_some_and(|(pending, _)| pending == index)
+    {
+        return None;
+    }
+    photo_pixels_at(s, index)
+}
+
+/// The loaded asset itself, ignoring the PLH pending-destination hook (the trigger thumbnail source).
+fn photo_pixels_at(s: &DemoApp, index: usize) -> Option<Pixels> {
     s.images
         .photos
         .get(index)
@@ -225,8 +237,8 @@ fn pixels_at(s: &DemoApp, index: usize) -> Option<Pixels> {
 /// thumbnail (UI-611: "others use the trigger thumbnail as placeholder").
 fn placeholder_at(s: &DemoApp, index: usize) -> Option<Pixels> {
     match PHOTOS.get(index) {
-        Some(photo) if !photo.has_trigger => pixels_at(s, 11),
-        _ => pixels_at(s, index),
+        Some(photo) if !photo.has_trigger => photo_pixels_at(s, 11),
+        _ => photo_pixels_at(s, index),
     }
 }
 
@@ -280,7 +292,6 @@ impl Slider<'_> {
 
         let mut item = parts::item(lb, index)
             .id(ItemId::new(&meta.id))
-            .caption(meta.caption.clone())
             .role_description("slide")
             .child(
                 parts::zoom(lb, index)
@@ -288,6 +299,11 @@ impl Slider<'_> {
                     .child(media.el())
                     .el(),
             );
+        // AT-C03: an item with no caption registers none (the library fixture's first item), unlike
+        // `caption=""` (a registered empty caption, which suppresses the consumer fallback).
+        if !meta.caption.is_empty() {
+            item = item.caption(meta.caption.clone());
+        }
         if !self.show_strip {
             // UI-304: with a tablist the thumbnail names the tabpanel; without one the item names itself.
             item = item.label(format!("{} of {}", index + 1, self.count));
@@ -451,6 +467,8 @@ fn placard<'a>(
     thumbnails: Thumbnails,
     strip: Option<El>,
     counter_sr_only: bool,
+    library_counter: bool,
+    caption_fallback: Option<&'static str>,
     zoomed: bool,
     vis: ChromeVisibility,
 ) -> El {
@@ -461,8 +479,12 @@ fn placard<'a>(
         .key(ids::CAPTION_BLOCK)
         .items_center()
         .max_w(max_width);
+    let mut caption = parts::caption(lb);
+    if let Some(fallback) = caption_fallback {
+        caption = caption.fallback(fallback);
+    }
     block = block.child(
-        parts::caption(lb)
+        caption
             .style(move |el| {
                 el.font(TextStyle::new(13.0, 500.0).lh(16.25))
                     .color(tokens.caption_text)
@@ -472,10 +494,15 @@ fn placard<'a>(
             })
             .build(cx),
     );
-    if count > 1 {
+    // The library fixture mounts `<Lightbox.Counter/>` without a formatter (AT-C01: "1 / 12", "1 / 0");
+    // the galleries use the demo's `{current} of {total}` copy (UI-618).
+    if count > 1 || library_counter {
+        let mut counter = parts::counter(lb);
+        if !library_counter {
+            counter = counter.format(|current, total| format!("{current} of {total}"));
+        }
         block = block.child(
-            parts::counter(lb)
-                .format(|current, total| format!("{current} of {total}"))
+            counter
                 .style(move |el| {
                     let el = el
                         .font(TextStyle::new(11.0, 400.0).lh(13.75).features("'tnum' 1"))
@@ -535,6 +562,58 @@ fn placard<'a>(
         }
     }
     placard
+}
+
+/// The library fixture's Previous/Next buttons (`L/lightbox.test.tsx:202-203`: `<LightboxPrevious>` and
+/// `<LightboxNext>` as Content children). AT-B01 drives their activation and disabled states.
+fn mini_nav(lb: &Lb<'_, DemoApp>, cx: &mut Cx<DemoApp>, tokens: Tokens) -> El {
+    let style = move |el: El, state: &parts::ButtonState| {
+        let mut el = el.size(36.0, 36.0).radius(18.0).fill(tokens.page_bg);
+        if state.disabled {
+            el = el.opacity(0.3);
+        }
+        el
+    };
+    rune::row()
+        .key("viewer/mini-nav")
+        .pin(Some(12.0), None, None, Some(12.0))
+        .gap(8.0)
+        .paint_order(31)
+        .child(parts::previous(lb).label("Previous").style(style).build(cx))
+        .child(parts::next(lb).label("Next").style(style).build(cx))
+}
+
+/// The library fixture's focusable sidebar (AT-K05): inside Content, outside the Stage. Keys on it are
+/// page keys (`FocusTarget::Other`), so arrows do not navigate and `+` is swallowed without zooming.
+fn mini_sidebar(tokens: Tokens) -> El {
+    rune::el()
+        // A consumer control inside Content: the core knows it is inside the dialog, and (with the
+        // Stage mounted) outside the Stage, exactly like ramka's React-tree containment.
+        .key(keys::control(ramka::core::ControlId::Custom(9)))
+        .label("Mini sidebar")
+        .focusable(true)
+        .absolute(12.0, 64.0)
+        .size(120.0, 32.0)
+        .radius(8.0)
+        .fill(tokens.page_bg)
+        .paint_order(31)
+        .child(rune::text("Sidebar").color(tokens.caption_text))
+}
+
+/// The library fixture's focusable text field (AT-K07): mapped to `FocusTarget::TextField` by
+/// [`keys::text_field`], so every key but Escape is left to the typing surface.
+fn mini_text_field(tokens: Tokens) -> El {
+    rune::el()
+        .key(keys::text_field())
+        .label("Mini text field")
+        .role("textbox")
+        .focusable(true)
+        .absolute(12.0, 104.0)
+        .size(200.0, 32.0)
+        .radius(8.0)
+        .fill(tokens.page_bg)
+        .paint_order(31)
+        .child(rune::text("Type here").color(tokens.caption_text))
 }
 
 /// F-RTL-HANDLE's in-viewer overlay (ICR D-FIXTURES-4, `rtl-demos.tsx:64-81`): "First" / "Photo 4" / "Last"
@@ -645,6 +724,8 @@ pub fn viewer<'a>(s: &DemoApp, lb: &'a Lb<'a, DemoApp>, cx: &mut Cx<DemoApp>) ->
 
     let gallery = &s.fixture.gallery;
     let count = view.item_count;
+    let is_mini = matches!(s.fixture.kind, crate::fixtures::FixtureKind::Mini(_));
+    let has_stage = s.fixture.config.has_stage;
     let show_strip = gallery.thumbnails != Thumbnails::Never && count > 1;
     let strip_visible = show_strip && (gallery.thumbnails == Thumbnails::Always || md);
     let snug = slides_layout(s) == SlidesLayout::Snug;
@@ -724,6 +805,12 @@ pub fn viewer<'a>(s: &DemoApp, lb: &'a Lb<'a, DemoApp>, cx: &mut Cx<DemoApp>) ->
         .slide(move |index, item_view| slider.slide(index, item_view))
         .build(cx)
         .paint_order(if zoomed { 10 } else { 0 });
+    // AT-K05: the optional Stage scopes gallery keys/zoom/pull; the slides stay its only child.
+    let slides = if has_stage {
+        parts::stage(lb).child(slides).build(cx)
+    } else {
+        slides
+    };
 
     // UI-625: the top row paints above zoomed media (z 30) at every width.
     let mut chrome = crate::gallery::chrome::top_chrome(s, lb, cx)
@@ -774,11 +861,29 @@ pub fn viewer<'a>(s: &DemoApp, lb: &'a Lb<'a, DemoApp>, cx: &mut Cx<DemoApp>) ->
         gallery.thumbnails,
         placard_strip,
         counter_sr_only,
+        is_mini,
+        is_mini.then_some("X"),
         zoomed,
         bottom_vis,
     );
 
     let mut content = parts::content(lb).label(gallery.aria_label.clone());
+    // The library fixture's focusable sidebar lives inside Content but outside the Stage (AT-K05); it
+    // comes before the chrome so it is the first non-Content focusable the harness can find.
+    if is_mini && has_stage {
+        content = content.child(mini_sidebar(tokens));
+    }
+    if is_mini
+        && matches!(
+            s.fixture.kind,
+            crate::fixtures::FixtureKind::Mini(crate::fixtures::MiniSpec {
+                text_field: true,
+                ..
+            })
+        )
+    {
+        content = content.child(mini_text_field(tokens));
+    }
     content = content.child(chrome);
     if s.fixture.kind == crate::fixtures::FixtureKind::RtlHandle {
         content = content.child(rtl_goto_row(tokens));
@@ -787,13 +892,35 @@ pub fn viewer<'a>(s: &DemoApp, lb: &'a Lb<'a, DemoApp>, cx: &mut Cx<DemoApp>) ->
     // `mix-blend-mode: plus-lighter`): the new slides fade in over the outgoing frame's media boxes, additively
     // (`dissolve`). The wrapper is always present so the slides never reparent.
     let crossfade = s.skin.layout_crossfade();
-    let mut layout_stage = rune::el()
-        .key("demo/layout-stage")
-        .absolute(0.0, 0.0)
-        .w_full()
-        .h_full()
-        .dissolve()
-        .paint_order(if zoomed { 10 } else { 0 });
+    // AT-B05: the library fixture can inset the Slides area inside Content, leaving a scrim band.
+    let inset = if matches!(
+        s.fixture.kind,
+        crate::fixtures::FixtureKind::Mini(crate::fixtures::MiniSpec { inset: true, .. })
+    ) {
+        48.0
+    } else {
+        0.0
+    };
+    let mut layout_stage = if inset > 0.0 {
+        rune::el()
+            .key("demo/layout-stage")
+            .absolute(inset, inset)
+            .size((vw - 2.0 * inset).max(0.0), (vh - 2.0 * inset).max(0.0))
+    } else {
+        rune::el()
+            .key("demo/layout-stage")
+            .absolute(0.0, 0.0)
+            .w_full()
+            .h_full()
+    }
+    .dissolve()
+    .paint_order(if zoomed { 10 } else { 0 });
+    // A Stage has no intrinsic height (`grow(1)`): give it the layout box it fills.
+    let slides = if has_stage {
+        rune::col().w_full().h_full().child(slides)
+    } else {
+        slides
+    };
     match crossfade {
         Some(cf) => {
             layout_stage = layout_stage
@@ -807,6 +934,10 @@ pub fn viewer<'a>(s: &DemoApp, lb: &'a Lb<'a, DemoApp>, cx: &mut Cx<DemoApp>) ->
         content = content.child(dock);
     }
     content = content.child(placard_el);
+    if is_mini {
+        // The library test fixture's `<LightboxPrevious>` / `<LightboxNext>` (AT-B01).
+        content = content.child(mini_nav(lb, cx, tokens));
+    }
     let content = content.build(cx);
 
     let backdrop = parts::backdrop(lb)
