@@ -641,6 +641,96 @@ fn ges_130_navigation_resets_zoom_and_keys_zoom_in_then_pan() {
 }
 
 #[test]
+fn ges_750_each_zoom_part_uses_its_own_props() {
+    use crate::zoom::ZoomProps;
+    let mut h = Harness::new(plain(), 3);
+    // Slide 0: maxZoom 1.5 and zoomStep 3; slide 1: no props of its own (LightboxConfig.zoom).
+    h.core.set_zoom_parts(&[
+        (
+            0,
+            Some(ZoomProps {
+                max_zoom: Some(1.5),
+                zoom_step: 3.0,
+                ..ZoomProps::default()
+            }),
+        ),
+        (1, None),
+        (2, None),
+    ]);
+    h.open_settled(0);
+    assert!(!h.view().controls.zoom_in_disabled);
+    h.key(Key::Char('+'), FocusTarget::Content);
+    h.settle();
+    assert_eq!(
+        h.active_zoom().committed.zoom,
+        1.5,
+        "the step is clamped to slide 0's maxZoom"
+    );
+    assert!(h.view().controls.zoom_in_disabled, "canZoomIn = zoom < 1.5");
+    h.act(Action::Next);
+    h.settle();
+    assert_eq!(h.view().active_index, 1);
+    h.key(Key::Char('+'), FocusTarget::Content);
+    h.settle();
+    assert_eq!(
+        h.active_zoom().committed.zoom,
+        2.0,
+        "slide 1 keeps the config's zoomStep 2"
+    );
+    // Props change on a mounted part: its engine takes them at once (a new minZoom resets it).
+    h.core.set_zoom_parts(&[
+        (0, None),
+        (
+            1,
+            Some(ZoomProps {
+                max_zoom: Some(8.0),
+                zoom_step: 4.0,
+                ..ZoomProps::default()
+            }),
+        ),
+        (2, None),
+    ]);
+    h.key(Key::Char('+'), FocusTarget::Content);
+    h.settle();
+    assert_eq!(h.active_zoom().committed.zoom, 8.0, "2 × 4, maxZoom 8");
+}
+
+#[test]
+fn ges_750_a_mounted_zoom_without_an_engine_rests_enabled() {
+    // L/lightbox-zoom.tsx:274-281: before the engine publishes, zoom = minZoom and maxZoom = prop ?? 4, so
+    // Zoom in is enabled for the active slide while its engine is not measured yet.
+    let mut h = Harness::new(plain(), 3);
+    h.open_settled(0);
+    // The hosts are not laid out (yet): no engine.
+    let mut m = h.page();
+    m.content = Some(Rect::new(0.0, 0.0, W, H));
+    m.items = (0..3)
+        .map(|i| ItemMeasure {
+            index: i,
+            zoom_host: None,
+            media: Some(media_rect(i)),
+            image_natural: Some(Size::new(1600.0, 1200.0)),
+            image: ImageState::Decoded,
+            morph_target: Some(media_rect(i)),
+            morph_radii: [0.0; 4],
+        })
+        .collect();
+    h.core.set_zoom_parts(&[]);
+    h.core.measure(m, h.now);
+    assert!(
+        h.view().items[0].zoom.is_none(),
+        "no engine without a host box"
+    );
+    assert!(
+        h.view().controls.zoom_in_disabled,
+        "no Zoom part: ZoomIn has no context and stays disabled"
+    );
+    h.core.set_zoom_parts(&[(0, None), (1, None), (2, None)]);
+    assert!(!h.view().controls.zoom_in_disabled);
+    assert!(h.view().controls.zoom_out_disabled);
+}
+
+#[test]
 fn c_session_1_an_input_animation_samples_t0_in_the_following_frame() {
     let mut h = Harness::new(plain(), 2);
     h.open_settled(0);

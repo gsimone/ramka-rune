@@ -796,6 +796,8 @@ impl LightboxState {
             core.set_items(&pass.items);
             self.sent_items = Some(pass.items.clone());
         }
+        // GES-750: per-slide Zoom props (the core ignores an unchanged set).
+        core.set_zoom_parts(&pass.zoom_props);
         // Trigger registration reads the measured attachment (Root::set_triggers): measure first, and
         // re-register when a trigger's element attaches or detaches (ramka's registration effects re-run).
         let attached = |m: &Measurements| -> Vec<(ramka_core::TriggerId, bool)> {

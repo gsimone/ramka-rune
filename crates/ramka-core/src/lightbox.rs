@@ -145,6 +145,8 @@ struct Core {
     scroll_index: Option<usize>,
     /// One engine per mounted `Lightbox.Zoom` (by slide index).
     engines: BTreeMap<usize, ZoomEngine>,
+    /// The mounted `Lightbox.Zoom` parts: index → the part's own props (`None` = `LightboxConfig.zoom`).
+    zoom_parts: BTreeMap<usize, Option<ZoomProps>>,
     /// Engines whose image detection (`detect()`) runs at the next measure (mount, image load).
     detect_pending: Vec<usize>,
     /// Slide whose recogniser is attached (GES-130a); detached when the active index moves.
@@ -209,6 +211,7 @@ impl LightboxCore {
             index_commit_pending: false,
             scroll_index: None,
             engines: BTreeMap::new(),
+            zoom_parts: BTreeMap::new(),
             detect_pending: Vec::new(),
             attached_zoom: None,
             pull: Pull::new(),
@@ -262,6 +265,30 @@ impl LightboxCore {
         self.core.pump();
         self.core.build_view();
     }
+    /// The mounted Zoom parts and their props (GES-750: each `Lightbox.Zoom` owns `minZoom`, `maxZoom`,
+    /// `zoomStep`, `scrollToZoom`, `wheelSensitivity`, `keyboardPanDistance`, `doubleClickDelay`; a part
+    /// without props takes `LightboxConfig.zoom`). Engines of changed slides take the new props at once.
+    pub fn set_zoom_parts(&mut self, parts: &[(usize, Option<ZoomProps>)]) {
+        let next: BTreeMap<usize, Option<ZoomProps>> = parts.iter().copied().collect();
+        if next == self.core.zoom_parts {
+            return;
+        }
+        self.core.zoom_parts = next;
+        let core = &mut self.core;
+        for (index, engine) in core.engines.iter_mut() {
+            let props = core
+                .zoom_parts
+                .get(index)
+                .copied()
+                .flatten()
+                .unwrap_or(core.cfg.zoom);
+            if engine.props() != props {
+                engine.set_props(props);
+            }
+        }
+        self.core.build_view();
+    }
+
     pub fn set_triggers(&mut self, t: &[TriggerSpec]) {
         self.core.triggers = t.to_vec();
         self.core.with_root(|root, f, _| root.set_triggers(t, f));
@@ -498,6 +525,15 @@ impl Core {
         self.root.view().active_index
     }
 
+    /// Slide `index`'s Zoom props: its part's own, else `LightboxConfig.zoom` (GES-750).
+    fn zoom_props_of(&self, index: usize) -> ZoomProps {
+        self.zoom_parts
+            .get(&index)
+            .copied()
+            .flatten()
+            .unwrap_or(self.cfg.zoom)
+    }
+
     fn active_engine(&self) -> Option<&ZoomEngine> {
         self.engines.get(&self.active())
     }
@@ -702,8 +738,10 @@ impl Core {
         let prev = std::mem::replace(&mut self.cfg, cfg);
         if prev.zoom != self.cfg.zoom {
             let props = self.cfg.zoom;
-            for engine in self.engines.values_mut() {
-                engine.set_props(props);
+            for (index, engine) in self.engines.iter_mut() {
+                if self.zoom_parts.get(index).copied().flatten().is_none() {
+                    engine.set_props(props);
+                }
             }
         }
         if prev.scrub_on_select != self.cfg.scrub_on_select
@@ -801,7 +839,6 @@ impl Core {
 
     /// Zoom engines follow the mounted `Lightbox.Zoom` parts (Item content mounted with a host).
     fn sync_engines(&mut self) {
-        let props = self.cfg.zoom;
         let reduced = self.env.reduced_motion;
         let present: Vec<(usize, ImageState)> = self
             .raw
@@ -821,6 +858,7 @@ impl Core {
         for (index, image) in present {
             let fresh = !self.engines.contains_key(&index);
             if fresh {
+                let props = self.zoom_props_of(index);
                 let mut engine = ZoomEngine::new(index, props, reduced);
                 engine
                     .session_mut()
@@ -1511,7 +1549,22 @@ impl Core {
             .find(|spec| spec.index == active)
             .and_then(|spec| spec.caption.clone());
         let captions_registered = registry.items().iter().any(|spec| spec.caption.is_some());
-        let zoom_state = self.active_engine().map(|e| e.state());
+        // GES-750: a mounted Zoom whose engine is not ready yet publishes its resting state (`zoom = minZoom`,
+        // `maxZoom = prop ?? 4`, L/lightbox-zoom.tsx:274-281), so Zoom in is enabled from the first frame.
+        let zoom_state = self.active_engine().map(|e| e.state()).or_else(|| {
+            let active = self.active();
+            self.zoom_parts.contains_key(&active).then(|| {
+                let p = self.zoom_props_of(active);
+                let max_zoom = p.max_zoom.unwrap_or(4.0);
+                crate::view::ZoomState {
+                    zoom: p.min_zoom,
+                    max_zoom,
+                    can_zoom_in: p.min_zoom < max_zoom,
+                    can_zoom_out: false,
+                    ..crate::view::ZoomState::default()
+                }
+            })
+        });
         let (p, user_scroll) = self.slides.as_ref().map_or((0.0, true), |(_, s)| {
             (s.position(), s.user_scroll_enabled())
         });

@@ -26,7 +26,8 @@ use crate::keys;
 pub struct Zoom<'a, S: 'static> {
     pub(crate) lb: &'a Lb<'a, S>,
     pub(crate) index: usize,
-    pub(crate) props: ZoomProps,
+    /// The part's own props (GES-750); `None` = `LightboxConfig.zoom`.
+    pub(crate) props: Option<ZoomProps>,
     pub(crate) child: Option<El>,
     live_scale: Option<Live<f32>>,
     live_offset: Option<Live<[f32; 2]>>,
@@ -36,7 +37,7 @@ pub fn zoom<'a, S: 'static>(lb: &'a Lb<'a, S>, index: usize) -> Zoom<'a, S> {
     Zoom {
         lb,
         index,
-        props: ZoomProps::default(),
+        props: None,
         child: None,
         live_scale: None,
         live_offset: None,
@@ -44,8 +45,10 @@ pub fn zoom<'a, S: 'static>(lb: &'a Lb<'a, S>, index: usize) -> Zoom<'a, S> {
 }
 
 impl<'a, S: 'static> Zoom<'a, S> {
+    /// This slide's Zoom props (`L/lightbox-zoom.tsx` `minZoom`/`maxZoom`/`zoomStep`/…, GES-750); without
+    /// them the engine uses `LightboxConfig.zoom`.
     pub fn props(mut self, props: ZoomProps) -> Self {
-        self.props = props;
+        self.props = Some(props);
         self
     }
     pub fn child(mut self, el: El) -> Self {
@@ -311,7 +314,7 @@ mod tests {
         let pass = rt.state.lb.published_pass();
         let (index, props) = pass.zoom_props.first().expect("zoom props");
         assert_eq!(*index, 0);
-        assert_eq!(props.max_zoom, Some(6.0));
+        assert_eq!(props.and_then(|p| p.max_zoom), Some(6.0));
         assert!(
             pass.measure_keys.iter().any(|k| *k == keys::zoom_host(0)),
             "host measured for GES-303"

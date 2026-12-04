@@ -81,7 +81,8 @@ pub struct PassRegistry {
     pub has_stage: bool,
     pub has_strip: bool,
     /// Per-slide Zoom part props.
-    pub zoom_props: Vec<(usize, ZoomProps)>,
+    /// Mounted Zoom parts and their own props (`None` = `LightboxConfig.zoom`; GES-750).
+    pub zoom_props: Vec<(usize, Option<ZoomProps>)>,
     /// Keys whose layout the *next* pass reads in `Lb::begin`.
     pub measure_keys: Vec<String>,
     /// Layout (`cx.layout`, window points `[x, y, w, h]`) of the previous pass's `measure_keys`.
@@ -227,7 +228,7 @@ impl<'a, S: 'static> Lb<'a, S> {
         self.st.pass.borrow_mut().thumbs.push(index);
     }
 
-    pub fn register_zoom_props(&self, index: usize, props: ZoomProps) {
+    pub fn register_zoom_props(&self, index: usize, props: Option<ZoomProps>) {
         self.st.pass.borrow_mut().zoom_props.push((index, props));
     }
 
