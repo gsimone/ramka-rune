@@ -35,6 +35,10 @@ pub struct Measurements {
     pub strip: Option<StripMeasure>,
     /// Rects of mounted chrome controls (hit-testing `no_pull`).
     pub controls: Vec<(ControlId, Rect)>,
+    /// Slides scrollport rect (client coords; hit-testing `HitTarget::slides`, PLAN §9.8).
+    pub slides_rect: Option<Rect>,
+    /// Thumbnail strip root rect (client coords; hit-testing `HitTarget::strip`, UI-619).
+    pub strip_rect: Option<Rect>,
 }
 
 /// Slides scrollport + track layout (unzoomed, GES-159).
@@ -56,6 +60,10 @@ pub struct SlideBox {
 }
 
 /// One mounted Item.
+///
+/// Rect contract (PLAN §9.8): the binding hands `cx.layout` boxes, i.e. client coords **with the slides track
+/// translate and the zoom/pull transforms excluded**. `LightboxCore::measure` adds the current
+/// `SlidesView::track_translate_x` to `zoom_host`, `media` and `morph_target` before any machine reads them.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ItemMeasure {
     pub index: usize,

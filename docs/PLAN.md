@@ -1089,6 +1089,20 @@ B-SLIDES-1/2, B-THUMBS-1/2, B-TRIGGER-2/3, W0-SPIKES-2/3 → I-BIND/I-INPUT; D-C
 D-VIEWER-3 → D-FIXTURES.
 
 
+### 9.8 I-ARBITER (integrator)
+- `view.rs`: `Measurements::{slides_rect, strip_rect}: Option<Rect>` (client coords) for hit-testing; `ItemMeasure`
+  rect contract: `cx.layout` boxes **without** the track translate and zoom/pull transforms — `LightboxCore`
+  adds the current `track_translate_x` to `zoom_host`/`media`/`morph_target` before machines read them.
+- `arbiter.rs`: `WrapperRect { index, host, rect }` (+ `from_pose`), `hit_target(m, wrappers, has_stage, p)` with
+  paint order controls → strip → slides (wrappers) → stage → Content itself, backdrop outside Content;
+  `ArbiterHost` trait (recognisers + browser facts, implemented by `LightboxCore`); `Arbiter::{dispatch,
+  pointer, touch, wheel, magnify, owner, active_pointers, reset}`. The arbiter emulates implicit capture,
+  pull's `setPointerCapture`, native panning with `pointercancel` on claim, the native pinch guard, the morph
+  guard's wheel-target latch (C-GUARD-2), View-Transition root hit-testing and the UI-404 click.
+- Contract for I-BIND: the UI-404 scrim click is detected in core (`ArbiterHost::scrim_click` → close); the
+  Content part's own scrim press must stop dispatching `Action::ContentScrimClick` once the binding feeds
+  pointer input, or it closes twice (the Action stays for synthetic callers).
+
 ---
 
 ## Appendix A — Spec id → package
