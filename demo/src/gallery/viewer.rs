@@ -41,14 +41,14 @@
 //! * Skin transitions for Backdrop/Content are published by the core (`ViewState.skin`) and rendered by
 //!   B-OVERLAY's parts.
 
-use ramka::core::{Dir, ItemId, StripView, ViewState, ZoomProps};
+use ramka::core::{Dir, ItemId, StripView, ZoomProps};
 use ramka::parts;
 use ramka::{Lb, keys};
 use rune::{Align, Color, Cx, El, Pixels, TextStyle};
 
 use crate::app::DemoApp;
 use crate::fixtures::{BackdropKind, Thumbnails};
-use crate::gallery::skin::SlidesLayout;
+use crate::gallery::skin::{ChromeVisibility, ItemDim, SlidesLayout};
 use crate::photos::PHOTOS;
 use crate::theme::{self, Tokens};
 
@@ -132,11 +132,7 @@ struct Geometry {
     strip_docked: bool,
 }
 
-/// One item's display metadata. The homepage table (UI-602) is the demo's table; synthetic fixtures
-/// beyond it follow UI-484 (F-PHOTOS): id `photo-{i}`, alt `"Photo {i+1}"`, caption
-/// `"July {(i mod 28)+1}, 2024"` and the six cycling intrinsic sizes.
-///
-/// ICR D-VIEWER-3 asks D-FIXTURES to own this table (`Fixture::items`) so the viewer stops guessing.
+/// One item's display metadata, from the fixture's item table (ICR D-VIEWER-3 / D-FIXTURES-1).
 #[derive(Clone, Debug, PartialEq)]
 struct ItemMeta {
     id: String,
@@ -146,48 +142,20 @@ struct ItemMeta {
     alt: String,
 }
 
-/// Intrinsic sizes of the F-PHOTOS synthetic items, period 6 (UI-484).
-const SYNTHETIC_SIZES: [(u32, u32); 6] = [
-    (1600, 1067),
-    (1067, 1600),
-    (1600, 1600),
-    (1600, 900),
-    (1200, 1600),
-    (1600, 1200),
-];
-
-fn item_meta(index: usize) -> ItemMeta {
-    match PHOTOS.get(index) {
-        Some(photo) => ItemMeta {
-            id: photo.id.to_string(),
-            width: f64::from(photo.width),
-            height: f64::from(photo.height),
-            caption: photo.caption.to_string(),
-            alt: photo.alt.to_string(),
-        },
-        None => {
-            let (width, height) = SYNTHETIC_SIZES[index % SYNTHETIC_SIZES.len()];
-            ItemMeta {
-                id: format!("photo-{index}"),
-                width: f64::from(width),
-                height: f64::from(height),
-                caption: format!("July {}, 2024", index % 28 + 1),
-                alt: format!("Photo {}", index + 1),
-            }
-        }
+fn item_meta(kind: crate::fixtures::FixtureKind, index: usize) -> ItemMeta {
+    let m = crate::fixtures::item_meta(kind, index);
+    ItemMeta {
+        id: m.id,
+        width: f64::from(m.width),
+        height: f64::from(m.height),
+        caption: m.caption,
+        alt: m.alt,
     }
 }
 
-/// The demo's slides layout. UI-616/UI-804: the gallery's `slidesLayout` prop is the first-visit default
-/// and the persisted user choice wins when the layout toggle is on. `Prefs` carries the persisted value
-/// today; ICR D-VIEWER-1 asks D-SKIN for the live (toggled) value.
+/// The live slides layout (UI-616): the skin merges the stored preference with the toggle (ICR D-VIEWER-1).
 fn slides_layout(s: &DemoApp) -> SlidesLayout {
-    if s.fixture.gallery.layout_toggle {
-        s.prefs.slides_layout
-    } else {
-        // UI-804: slidesLayout defaults to 'bleed'; F-PHOTOS declares bleed (UI-484).
-        SlidesLayout::Bleed
-    }
+    s.skin.slides_layout()
 }
 
 /// The letterbox bottom band (UI-609): 138 with a mounted strip, 72 ≥md without one, 64 <md.
@@ -262,28 +230,6 @@ fn placeholder_at(s: &DemoApp, index: usize) -> Option<Pixels> {
     }
 }
 
-/// What the chrome hide recipe's resting target is (UI-621…623). The 200 ms transition belongs to D-SKIN.
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct ChromeTargets {
-    top: f32,
-    placard: f32,
-    dock: f32,
-}
-
-fn chrome_targets(view: &ViewState, md: bool) -> ChromeTargets {
-    let pulling = view.content.pulling || view.content.pull_dismissing;
-    let zoomed = view.content.zoomed;
-    // UI-623: all hideable chrome hides while pulling/dismissing.
-    // UI-622: the placard and the strip hide while zoomed; the top row hides on <md only.
-    let top_hidden = pulling || (zoomed && !md);
-    let below_hidden = pulling || zoomed;
-    ChromeTargets {
-        top: if top_hidden { 0.0 } else { 1.0 },
-        placard: if below_hidden { 0.0 } else { 1.0 },
-        dock: if below_hidden { 0.0 } else { 1.0 },
-    }
-}
-
 struct Slider<'a> {
     lb: &'a Lb<'a, DemoApp>,
     geometry: Geometry,
@@ -297,6 +243,8 @@ struct Slider<'a> {
     count: usize,
     show_strip: bool,
     zoomed: bool,
+    /// UI-624 snug neighbour dim (inactive items, snug md only).
+    dim: Option<ItemDim>,
 }
 
 impl Slider<'_> {
@@ -344,6 +292,21 @@ impl Slider<'_> {
             // UI-304: with a tablist the thumbnail names the tabpanel; without one the item names itself.
             item = item.label(format!("{} of {}", index + 1, self.count));
         }
+        if let Some(dim) = self.dim {
+            // UI-624: inactive snug cards dim (transitioned opacity × untransitioned filter opacity, blur).
+            item = item.with_state(move |el, view: &ramka::core::ItemView| {
+                if view.active {
+                    el
+                } else {
+                    let el = el.opacity(dim.opacity * dim.filter_opacity);
+                    if dim.blur > 0.0 {
+                        el.blur(dim.blur)
+                    } else {
+                        el
+                    }
+                }
+            });
+        }
 
         let mut slide = parts::slide(lb, index)
             .width(width)
@@ -390,6 +353,8 @@ struct ThumbStrip<'a> {
     images: &'a [Option<Pixels>],
     visible: bool,
     tokens: Tokens,
+    /// UI-620: the skin's strip fade (0 until positioned, then 200 ms ease-out).
+    opacity: f32,
 }
 
 impl ThumbStrip<'_> {
@@ -424,17 +389,18 @@ impl ThumbStrip<'_> {
                 ),
         );
 
+        let strip_opacity = self.opacity;
         let mut root = strip
-            .with_state(|el, strip: &StripView| {
+            .with_state(move |el, strip: &StripView| {
                 // UI-620: padding-block 5 (82 total) and the 40 px smoothstep mask on both inline ends.
                 // CSS -webkit-mask-image stops 0/.156/.5/.844/1 at 0/25/50/75/100 % of the fade are
                 // exactly smoothstep, which clip_fade evaluates.
                 let el = el
                     .py(STRIP_PAD_BLOCK)
                     .clip_fade(STRIP_MASK, 0.0, STRIP_MASK, 0.0);
-                // UI-620/STY: hidden until the track has been positioned (200 ms fade-in is D-SKIN's).
+                // UI-620/STY: hidden until the track has been positioned, then the skin's 200 ms fade-in.
                 if strip.positioned {
-                    el.opacity(1.0)
+                    el.opacity(strip_opacity)
                 } else {
                     el.opacity(0.0)
                 }
@@ -457,8 +423,8 @@ impl ThumbStrip<'_> {
 
 /// UI-619: full-width dock pinned to the scrollport's bottom, padding inline 12 and bottom 16 + safe;
 /// z 2 within Slides (UI-622/625: 0 while zoomed so the raised media paints over the fading strip).
-fn dock(strip: El, zoomed: bool, safe_bottom: f32, opacity: f32) -> El {
-    rune::el()
+fn dock(strip: El, zoomed: bool, safe_bottom: f32, vis: ChromeVisibility) -> El {
+    let el = rune::el()
         .key(ids::DOCK)
         .pin(
             Some(0.0),
@@ -470,8 +436,9 @@ fn dock(strip: El, zoomed: bool, safe_bottom: f32, opacity: f32) -> El {
         .px(DOCK_PAD_INLINE)
         .h_fit()
         .paint_order(if zoomed { 0 } else { 2 })
-        .opacity(opacity)
-        .child(strip)
+        .opacity(vis.opacity)
+        .child(strip);
+    if vis.visible { el } else { el.inert() }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -485,7 +452,7 @@ fn placard<'a>(
     strip: Option<El>,
     counter_sr_only: bool,
     zoomed: bool,
-    chrome_opacity: f32,
+    vis: ChromeVisibility,
 ) -> El {
     let count = lb.view().item_count;
     let max_width = (geometry.vw - 2.0 * PLACARD_PAD_INLINE).max(0.0);
@@ -533,7 +500,10 @@ fn placard<'a>(
         .items_center()
         .px(PLACARD_PAD_INLINE)
         .paint_order(if zoomed { 0 } else { 30 })
-        .opacity(chrome_opacity);
+        .opacity(vis.opacity);
+    if !vis.visible {
+        placard = placard.inert();
+    }
 
     if !geometry.show_strip {
         // UI-618 solo: the placard centres itself in the (symmetric) bottom band.
@@ -580,7 +550,9 @@ pub fn viewer<'a>(s: &DemoApp, lb: &'a Lb<'a, DemoApp>, cx: &mut Cx<DemoApp>) ->
     let snug = slides_layout(s) == SlidesLayout::Snug;
     let strip_docked = view.dir == Dir::Ltr;
     let zoomed = view.content.zoomed;
-    let targets = chrome_targets(view, md);
+    // UI-621…623: the skin's 200 ms hide recipe (ICR D-SKIN-1).
+    let top_vis = s.skin.top_chrome(md);
+    let bottom_vis = s.skin.bottom_chrome();
 
     let geometry = Geometry {
         vw,
@@ -606,7 +578,7 @@ pub fn viewer<'a>(s: &DemoApp, lb: &'a Lb<'a, DemoApp>, cx: &mut Cx<DemoApp>) ->
         strip_docked,
     };
 
-    let metas: Vec<ItemMeta> = (0..count).map(item_meta).collect();
+    let metas: Vec<ItemMeta> = (0..count).map(|i| item_meta(s.fixture.kind, i)).collect();
     let images: Vec<Option<Pixels>> = (0..count).map(|i| pixels_at(s, i)).collect();
     let placeholders: Vec<Option<Pixels>> = (0..count).map(|i| placeholder_at(s, i)).collect();
     let widths: Vec<f32> = metas
@@ -637,6 +609,7 @@ pub fn viewer<'a>(s: &DemoApp, lb: &'a Lb<'a, DemoApp>, cx: &mut Cx<DemoApp>) ->
         count,
         show_strip,
         zoomed,
+        dim: (geometry.snug && geometry.md).then(|| s.skin.neighbour_dim()),
     };
 
     let slides = parts::slides(lb)
@@ -648,9 +621,12 @@ pub fn viewer<'a>(s: &DemoApp, lb: &'a Lb<'a, DemoApp>, cx: &mut Cx<DemoApp>) ->
         .paint_order(if zoomed { 10 } else { 0 });
 
     // UI-625: the top row paints above zoomed media (z 30) at every width.
-    let chrome = crate::gallery::chrome::top_chrome(s, lb, cx)
+    let mut chrome = crate::gallery::chrome::top_chrome(s, lb, cx)
         .paint_order(30)
-        .opacity(targets.top);
+        .opacity(top_vis.opacity);
+    if !top_vis.visible {
+        chrome = chrome.inert();
+    }
 
     let strip = if show_strip {
         Some(
@@ -661,6 +637,7 @@ pub fn viewer<'a>(s: &DemoApp, lb: &'a Lb<'a, DemoApp>, cx: &mut Cx<DemoApp>) ->
                 images: &images,
                 visible: strip_visible,
                 tokens,
+                opacity: s.skin.strip_opacity(),
             }
             .build(cx),
         )
@@ -672,7 +649,7 @@ pub fn viewer<'a>(s: &DemoApp, lb: &'a Lb<'a, DemoApp>, cx: &mut Cx<DemoApp>) ->
     let mut placard_strip: Option<El> = None;
     match (strip, strip_docked) {
         (Some(strip), true) => {
-            dock_el = Some(dock(strip, zoomed, safe[2], targets.dock));
+            dock_el = Some(dock(strip, zoomed, safe[2], bottom_vis));
         }
         (Some(strip), false) => placard_strip = Some(strip),
         (None, _) => {}
@@ -691,7 +668,7 @@ pub fn viewer<'a>(s: &DemoApp, lb: &'a Lb<'a, DemoApp>, cx: &mut Cx<DemoApp>) ->
         placard_strip,
         counter_sr_only,
         zoomed,
-        targets.placard,
+        bottom_vis,
     );
 
     let mut content = parts::content(lb).label(gallery.aria_label.clone());
@@ -746,14 +723,15 @@ mod tests {
     }
 
     fn app(view: ViewState, fixture: Fixture, layout: SlidesLayout) -> DemoApp {
+        let prefs = Prefs {
+            slides_layout: layout,
+        };
         DemoApp {
             lb: LightboxState::for_test(view),
+            skin: Skin::at_rest(&fixture, &prefs),
             fixture,
             images: Images::default(),
-            skin: Skin::default(),
-            prefs: Prefs {
-                slides_layout: layout,
-            },
+            prefs,
         }
     }
 
@@ -1142,32 +1120,5 @@ mod tests {
         );
         let rt = runtime(s, (1280.0, 720.0));
         assert_eq!(opacity(&rt, keys::strip_root()), 0.0);
-    }
-
-    /// UI-621…623: the chrome hide recipe's resting targets (the 200 ms transition is D-SKIN's).
-    #[test]
-    fn ui_621_623_chrome_hide_targets() {
-        let mut view = ViewState::default();
-        let rest = chrome_targets(&view, true);
-        assert_eq!((rest.top, rest.placard, rest.dock), (1.0, 1.0, 1.0));
-
-        view.content.zoomed = true;
-        let md = chrome_targets(&view, true);
-        assert_eq!((md.top, md.placard, md.dock), (1.0, 0.0, 0.0));
-        let sm = chrome_targets(&view, false);
-        assert_eq!((sm.top, sm.placard, sm.dock), (0.0, 0.0, 0.0));
-
-        view.content.zoomed = false;
-        view.content.pulling = true;
-        let pull = chrome_targets(&view, true);
-        assert_eq!((pull.top, pull.placard, pull.dock), (0.0, 0.0, 0.0));
-
-        view.content.pulling = false;
-        view.content.pull_dismissing = true;
-        let dismiss = chrome_targets(&view, false);
-        assert_eq!(
-            (dismiss.top, dismiss.placard, dismiss.dock),
-            (0.0, 0.0, 0.0)
-        );
     }
 }

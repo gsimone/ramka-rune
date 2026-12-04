@@ -74,6 +74,11 @@ pub struct LightboxState {
     sent_measurements: Option<Measurements>,
     /// The view with every Live-published field neutralised, as last returned to Rune.
     built: Option<ViewState>,
+    /// The last view in which the overlay was mounted (the "old root" a close morph fades out, MOR-051).
+    frozen: Option<ViewState>,
+    /// While a close View Transition runs after the overlay unmounted: the frozen overlay composed with the live
+    /// morph and triggers. Parts render it (the overlay stays on screen at `1 − r`, MOR-051 close).
+    ghost: Option<ViewState>,
     /// Raw DOM taps on the canvas (I-RAWINPUT, SPIKES S9).
     #[cfg(target_arch = "wasm32")]
     raw: Option<Rc<RefCell<crate::raw_web::RawTap>>>,
@@ -104,6 +109,8 @@ impl LightboxState {
             sent_env: None,
             sent_measurements: None,
             built: None,
+            frozen: None,
+            ghost: None,
             #[cfg(target_arch = "wasm32")]
             raw: None,
         };
@@ -188,9 +195,61 @@ impl LightboxState {
 
     /// The last published view state.
     pub fn view(&self) -> &ViewState {
+        if let Some(ghost) = &self.ghost {
+            return ghost;
+        }
         match &self.core {
             Some(core) => core.view(),
             None => &self.fallback_view,
+        }
+    }
+
+    /// True while the closed overlay is still shown for a close morph (MOR-051; parts render the frozen view).
+    pub fn is_closing_ghost(&self) -> bool {
+        self.ghost.is_some()
+    }
+
+    /// Track the frozen overlay and compose the close-morph ghost from the core's current view.
+    fn refresh_ghost(&mut self) {
+        let Some(core) = self.core.as_ref() else {
+            return;
+        };
+        let live = core.view();
+        if live.mounted {
+            self.frozen = Some(live.clone());
+            self.ghost = None;
+            return;
+        }
+        let closing = live.morph.phase == ramka_core::MorphPhase::Closing;
+        match (&self.frozen, closing) {
+            (Some(frozen), true) => {
+                let mut g = frozen.clone();
+                g.mounted = true;
+                g.preparing = false;
+                g.open = false;
+                g.morph = live.morph;
+                g.triggers = live.triggers.clone();
+                g.input_block = live.input_block;
+                // The flight carries the active item: the frozen overlay shows it lifted out (MOR-031).
+                for img in live
+                    .morph
+                    .flight
+                    .iter()
+                    .flat_map(|f| [f.old, f.new])
+                    .flatten()
+                {
+                    if let ramka_core::FlightSource::Item(i) = img.source
+                        && let Some(item) = g.items.iter_mut().find(|it| it.index == i)
+                    {
+                        item.hidden_for_morph = true;
+                    }
+                }
+                self.ghost = Some(g);
+            }
+            _ => {
+                self.ghost = None;
+                self.frozen = None;
+            }
         }
     }
 
@@ -457,8 +516,20 @@ impl LightboxState {
 
     /// Registry, environment and measurements of the last published pass → core.
     fn sync(&mut self, now: f64) {
-        let pass = self.published.borrow().clone();
-        let m = self.assemble(&pass);
+        let mut pass = self.published.borrow().clone();
+        let mut m = self.assemble(&pass);
+        if self.ghost.is_some() {
+            // The ghost overlay is not the lightbox's Content (core: unmounted): no items, no overlay geometry.
+            pass.items.clear();
+            m.content = None;
+            m.stage = None;
+            m.slides = None;
+            m.items.clear();
+            m.strip = None;
+            m.controls.clear();
+            m.slides_rect = None;
+            m.strip_rect = None;
+        }
         let Some(core) = self.core.as_mut() else {
             return;
         };
@@ -471,13 +542,22 @@ impl LightboxState {
             core.set_items(&pass.items);
             self.sent_items = Some(pass.items.clone());
         }
-        if self.sent_triggers.as_ref() != Some(&pass.triggers) {
-            core.set_triggers(&pass.triggers);
-            self.sent_triggers = Some(pass.triggers.clone());
-        }
+        // Trigger registration reads the measured attachment (Root::set_triggers): measure first, and
+        // re-register when a trigger's element attaches or detaches (ramka's registration effects re-run).
+        let attached = |m: &Measurements| -> Vec<(ramka_core::TriggerId, bool)> {
+            m.triggers.iter().map(|t| (t.id, t.attached)).collect()
+        };
+        let attachment_changed = self
+            .sent_measurements
+            .as_ref()
+            .is_none_or(|old| attached(old) != attached(&m));
         if self.sent_measurements.as_ref() != Some(&m) {
             core.measure(m.clone(), now);
             self.sent_measurements = Some(m);
+        }
+        if self.sent_triggers.as_ref() != Some(&pass.triggers) || attachment_changed {
+            core.set_triggers(&pass.triggers);
+            self.sent_triggers = Some(pass.triggers.clone());
         }
     }
 
@@ -629,8 +709,9 @@ impl LightboxState {
         };
         let effects = core.take_effects();
         let events = core.take_events();
-        let view = core.view().clone();
         self.events.extend(events);
+        self.refresh_ghost();
+        let view = self.view().clone();
         for effect in effects {
             match effect {
                 Effect::ScrollPageTo { x, y } => {

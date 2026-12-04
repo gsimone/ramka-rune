@@ -322,6 +322,17 @@ impl Skin {
         }
     }
 
+    /// A skin whose chrome and strip are at rest (opacity 1, visible), for view tests that never poll.
+    #[doc(hidden)]
+    pub fn at_rest(fixture: &Fixture, prefs: &Prefs) -> Self {
+        Skin {
+            top: Transition::new(1.0),
+            bottom: Transition::new(1.0),
+            strip: Transition::new(1.0),
+            ..Skin::new(fixture, prefs)
+        }
+    }
+
     /// Advance skin transitions from the lightbox view; true when the view must rebuild.
     ///
     /// `now_s` is the Rune frame clock in seconds (PLAN §3.2): the same clock `poll` receives. The skin

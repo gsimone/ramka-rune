@@ -114,7 +114,7 @@ pub fn top_chrome<'a>(s: &DemoApp, lb: &'a Lb<'a, DemoApp>, cx: &mut Cx<DemoApp>
 
     let width = cx.layout_size("root").map_or(0.0, |size| size[0]);
     let md = width >= MD;
-    let snug = s.prefs.slides_layout == SlidesLayout::Snug;
+    let snug = s.skin.slides_layout() == SlidesLayout::Snug;
     // UI-612/UI-629: `top-[calc(0.75rem + env(safe-area-inset-top))]`; `end-3` takes no safe inset.
     let top = ROW_INSET + cx.safe_area()[0];
 
@@ -128,7 +128,13 @@ pub fn top_chrome<'a>(s: &DemoApp, lb: &'a Lb<'a, DemoApp>, cx: &mut Cx<DemoApp>
         .paint_order(30);
 
     if md && s.fixture.gallery.layout_toggle {
-        row_el = row_el.child(layout_toggle(snug, t, dark, lb));
+        // UI-622/623: the toggle hides with the bottom chrome (zoomed, pulling) — ICR D-CHROME-3.
+        let vis = s.skin.bottom_chrome();
+        let mut toggle = layout_toggle(snug, t, dark, lb).opacity(vis.opacity);
+        if !vis.visible {
+            toggle = toggle.inert();
+        }
+        row_el = row_el.child(toggle);
     }
     if md && s.fixture.gallery.zoom_controls {
         row_el = row_el.child(zoom_capsule(lb, cx, t, dark));
@@ -396,13 +402,9 @@ fn layout_toggle(snug: bool, t: Tokens, dark: bool, lb: &Lb<'_, DemoApp>) -> El 
 /// geometry animation. The skin's 250 ms crossfade and the track rebuild happen on the next build (D-SKIN /
 /// D-VIEWER; see `docs/icr/D-CHROME.md` D-CHROME-4).
 fn activate_layout(s: &mut DemoApp, tx: &mut Tx) {
-    let next = match s.prefs.slides_layout {
-        SlidesLayout::Snug => SlidesLayout::Bleed,
-        SlidesLayout::Bleed => SlidesLayout::Snug,
-    };
-    s.prefs.slides_layout = next;
-    s.prefs.save();
-    tx.instant();
+    // ICR D-CHROME-4: the skin flips, persists and starts the UI-710 crossfade.
+    let reduced = s.lb.published_pass().env.reduced_motion;
+    s.skin.toggle_layout(&mut s.prefs, reduced, tx);
 }
 
 /// UI-617: Base UI's tooltip look on Rune's help overlay.
@@ -466,12 +468,13 @@ mod tests {
     fn app(view: ViewState) -> DemoApp {
         let mut fixture = fixture(FixtureKind::Home);
         fixture.item_count = 14;
+        let prefs = Prefs::default();
         DemoApp {
             lb: LightboxState::for_test(view),
+            skin: Skin::at_rest(&fixture, &prefs),
             fixture,
             images: Images::default(),
-            skin: Skin::default(),
-            prefs: Prefs::default(),
+            prefs,
         }
     }
 

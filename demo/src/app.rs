@@ -76,11 +76,17 @@ pub fn view(s: &DemoApp, cx: &mut Cx<DemoApp>) -> El {
     root
 }
 
-/// `AppSpec::poll`: skin transitions, then the lightbox (`now` = frame clock seconds).
+/// `AppSpec::poll`: the lightbox, then the skin transitions that read its view (`now` = frame clock seconds;
+/// ICR D-SKIN-4: the skin must see this frame's published view).
 pub fn poll(s: &mut DemoApp, now: f64, tx: &mut Tx) -> bool {
-    let skin = s.skin.poll(now, &s.lb, tx);
     let lb = s.lb.poll(now, tx);
+    let skin = s.skin.poll(now, &s.lb, tx);
     skin || lb
+}
+
+/// `AppSpec::on_key`: physical Control reaches only the app hook (SPIKES S8, ICR W0-SPIKES-2, GES-630).
+pub fn on_key(s: &mut DemoApp, e: &rune::KeyEvent, tx: &mut Tx) -> bool {
+    s.lb.on_app_key(e, tx)
 }
 
 /// Run the demo window for `kind` (native) / mount the canvas (web).
@@ -92,7 +98,11 @@ pub fn run(kind: FixtureKind) {
     let spec = rune::AppSpec {
         setup: Some(setup),
         poll: Some(poll),
+        on_key: Some(on_key),
         ..rune::AppSpec::new("ramka", (1100.0, 760.0), init_fn, view)
     };
-    rune::App::new(spec).tab_visits_controls(true).run();
+    rune::App::new(spec)
+        .tab_visits_controls(true)
+        .modifier_keys()
+        .run();
 }

@@ -137,7 +137,19 @@ pub fn page<'a>(s: &DemoApp, lb: &'a Lb<'a, DemoApp>, cx: &mut Cx<DemoApp>) -> E
         .scroll(ScrollSpec {
             stick_bottom: false,
         })
+        // ICR W0-SPIKES-3 / S11: mirror the page scroll offset into the binding (STI-010).
+        .on_scroll_offset(lb.page_scroll_watch())
+        // ICR B-OVERLAY-4: while the overlay is mounted but not yet revealed (no modal yet) the page must not
+        // scroll from a wheel (OPN-040).
+        .on_wheel(
+            |s: &mut DemoApp, _e: rune::WheelEvent, _tx: &mut rune::Tx| s.lb.page_wheel_guard(),
+        )
         .child(body);
+    // UI-627: the document's `scroll-padding-top` (56 px below md, 0 from md).
+    lb.set_page_scroll_padding(ramka::core::Insets {
+        top: if md { 0.0 } else { 56.0 },
+        ..ramka::core::Insets::default()
+    });
     if rtl {
         page = page.dir(Direction::Rtl);
     }
