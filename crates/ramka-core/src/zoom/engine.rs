@@ -229,6 +229,16 @@ impl ZoomEngine {
         }
     }
 
+    /// Read access to the session (`getZoom`, the pose controller; PLAN §9.9).
+    pub fn session(&self) -> &ZoomSession {
+        &self.session
+    }
+
+    /// Read access to the recogniser (`data-zooming`, timers; PLAN §9.9).
+    pub fn gestures(&self) -> &ZoomGestures {
+        &self.gestures
+    }
+
     pub fn session_mut(&mut self) -> &mut ZoomSession {
         &mut self.session
     }
@@ -281,6 +291,13 @@ impl ZoomEngine {
             // `touchAction: zoom > minZoom ? 'none' : 'pan-x pan-y'` (:395, GES-201) — here `minZoom`.
             touch_pan_allowed: !(committed.zoom > min_zoom),
         }
+    }
+
+    /// The `--lightbox-zoom-progress` value currently on Content (`dialogElement.style.getPropertyValue`,
+    /// zoom-chrome.ts:100-110). Content is shared by every slide's binding, so the aggregate hands the read-back
+    /// in before each [`Self::chrome`] call (PLAN §9.9); without it the engine assumes its own last write.
+    pub fn set_chrome_read_back(&mut self, progress: Option<f64>) {
+        self.chrome_bind.applied_progress = progress;
     }
 
     /// GES-752 hold logic for the active slide's dialog chrome (`bindZoomChrome`, zoom-chrome.ts:44-138).

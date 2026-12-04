@@ -1103,6 +1103,28 @@ D-VIEWER-3 → D-FIXTURES.
   Content part's own scrim press must stop dispatching `Action::ContentScrimClick` once the binding feeds
   pointer input, or it closes twice (the Action stays for synthetic callers).
 
+### 9.9 I-CORE (integrator)
+- `zoom/engine.rs` (C-ZENGINE file, integrator change): `ZoomEngine::{session, gestures}` read accessors and
+  `set_chrome_read_back(progress)` — Content's `--lightbox-zoom-progress` is shared by every slide's chrome binding,
+  so the aggregate hands the DOM read-back (`zoom-chrome.ts:100-110`) to the active engine before `chrome()`.
+- `LightboxCore` = `{ arbiter, core }`; `Core` implements `ArbiterHost`. Lifetimes follow the measured parts:
+  Slides controller + scroller ⇔ `Measurements.slides`, zoom engine ⇔ `items[].zoom_host`, strip ⇔
+  `Measurements.strip`, pull hook + placeholders ⇔ `RootView.mounted` (recreated on `RootOut::Unmounted`).
+- Event loop as in §3.2 with these concrete slots: input/action = `set_frame_time(now)` on every pose player
+  (C-SESSION-1 B) → Root timers + Slides watchdog due at `t` → dispatch → `flush_microtasks`. Frame = Root timers →
+  pending Slides index commit → scroller steps (`Position`/`ScrollEnd` → controller) → Root rAF → zoom engines →
+  Slides rAF → strip → pull → placeholders → skin → zoom chrome → `ViewState`. Pull wheel timers and recogniser
+  timers fire inside their own `on_frame` (after the scroll steps) — see DEVIATIONS.md.
+- Every machine output is applied synchronously until quiescent (`Core::pump`): `RootOut::IndexCommitted` detaches
+  the old slide's recogniser, resets every engine and runs the Slides `activeIndex` layout effect once a geometry
+  exists; Slides `AdoptIndex` → `set_active_index(Scroll)`; strip `Commit` → `set_active_index(source)` in the same
+  dispatch; pull `RequestClose` → `set_open(false, Some(false))`, `SetCarouselScroll` → scroller.
+- `RootFacts.content_animating` = Content's skin transition running, except after an internal (non-`set_config`)
+  close: the Root sampled Content before the closed state committed (CLS-003, ICR C-ROOT-6).
+- `navigate(i, source)` routes through a mounted strip (UI-005); `ViewState.items[].visible` uses
+  `media::{item_distance, item_visible}` with `LightboxConfig.preload`; skin per §4.10 (`data-open` = `open`,
+  insertion = `mounted` flipping on, `transition: none` while pulling, snap vars override the backdrop spec).
+
 ---
 
 ## Appendix A — Spec id → package
