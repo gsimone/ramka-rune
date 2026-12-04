@@ -128,6 +128,8 @@ struct QueuedWheel {
     t: Ms,
     /// The first frame at or after this time shows it.
     due: Ms,
+    /// Its dispatch frame (the first frame at or after `t`) has run.
+    dispatched: bool,
 }
 
 /// Interpolation of a snap animation.
@@ -433,6 +435,7 @@ impl Scroller {
                     precise,
                     t,
                     due,
+                    dispatched: false,
                 });
             }
             return consumed;
@@ -566,12 +569,15 @@ impl Scroller {
             self.applying_at = None;
         }
         // GES-156: the first frame without a wheel event ends the wheel gesture (LIVE-MEASUREMENTS §1.7).
+        // A phased (trackpad) gesture with a wheel still in flight to the compositor continues; a phase-less one
+        // ends in the gap (GES-154-trackpad-stream-small: the snap starts in the frame the 3rd event slips).
+        let phased_pending = self.queued.iter().any(|q| q.phase != ScrollPhase::Unknown);
         let ended = match self.wheel.as_mut() {
             Some(w) if w.fed => {
                 w.fed = false;
                 None
             }
-            Some(_) if !self.queued.is_empty() => None,
+            Some(_) if phased_pending => None,
             Some(w) => Some((w.i0, w.precise, w.cum, w.end_origin)),
             None => None,
         };
@@ -586,6 +592,22 @@ impl Scroller {
         };
         if let Some(anim) = self.anim {
             self.anim = self.step(anim, prev, now);
+        }
+        // A wheel dispatched in a frame in which the carousel scrolls (an earlier wheel of the gesture landing,
+        // a snap running) shows one frame later: ramka.dev's main thread handles that frame's `scroll` work
+        // before it acks the wheel (GES-156-wheel-3notches: 2nd/3rd notch; trackpad streams from the 3rd
+        // event, LIVE-MEASUREMENTS §1.7).
+        if vsync && !self.queued.is_empty() {
+            let moving = self.p != self.emitted || self.anim.is_some();
+            let slip = self.frame_interval;
+            for q in self.queued.iter_mut() {
+                if !q.dispatched && q.t <= now {
+                    q.dispatched = true;
+                    if moving {
+                        q.due += slip;
+                    }
+                }
+            }
         }
         let mut events = Vec::new();
         if self.p != self.emitted {

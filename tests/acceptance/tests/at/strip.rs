@@ -245,7 +245,9 @@ fn at_t02_coupling_at_rest_and_mid_scroll() {
         "mid-scroll x is the UI-504 mapping of the live scroll"
     );
 
-    // On o1 the strip has travelled exactly one thumb step.
+    // On o1 the strip has travelled exactly one thumb step. (A wheel sent while the half-way position snaps
+    // lands a frame later on a moving scroller, so let the snap finish first.)
+    h.settle();
     h.scroll_slides(593.63);
     assert!(
         close(h.slides_inline(), 593.63, 0.01),

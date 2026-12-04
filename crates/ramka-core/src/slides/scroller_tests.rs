@@ -1234,7 +1234,10 @@ fn chromium_model(
     stream: &[(f64, f64, ScrollPhase)],
     frames: usize,
 ) -> Vec<f64> {
-    let shown = |t: f64| ((t / FRAME).ceil() + 2.0) * FRAME; // first frame ≥ t, plus two
+    // Dispatched on the first frame ≥ t, shown two frames later — three when the carousel scrolls in the
+    // dispatch frame (ramka.dev's main thread, LIVE-MEASUREMENTS §1.7).
+    let dispatch = |t: f64| (t / FRAME).ceil() as usize;
+    let mut shown_at: Vec<Option<usize>> = vec![None; stream.len()];
     let pmax = *snaps.last().unwrap();
     let mut p = p0;
     let mut out = Vec::new();
@@ -1245,11 +1248,13 @@ fn chromium_model(
     let mut last_applied = f64::NEG_INFINITY;
     for k in 1..=frames {
         let now = k as f64 * FRAME;
+        let p_before = p;
         let mut applied = false;
-        for &(t, d, phase) in stream {
-            if (shown(t) - now).abs() > 1e-6 || snap.is_some() {
+        for (i, &(_, d, phase)) in stream.iter().enumerate() {
+            if shown_at[i] != Some(k) || snap.is_some() {
                 continue;
             }
+            let t = stream[i].0;
             if phase == ScrollPhase::Momentum {
                 let len = d.abs();
                 let hand_over = match prev_mom {
@@ -1290,6 +1295,10 @@ fn chromium_model(
             && ease.is_none()
             && last_applied.is_finite()
             && now - last_applied < FRAME * 1.5
+            // a phased event already received but not yet shown keeps the gesture alive
+            && !stream.iter().enumerate().any(|(i, &(t, _, ph))| {
+                ph != ScrollPhase::Unknown && t <= now && shown_at[i].is_none_or(|s| s > k)
+            })
         {
             let to = *snaps
                 .iter()
@@ -1301,6 +1310,13 @@ fn chromium_model(
         if let Some((from, to, origin, dur)) = ease {
             let u = ((now - origin) / dur).min(1.0);
             p = from + (to - from) * EASE_IN_OUT.eval(u);
+        }
+        let moving =
+            p != p_before || snap.is_some() || ease.is_some_and(|(_, _, o, dur)| now - o < dur);
+        for (i, &(t, _, _)) in stream.iter().enumerate() {
+            if shown_at[i].is_none() && dispatch(t) <= k {
+                shown_at[i] = Some(k + 2 + usize::from(moving));
+            }
         }
         out.push(p);
     }

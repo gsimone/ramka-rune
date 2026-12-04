@@ -68,11 +68,6 @@ pub fn setup(s: &mut DemoApp, waker: Waker) {
         }
     }
     s.images.cache = Some(cache);
-    // The app (web, native, the L-COMPARE replay) emulates Chrome's wheel → scroll latency; headless harnesses
-    // that build the state without `setup` keep wheels applied on the next frame.
-    let mut cfg = s.lb.config().clone();
-    cfg.emulate_wheel_latency = true;
-    s.lb.set_config(cfg);
 }
 
 #[cfg(target_arch = "wasm32")]

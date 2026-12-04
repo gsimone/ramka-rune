@@ -79,11 +79,6 @@ pub struct LightboxConfig {
     /// Content `pullToClose` (default true).
     pub pull_to_close: bool,
     pub scroll_profile: ScrollProfile,
-    /// Emulate the browser's wheel → scroll latency (Chromium: ramka's non-passive wheel listener makes every
-    /// wheel a blocking, rAF-aligned main-thread event; its scroll shows two frames after the frame that
-    /// dispatched it, LIVE-MEASUREMENTS §1.7). Off by default: harnesses that assert a wheel's scroll on the
-    /// next frame run without it; the demo app turns it on.
-    pub emulate_wheel_latency: bool,
     /// ThumbnailStrip `scrubOnSelect` (default true).
     pub scrub_on_select: bool,
     /// A Stage part is mounted.
@@ -100,7 +95,6 @@ impl Default for LightboxConfig {
             pull_to_close: true,
             // docs/DECISIONS.md: Chrome desktop is the reference engine.
             scroll_profile: ScrollProfile::Chromium,
-            emulate_wheel_latency: false,
             scrub_on_select: true,
             has_stage: false,
             skin: SkinTransitions::default(),
@@ -692,14 +686,13 @@ impl Core {
                 // A new engine profile is a new scroll container behaviour: keep the position.
                 let p = scroller.position();
                 let mut fresh = Scroller::new(profile, dir);
-                fresh.set_wheel_latency(self.cfg.emulate_wheel_latency);
+                fresh.set_wheel_latency(true);
                 fresh.set_snaps(snap_set(controller, &self.raw));
                 fresh.jump_to(p);
                 *scroller = fresh;
             } else {
                 scroller.set_dir(dir);
             }
-            scroller.set_wheel_latency(self.cfg.emulate_wheel_latency);
         }
         let root_cfg = self.cfg.root.clone();
         self.in_set_config = true;
@@ -715,7 +708,8 @@ impl Core {
         match (&self.raw.slides, self.slides.is_some()) {
             (Some(_), false) => {
                 let mut scroller = Scroller::new(self.cfg.scroll_profile, self.dir());
-                scroller.set_wheel_latency(self.cfg.emulate_wheel_latency);
+                // Chrome's wheel → scroll latency (ramka's non-passive wheel listener, LIVE-MEASUREMENTS §1.7).
+                scroller.set_wheel_latency(true);
                 self.slides = Some((SlidesController::new(self.cfg.preload), scroller));
                 // The `activeIndex` layout effect also runs on mount (GES-110).
                 self.index_commit_pending = true;
