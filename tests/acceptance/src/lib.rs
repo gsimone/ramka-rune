@@ -62,6 +62,14 @@ pub const DT: f64 = 1.0 / 120.0;
 /// [`DT`] in milliseconds.
 pub const FRAME_MS: f64 = 1000.0 / 120.0;
 
+/// Spacing of H-06's touch moves as Chrome delivers them. ramka's `touchDrag` sends a move, then
+/// `waitForTimeout(8)`, but its non-passive touch listeners make Chrome ack each blocking `touchmove` only at
+/// the next rAF-aligned dispatch: replaying the helper verbatim on ramka.dev at Pixel 7
+/// (`tools/live/e2e-touchdrag.mjs`, recordings/E2E-touchdrag.json, 5 runs) the page sees one move per frame
+/// (median gap 16.4 ms, 12–13 of the 14 moves delivered). An 8 ms cadence doubles the release velocity
+/// (2946 vs ~1400 px/s for AT-E24's 330 px swipe) and makes a fling skip a slide Chrome stops on.
+pub const TOUCH_MOVE_MS: f64 = 1000.0 / 60.0;
+
 /// Device profiles (H-02).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Device {
@@ -517,8 +525,8 @@ impl H {
         self.frame();
     }
 
-    /// H-06 touch drag: down at `from`; 14 moves to `from + d·k/14`, 8 ms apart, each on its own frame;
-    /// up at `from + d` (pointer type touch).
+    /// H-06 touch drag: down at `from`; 14 moves to `from + d·k/14`, one per 60 Hz frame
+    /// ([`TOUCH_MOVE_MS`]); up at `from + d` (pointer type touch).
     pub fn touch_drag(&mut self, from: [f32; 2], d: [f32; 2]) {
         self.touch(1, rune::TouchPhase::Started, from[0], from[1]);
         self.frame();
@@ -530,7 +538,7 @@ impl H {
                 from[0] + d[0] * u,
                 from[1] + d[1] * u,
             );
-            self.frame_ms(8.0);
+            self.frame_ms(TOUCH_MOVE_MS);
         }
         self.touch(1, rune::TouchPhase::Ended, from[0] + d[0], from[1] + d[1]);
         self.frame();

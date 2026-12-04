@@ -3,13 +3,14 @@
 //! Ported from `e2e/mobile/touch/swipe.spec.ts` and `e2e/mobile/touch/pull-to-dismiss.spec.ts`: the
 //! Pixel 7 profile (412 × 839, DPR 2.625, touch), F-PHOTOS opened at item 0.
 //!
-//! AT-E24/E25 read the index at the same instant the reference's auto-retrying `expect` first sees it —
-//! immediately after the gesture. The 330 px swipe commits the next index *during* the drag, and after
-//! the release the port's one-snap-per-gesture fling legitimately carries it one slide further (to index
-//! 2 / back to 0), which is why AT-E24 says the assertion is "independent of fling velocity".
+//! AT-E24/E25 assert the index once the carousel is at rest. Replaying ramka's `touchDrag` verbatim on
+//! ramka.dev (Pixel 7, `tools/live/e2e-touchdrag.mjs`, recordings/E2E-touchdrag{,-back}.json, 5 + 3 runs)
+//! Chrome settles on index 1 (`scrollLeft` 432) after the −330 px swipe and back on 0 after the +330 px one,
+//! every run: the moves reach the page one per frame, so the release flings at ~1400 px/s and the first
+//! snap beyond `p + v·55 ms` is the next slide (H-06 [`ramka_acceptance::TOUCH_MOVE_MS`]).
 
 use ramka::core::NavDirection;
-use ramka_acceptance::{Device, H};
+use ramka_acceptance::{Device, H, TOUCH_MOVE_MS};
 use ramka_demo::FixtureKind;
 
 /// H-06's `touchDrag` move for move, sampling the published state after every move and *before* the
@@ -17,7 +18,7 @@ use ramka_demo::FixtureKind;
 /// only visible here). Same shape as [`H::touch_drag`]: down at `from`, 14 moves to `from + d·k/14`,
 /// each on its own frame, then up at `from + d`.
 ///
-/// `step_ms` is H-06's 8 ms except where a test needs the real CDP round-trip's cadence (see AT-E27).
+/// `step_ms` is H-06's [`TOUCH_MOVE_MS`].
 /// Returns one `(y, progress, scale)` triple per move; `sample` observes the phase flags too.
 fn touch_drag_sampled(
     h: &mut H,
@@ -74,9 +75,15 @@ fn at_e24_swipe_advances() {
     assert_eq!(d, -330.0);
 
     h.touch_drag(centre, [d, 0.0]);
+    assert!(h.settle(), "the fling came to rest");
 
     assert_eq!(h.active_index(), 1);
     assert_eq!(h.counter_text().as_deref(), Some("2 of 48"));
+    assert!(
+        (h.slides_inline() - 432.0).abs() <= 0.5,
+        "at rest on the second snap (one 432 px stride), got {}",
+        h.slides_inline()
+    );
 }
 
 #[test]
@@ -87,12 +94,16 @@ fn at_e25_swipe_back() {
     let d = (centre[0] * 1.6).round();
     assert_eq!(d, 330.0);
 
-    // AT-E24's gesture, replayed: the index commits during the drag.
+    // AT-E24's gesture, then the same swipe back, each settled.
     h.touch_drag(centre, [-d, 0.0]);
+    assert!(h.settle());
     assert_eq!(h.active_index(), 1);
 
+    let centre = h.centre_of(&h.keys().zoom(1));
     h.touch_drag(centre, [d, 0.0]);
+    assert!(h.settle());
     assert_eq!(h.active_index(), 0);
+    assert_eq!(h.slides_inline(), 0.0, "back at rest on the first snap");
     assert_eq!(h.direction(), NavDirection::Backward);
 }
 
@@ -196,7 +207,7 @@ fn at_e28_swipe_with_vertical_noise_is_not_a_pull() {
 
     let mut pulled = false;
     let mut dismissing = false;
-    let samples = touch_drag_sampled(&mut h, centre, [-330.0, 40.0], 8.0, |h| {
+    let samples = touch_drag_sampled(&mut h, centre, [-330.0, 40.0], TOUCH_MOVE_MS, |h| {
         let (pulling, _, pull_dismissing) = h.pull_phase();
         pulled |= pulling;
         dismissing |= pull_dismissing;
