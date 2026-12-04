@@ -66,16 +66,18 @@
 - Kind: add
 - Why: OPN-022 (`onBeforeOpen` with the sync-result API: resolve / throw / abort), LIF-023.4 (`options.payload`
   and `payloadChanged`), LIF-030.5 / CLS-012 (`onBeforeClose({destination})`).
-- Proposed signature:
+- Proposed signature (implemented):
   ```rust
   pub struct RootConfig { …, pub before_open: bool }             // Root then waits on:
-  pub fn resolve_before_open(&mut self, result: BeforeOpenResult, f: &RootFacts, fc: FrameClock);
+  pub fn resolve_before_open(&mut self, result: BeforeOpenResult, f: &RootFacts);
   pub enum BeforeOpenResult { Resolved, Threw }                    // abort = Resolved after a newer gen
   ```
-- Workaround in place: `onBeforeOpen` is treated as not provided; `payloadChanged` is always false; `BeforeClose`
-  carries no destination. `reveal` callbacks (C-STI: unsupported in v1) behave as a callback returning
-  `undefined`: `setOpen(false)` with an `onClose` `reveal` and a detached close target still runs the CLS-021
-  stable-trigger wait (tests `cls_021_*`).
+  `RootView`/`ViewState::before_open_pending` names the wait; `LightboxState::resolve_before_open` is the
+  binding entry point. `Threw` unmounts the prepared tree (no callbacks) and releases the morph guard.
+- Still open: `payload`/`payloadChanged` are always false; `BeforeClose` carries no destination.
+  `reveal` callbacks (C-STI: unsupported in v1) behave as a callback returning `undefined`: `setOpen(false)`
+  with an `onClose` `reveal` and a detached close target still runs the CLS-021 stable-trigger wait
+  (tests `cls_021_*`).
 - Affected packages: I-CORE, I-BIND.
 
 # ICR C-ROOT-5: the prepared overlay is read at the next frame boundary (timing contract)

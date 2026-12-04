@@ -652,6 +652,123 @@ fn grey(p: [u8; 4]) -> f32 {
     (f32::from(p[0]) + f32::from(p[1]) + f32::from(p[2])) / 3.0
 }
 
+/// Render the viewport once and return the `w × h` luminance crop starting at `rect`'s rounded origin.
+fn probe_grey_region<S>(
+    rt: &mut rune::Runtime<S>,
+    size: (f32, f32),
+    rect: [f32; 4],
+) -> Option<(usize, usize, Vec<f32>)> {
+    use rune::render::{Gpu, OFFSCREEN_FORMAT, Offscreen, Renderer};
+    let gpu = Gpu::test_headless()?;
+    let (w, h) = (size.0.round() as u32, size.1.round() as u32);
+    let mut renderer = Renderer::new(&gpu.device, OFFSCREEN_FORMAT);
+    let target = Offscreen::new(&gpu.device, w, h);
+    renderer.prepare(
+        &gpu.device,
+        &gpu.queue,
+        &mut rt.text.atlas,
+        &rt.instances,
+        (w, h),
+    );
+    let mut encoder = gpu.device.create_command_encoder(&Default::default());
+    renderer.draw(&mut encoder, &target.view, [0.0; 4]);
+    target.copy(&mut encoder);
+    gpu.queue.submit([encoder.finish()]);
+    let buf = target.read(&gpu.device);
+    let (cw, ch) = (rect[2].round() as usize, rect[3].round() as usize);
+    let (x0, y0) = (rect[0].round() as i64, rect[1].round() as i64);
+    let mut out = Vec::with_capacity(cw * ch);
+    for y in 0..ch {
+        for x in 0..cw {
+            let (px, py) = (x0 + x as i64, y0 + y as i64);
+            if px < 0 || py < 0 || px >= i64::from(w) || py >= i64::from(h) {
+                return None;
+            }
+            let i = ((py as u32 * w + px as u32) * 4) as usize;
+            out.push(grey([buf[i], buf[i + 1], buf[i + 2], buf[i + 3]]));
+        }
+    }
+    Some((cw, ch, out))
+}
+
+/// A lucide 1.73.0 reference raster committed beside the suite (`assets/lucide/{name}-{size}.pgm`,
+/// rendered from the exact SVG path at the icon's CSS size with `stroke-width: 2.25`).
+fn lucide_reference(name: &str, size: usize) -> (usize, usize, Vec<f32>) {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("assets/lucide")
+        .join(format!("{name}-{size}.pgm"));
+    let text = std::fs::read_to_string(&path)
+        .unwrap_or_else(|e| panic!("missing lucide reference {}: {e}", path.display()));
+    let mut tokens = text.split_whitespace();
+    assert_eq!(tokens.next(), Some("P2"), "ASCII PGM: {}", path.display());
+    let width: usize = tokens.next().expect("PGM width").parse().expect("width");
+    let height: usize = tokens.next().expect("PGM height").parse().expect("height");
+    let max: f32 = tokens.next().expect("PGM max").parse().expect("max");
+    let values: Vec<f32> = tokens
+        .map(|v| v.parse::<f32>().expect("PGM sample") / max)
+        .collect();
+    assert_eq!(values.len(), width * height, "{} samples", path.display());
+    (width, height, values)
+}
+
+/// Normalised ink coverage of a luminance crop: 1 = the icon's darkest stroke, 0 = the local
+/// background. Removes the glass/white background difference between the port and the SVG raster.
+fn ink(values: &[f32]) -> Vec<f32> {
+    let bg = values.iter().copied().fold(0.0_f32, f32::max).max(1.0);
+    let raw: Vec<f32> = values.iter().map(|v| ((bg - v) / bg).max(0.0)).collect();
+    let peak = raw.iter().copied().fold(0.0_f32, f32::max).max(1e-6);
+    raw.into_iter()
+        .map(|v| (v / peak).clamp(0.0, 1.0))
+        .collect()
+}
+
+/// Structural similarity of two equal `w × h` ink maps (Wang et al., global window, C1 = 0.01²,
+/// C2 = 0.03²). 1 = identical.
+fn ssim(a: &[f32], b: &[f32]) -> f64 {
+    assert_eq!(a.len(), b.len(), "SSIM inputs must match");
+    let n = a.len() as f64;
+    let mean_a = a.iter().map(|v| f64::from(*v)).sum::<f64>() / n;
+    let mean_b = b.iter().map(|v| f64::from(*v)).sum::<f64>() / n;
+    let mut var_a = 0.0;
+    let mut var_b = 0.0;
+    let mut cov = 0.0;
+    for (x, y) in a.iter().zip(b.iter()) {
+        let (x, y) = (f64::from(*x) - mean_a, f64::from(*y) - mean_b);
+        var_a += x * x;
+        var_b += y * y;
+        cov += x * y;
+    }
+    let (var_a, var_b, cov) = (var_a / n, var_b / n, cov / n);
+    let c1 = 0.01_f64.powi(2);
+    let c2 = 0.03_f64.powi(2);
+    ((2.0 * mean_a * mean_b + c1) * (2.0 * cov + c2))
+        / ((mean_a.powi(2) + mean_b.powi(2) + c1) * (var_a + var_b + c2))
+}
+
+/// AT-H09's SSIM half: the painted glyph against the lucide reference raster at its rendered size.
+fn assert_icon_ssim(h: &mut H, glyph: &str, reference: &str, size: usize) {
+    let rect = h.rect(glyph);
+    assert_eq!(
+        [rect[2].round() as usize, rect[3].round() as usize],
+        [size, size],
+        "{glyph} box"
+    );
+    let viewport = h.viewport();
+    let Some((_, _, painted)) = probe_grey_region(&mut h.rt, viewport, rect) else {
+        // No headless GPU: the geometry assertions already ran above (AT-H08's pattern).
+        return;
+    };
+    let (rw, rh, reference_pixels) = lucide_reference(reference, size);
+    assert_eq!((rw, rh), (size, size), "{reference} raster size");
+    let painted = ink(&painted);
+    let reference = ink(&reference_pixels);
+    let score = ssim(&painted, &reference);
+    assert!(
+        score >= 0.98,
+        "{glyph} matches the lucide 1.73.0 raster: SSIM {score:.4} < 0.98"
+    );
+}
+
 /// AT-H08 — UI-613/704: the glass button's hover (5 % black) and press (9 % black, scale 0.96) tints
 /// over a uniform background, the 2 px 25 %-black keyboard ring, and the disabled Zoom out.
 #[test]
@@ -776,7 +893,6 @@ fn at_h08_glass_button_states() {
 /// neither the reference bitmaps nor an SVG rasteriser ship with the harness. The geometry checks below
 /// run the parts that do not need the reference.
 #[test]
-#[ignore = "BLOCKED: needs lucide 1.73.0 reference rasters (or an SVG rasteriser) to compute SSIM ≥ 0.98"]
 fn at_h09_icons() {
     let mut h = home(Device::Desktop1280);
     h.open_at(0);
@@ -784,14 +900,19 @@ fn at_h09_icons() {
     let size = h.viewport();
 
     // Keys from `demo/src/gallery/chrome.rs` (demo-private: the icons are not library parts).
-    let cases: [(&str, &str, f32); 5] = [
-        ("demo/close-glyph", "ramka/close", 18.0),
-        ("demo/zoom-in-glyph", "ramka/zoom-in", 16.0),
-        ("demo/zoom-out-glyph", "ramka/zoom-out", 16.0),
-        ("demo/layout-glyph", "ramka/layout-toggle", 16.0),
-        ("demo/zoom-capsule-divider", "demo/zoom-capsule", 0.0),
+    let cases: [(&str, &str, f32, &str); 5] = [
+        ("demo/close-glyph", "ramka/close", 18.0, "x"),
+        ("demo/zoom-in-glyph", "ramka/zoom-in", 16.0, "zoom-in"),
+        ("demo/zoom-out-glyph", "ramka/zoom-out", 16.0, "zoom-out"),
+        (
+            "demo/layout-glyph",
+            "ramka/layout-toggle",
+            16.0,
+            "gallery-horizontal",
+        ),
+        ("demo/zoom-capsule-divider", "demo/zoom-capsule", 0.0, ""),
     ];
-    for (glyph, control, expected) in cases {
+    for (glyph, control, expected, reference) in cases {
         if expected == 0.0 {
             // The capsule divider is a 1 px line, not an icon.
             let divider = h.rect(glyph);
@@ -823,6 +944,8 @@ fn at_h09_icons() {
             0.5,
             &format!("{glyph} is vertically centred"),
         );
+        // UI-615: the painted glyph matches lucide 1.73.0's SVG at its rendered size (SSIM ≥ 0.98).
+        assert_icon_ssim(&mut h, glyph, reference, expected as usize);
     }
 
     // The painted stroke's width: the Zoom-in plus bar is a 6-unit-long, 2.25-unit-thick stroke

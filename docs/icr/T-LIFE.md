@@ -29,23 +29,23 @@ Frames are 1/120 s in the harness; a 360 ms morph is 44 frames (366.7 ms). Durat
 the input frame because PLAN §3.2's input-before-rAF ordering runs the rAF requested by the close task in
 the same frame's rAF step (Chromium's begin-frame order as well).
 
-## Blocked rows (3)
+## Formerly blocked rows (all resolved)
 
-1. **AT-L16 — PLH-010/011 removal frames.** The placeholder machine needs a *pending* destination image
+1. **AT-L16 — PLH-010/011 removal frames — resolved.** The placeholder machine needs a *pending* destination image
    whose trigger/`imageRef` source exists. The demo derives both from the same `DemoApp::images` slot per
    index (`demo/src/page.rs:417-429`, `demo/src/gallery/viewer.rs:217-231`), so a source can never
    outlive its destination; the headless harness registers no pixels by default (it can inject one shared
    raster, AT-L14). Core precondition: `crates/ramka-core/src/lightbox.rs:813-832`.
-   Needed: a fixture where an Item's media image is pending while a trigger image is registered (or a
-   per-item PLH source knob).
-2. **AT-L17 — INT-003 open during a plain close settle.** Each `LightboxState::action` is its own task
+   Resolved: `DemoApp.images.pending_destination` (AT-L16's setup uses `inject_images` + a +50 ms
+   decode deadline), so the trigger thumbnail exists while the destination media is pending.
+2. **AT-L17 — INT-003 open during a plain close settle — resolved.** Each `LightboxState::action` is its own task
    (`crates/ramka-core/src/lightbox.rs:322-332` flushes microtasks per action) and an internal plain
    close reports `content_animating = false` (`crates/ramka-core/src/lightbox.rs:455-458`, CLS-003), so
    the settle never spans a frame and there is no harness way to dispatch close+open in one task.
-   Needed: a one-task multi-action entry point (or a core-level acceptance hook).
-3. **AT-L18 — INT-003 `onBeforeOpen` throws/aborts (OPN-022).** `RootConfig` has no `onBeforeOpen`; the
-   port treats it as not provided (ICR `C-ROOT.md` C-ROOT-4, `crates/ramka-core/src/root/lifecycle.rs`
-   `morph_open`/`set_open_now` comments). Needed: the hook + resolve/throw entry point from C-ROOT.
+   Resolved: `LightboxState::actions` / `H::actions` dispatch a slice of actions in one task.
+3. **AT-L18 — INT-003 `onBeforeOpen` throws/aborts (OPN-022) — resolved.** The port previously had no
+   hook (ICR `C-ROOT.md` C-ROOT-4). Implemented per C-ROOT-4: `RootConfig::before_open`,
+   `BeforeOpenResult`, `Root::resolve_before_open` / `LightboxState::resolve_before_open`.
 
 No PORT-BUG was found: every other INT-003/OPN/CLS/EXT/LCK row passed with the spec's numbers.
 

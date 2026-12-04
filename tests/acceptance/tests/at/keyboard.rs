@@ -28,6 +28,7 @@ fn mini3() -> FixtureKind {
         loop_: false,
         stage: false,
         text_field: false,
+        ..MiniSpec::default()
     })
 }
 
@@ -38,6 +39,7 @@ fn mini3_loop() -> FixtureKind {
         loop_: true,
         stage: false,
         text_field: false,
+        ..MiniSpec::default()
     })
 }
 
@@ -197,10 +199,6 @@ fn at_k04_vertical_arrows() {
 /// are not handled, `+` is swallowed without zooming, Escape still closes; with focus on Content itself
 /// ArrowRight navigates.
 #[test]
-#[ignore = "BLOCKED: Mini's stage/sidebar and the text-field are not rendered — the demo viewer never \
-            mounts parts::stage and has no focusable sidebar (`demo/src/gallery/viewer.rs`; requested in \
-            docs/icr/D-FIXTURES-3 / T-HARNESS §3). There is no element to focus outside the Stage, so \
-            FocusTarget::Other-inside-Content cannot be produced."]
 fn at_k05_stage_scoping() {
     let mut h = H::new(
         FixtureKind::Mini(MiniSpec {
@@ -208,6 +206,7 @@ fn at_k05_stage_scoping() {
             loop_: false,
             stage: true,
             text_field: false,
+            ..MiniSpec::default()
         }),
         Device::Desktop1280,
     );
@@ -219,7 +218,12 @@ fn at_k05_stage_scoping() {
     let sidebar =
         h.rt.elements()
             .into_iter()
-            .find(|e| e.focusable && e.key.as_deref() != Some(ramka::keys::content()))
+            .find(|e| {
+                e.focusable
+                    && e.key.as_deref().is_some_and(|key| {
+                        key != ramka::keys::content() && key != ramka::keys::layer()
+                    })
+            })
             .and_then(|e| e.key)
             .expect("a focusable sidebar outside the Stage");
 
@@ -250,6 +254,7 @@ fn at_k05_stage_scoping() {
             loop_: false,
             stage: true,
             text_field: false,
+            ..MiniSpec::default()
         }),
         Device::Desktop1280,
     );
@@ -281,9 +286,6 @@ fn at_k06_modifiers_ignored() {
 /// AT-K07 — Typing surface (UI-112). A focused text field inside Content owns `+`, ArrowRight and `0`
 /// (the field gets the characters / moves the caret); Escape closes with the focus-ring hint set.
 #[test]
-#[ignore = "BLOCKED: MiniSpec.text_field renders nothing — no text field exists in the demo tree and \
-            keys.rs::focus_target_of has no key that maps to FocusTarget::TextField (requested in \
-            docs/icr/D-FIXTURES-3 / T-HARNESS §3), so the typing-surface guard is unreachable."]
 fn at_k07_typing_surface() {
     let mut h = H::new(
         FixtureKind::Mini(MiniSpec {
@@ -291,6 +293,7 @@ fn at_k07_typing_surface() {
             loop_: false,
             stage: false,
             text_field: true,
+            ..MiniSpec::default()
         }),
         Device::Desktop1280,
     );
@@ -298,7 +301,12 @@ fn at_k07_typing_surface() {
     let field =
         h.rt.elements()
             .into_iter()
-            .find(|e| e.focusable && e.key.as_deref() != Some(ramka::keys::content()))
+            .find(|e| {
+                e.focusable
+                    && e.key.as_deref().is_some_and(|key| {
+                        key != ramka::keys::content() && key != ramka::keys::layer()
+                    })
+            })
             .and_then(|e| e.key)
             .expect("a focusable text field inside Content");
     h.rt.update(|_, tx| tx.focus(&field, false));

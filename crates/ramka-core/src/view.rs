@@ -120,6 +120,8 @@ pub struct ViewState {
     /// Morph "preparing": mounted but hidden and not hit-testable (OPN-020).
     pub preparing: bool,
     pub open: bool,
+    /// `onBeforeOpen` is in flight (OPN-022; the prepared overlay waits for the consumer).
+    pub before_open_pending: bool,
     pub dir: Dir,
     pub active_index: usize,
     pub direction: NavDirection,

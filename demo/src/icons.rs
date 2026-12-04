@@ -7,7 +7,7 @@
 //! as `2.25 · size / 24`, so it scales with the icon exactly like the SVG attribute (1.6875 px for X at 18,
 //! 1.5 px for the rest at 16).
 
-use rune::{Color, El, LineCap, Shape, canvas};
+use rune::{Color, El, FillRule, LineCap, Shape, canvas};
 
 /// lucide's viewBox unit size.
 const VIEW_BOX: f32 = 24.0;
@@ -180,7 +180,19 @@ fn shape(kind: IconKind, size: f32, color: Color) -> Shape {
     let stroke = STROKE_WIDTH * (size / VIEW_BOX);
     let mut shape = Shape::new();
     for node in nodes(kind) {
-        shape = shape.stroke_svg(&d(*node), stroke, LineCap::Round, color);
+        match *node {
+            // A stroked circle drawn as one closed annulus fill: Rune paints every stroke segment as
+            // its own capsule, so a 24-gon circle's overlapping antialiased joints read ~0.2 px
+            // thicker than the SVG's single stroked contour at 16 px (AT-H09's SSIM gate). The ring
+            // is the same geometry (outer r + w/2, inner r − w/2) with one antialiased boundary.
+            Node::Circle { cx, cy, r } => {
+                let half = STROKE_WIDTH / 2.0;
+                let outer = circle_d(cx, cy, r + half);
+                let inner = circle_d(cx, cy, (r - half).max(0.0));
+                shape = shape.fill_svg_with(&format!("{outer}{inner}"), FillRule::EvenOdd, color);
+            }
+            node => shape = shape.stroke_svg(&d(node), stroke, LineCap::Round, color),
+        }
     }
     shape.view_box(VIEW_BOX, VIEW_BOX)
 }
@@ -276,8 +288,10 @@ mod tests {
             IconKind::RectangleHorizontal,
         ] {
             let s = shape(kind, 16.0, color);
+            // A circle is drawn as one annulus fill (the same stroked geometry, one AA boundary).
+            let rings = matches!(kind, IconKind::ZoomIn | IconKind::ZoomOut) as usize;
             let strokes = strokes(&s);
-            assert_eq!(strokes.len(), nodes(kind).len());
+            assert_eq!(strokes.len(), nodes(kind).len() - rings);
             for (_, width, _, _) in strokes {
                 assert_eq!(width, 2.25 * (16.0 / 24.0));
                 assert_eq!(width, 1.5);
@@ -301,28 +315,40 @@ mod tests {
     #[test]
     fn zoom_geometry() {
         let s = shape(IconKind::ZoomOut, 16.0, Color::WHITE);
-        let sx = strokes(&s);
-        let circle = sx[0].0;
-        assert!(
-            circle.len() > 16,
-            "circle flattened to {} points",
-            circle.len()
-        );
-        for p in circle {
-            let d = ((p[0] - 11.0f32).powi(2) + (p[1] - 11.0f32).powi(2)).sqrt();
-            assert!((d - 8.0).abs() < 0.11, "circle point {p:?} at radius {d}");
+        let mut contours = s.ops.iter().find_map(|op| match op {
+            Op::FillCompound { contours, .. } => Some(contours.clone()),
+            _ => None,
+        });
+        let ring = contours.take().expect("the circle is an annulus fill");
+        assert_eq!(ring.len(), 2, "outer + inner contour");
+        // The stroke is 2.25 viewBox units wide: outer r 8 + 1.125, inner r 8 − 1.125.
+        for (contour, radius) in [(0usize, 9.125_f32), (1, 6.875)] {
+            let points = &ring[contour];
+            assert!(
+                points.len() > 16,
+                "circle flattened to {} points",
+                points.len()
+            );
+            for p in points {
+                let d = ((p[0] - 11.0f32).powi(2) + (p[1] - 11.0f32).powi(2)).sqrt();
+                assert!(
+                    (d - radius).abs() < 0.11,
+                    "circle point {p:?} at radius {d}, expected {radius}"
+                );
+            }
         }
-        let handle = sx[1].0;
+        let sx = strokes(&s);
+        let handle = sx[0].0;
         assert_eq!(handle[0], [21.0, 21.0]);
         assert_eq!(*handle.last().unwrap(), [16.65, 16.65]);
-        let minus = sx[2].0;
+        let minus = sx[1].0;
         assert_eq!(minus[0], [8.0, 11.0]);
         assert_eq!(*minus.last().unwrap(), [14.0, 11.0]);
 
         let s = shape(IconKind::ZoomIn, 16.0, Color::WHITE);
         let sx = strokes(&s);
-        assert_eq!(sx[2].0[0], [11.0, 8.0]);
-        assert_eq!(*sx[2].0.last().unwrap(), [11.0, 14.0]);
+        assert_eq!(sx[1].0[0], [11.0, 8.0]);
+        assert_eq!(*sx[1].0.last().unwrap(), [11.0, 14.0]);
     }
 
     /// The rounded rects keep lucide's boxes; GalleryHorizontal's outer bars are at x = 2 and 22.

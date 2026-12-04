@@ -41,5 +41,6 @@ pub mod raw_macos;
 pub mod raw_web;
 
 pub use ctx::{Lb, Lens, PassRegistry};
+pub use env::DeviceProfile;
 pub use handle::Handle;
 pub use state::{LightboxState, ScriptStep};

@@ -72,11 +72,15 @@ The requests and notes below are the seams the fixtures cannot close from their 
   demo tree today, so both library cases are untestable.
 - Proposed change (D-VIEWER, no frozen signature): when `s.fixture.kind == FixtureKind::Mini(spec)`:
   - `spec.stage`: build the Stage part around the slides (`parts::stage`), with a focusable, keyed
-    `Mini` sidebar row after it (`viewer/mini-sidebar`, `focusable(true)`), per AT-K05;
-  - `spec.text_field`: add a keyed, focusable single-line text field in Content
-    (`viewer/mini-field`) that receives typing (AT-K07), and leave Escape to Content.
-- Workaround in place: the fixtures publish the flags (tested); the demo ignores them, so the AT cases
-  cannot pass yet.
+    `Mini` sidebar row after it (`ramka/control-9`, `focusable(true)`; a custom control key makes the
+    core treat it as inside Content, outside the Stage), per AT-K05;
+  - `spec.text_field`: add a keyed, focusable text field in Content (`ramka/text-field`, role
+    `textbox`; `keys::focus_target_of` maps it to `FocusTarget::TextField`) that receives typing
+    (AT-K07), and leave Escape to Content.
+- Implemented: the viewer mounts both, plus the library fixture's Previous/Next row (`viewer/mini-nav`,
+  mirroring `<LightboxPrevious>`/`<LightboxNext>` in `L/lightbox.test.tsx:202-203`) and its default
+  Counter/Caption fallback. `MiniSpec.inset` insets the Slides area inside Content for AT-B05's empty
+  scrim band. AT-K05/K07/B01/B05/C01/C03 pass.
 - Affected packages: D-VIEWER, T-KEYS (AT-K05/K07), T-ARIA (AT-B05 empty-area clicks on Mini).
 
 ---

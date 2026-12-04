@@ -78,6 +78,10 @@ pub fn caption() -> &'static str {
 pub fn counter() -> &'static str {
     "ramka/counter"
 }
+/// A consumer text field inside Content (AT-K07): keys reach it as a typing surface (`UI-112`).
+pub fn text_field() -> &'static str {
+    "ramka/text-field"
+}
 pub fn control(c: ControlId) -> String {
     match c {
         ControlId::Close => "ramka/close".to_string(),
@@ -118,6 +122,8 @@ pub fn focus_target_of(key: Option<&str>) -> FocusTarget {
     };
     let fixed = [
         (content(), FocusTarget::Content),
+        // A consumer text field inside Content is a typing surface (UI-112, AT-K07).
+        (text_field(), FocusTarget::TextField),
         // The slides scrollport as a keyboard-focusable scroller (`Slides::tab_stop`): keys reach
         // Content's handler exactly as from Content itself (no Stage on such a page).
         (slides_focus(), FocusTarget::Content),

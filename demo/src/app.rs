@@ -4,6 +4,8 @@
 use ramka::{Lb, LightboxState};
 use rune::{Cx, El, Image, ImageCache, Tx, Waker};
 
+use std::time::Duration;
+
 use crate::fixtures::{self, Fixture, FixtureKind};
 use crate::gallery::skin::{Prefs, Skin};
 use crate::photos::PHOTOS;
@@ -14,6 +16,10 @@ pub struct Images {
     pub cache: Option<ImageCache>,
     /// Full-resolution rasters (viewer media + trigger tiles).
     pub photos: Vec<Image>,
+    /// PLH-010/011 acceptance hook (AT-L16): `(index, lightbox ms)` — the item's destination image is
+    /// treated as still loading (the viewer draws no media image) while its trigger thumbnail stays
+    /// available, until the lightbox clock reaches `at`. `None` in the pages and the other suites.
+    pub pending_destination: Option<(usize, f64)>,
 }
 
 /// The demo's app state `S`.
@@ -96,7 +102,18 @@ pub fn poll(s: &mut DemoApp, now: f64, tx: &mut Tx) -> bool {
     let lb = s.lb.poll(now, tx);
     let skin = s.skin.poll(now, &s.lb, tx);
     crate::trace::on_poll(s, now, tx);
-    skin || lb
+    // AT-L16: the pending destination image "decodes" at its deadline (the real media would fire
+    // `load`); the view rebuild then registers the decoded image with the core.
+    let decoded = if let Some((_, at)) = s.images.pending_destination
+        && now * 1000.0 >= at
+    {
+        s.images.pending_destination = None;
+        tx.wake_after(Duration::ZERO);
+        true
+    } else {
+        false
+    };
+    skin || lb || decoded
 }
 
 /// `AppSpec::on_key`: physical Control reaches only the app hook (SPIKES S8, ICR W0-SPIKES-2, GES-630).

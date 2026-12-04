@@ -806,6 +806,7 @@ fn at_l13_lck_002_lock_acquire_and_release_points() {
         loop_: false,
         stage: false,
         text_field: false,
+        ..ramka_demo::MiniSpec::default()
     };
     let mini = H::new(ramka_demo::FixtureKind::Mini(spec), Device::Desktop1280);
     assert!(mini.open() && mini.present());
@@ -905,51 +906,103 @@ fn at_l15_int002_open_superseded_mid_morph_keeps_the_newer_transition() {
     );
 }
 
-// ── unmet rows (harness / port gaps) ───────────────────────────────────────────────────────────
+// ── OPN-022 / INT-003 row 6 / PLH-010 (fixtures + entry points) ───────────────────────────────
 
-/// **AT-L16** — PLH-010 removal frames (BLOCKED). The 2-frame removal after `load` → `decode()` needs a
-/// destination image that is *pending* while its trigger/`imageRef` source is present. The demo derives
-/// both from the same `DemoApp::images` slot for an index (`page.rs`/`gallery/viewer.rs`), so the
-/// placeholder source never exists independently of the destination; the headless harness registers no
-/// `Pixels` by default. Needs a fixture where an item's media image is pending while a trigger image
-/// exists (or a PLH source knob).
+/// **AT-L16** — PLH-010/011 removal frames. The 2-frame removal after `load` → `decode()` needs a
+/// destination image that is *pending* while its trigger/`imageRef` source is present. Setup: F-HOME with
+/// the trigger thumbnails injected and item 0's destination held pending (`DemoApp.images`). Input: open
+/// tile 0. Expected: the placeholder shows while the destination loads, then is removed once the image
+/// decodes, two frames later, and the open settles.
 #[test]
-#[ignore = "BLOCKED: no fixture can make an item's destination image pending while its trigger image is present (both read DemoApp.images); PLH-010/011 need one"]
 fn at_l16_plh_010_placeholder_removal_two_frames_after_decode() {
     let mut h = H::new(ramka_demo::FixtureKind::Home, Device::Desktop1280);
+    // The trigger thumbnails are ready; item 0's full-size destination is still loading until +50 ms
+    // (the reference's `<img src="/thumb.jpg">` bridge under a pending `<img src="/full.jpg">`).
+    inject_images(&mut h, 14);
+    let until = h.t_ms + 50.0;
+    h.update(move |s| s.images.pending_destination = Some((0, until)));
+    h.frame();
     h.click(&trigger(0));
+    // The prepared overlay is measured at the next frame boundary (ICR C-ROOT-5, ≤ 1 frame).
+    h.frame();
     // PLH-010: showing until `painted` (load + decode + 2 frames) and the open-settled gate.
     assert!(h.view().items.iter().any(|i| i.placeholder));
     h.settle_open();
     assert!(no_placeholders(&h));
 }
 
-/// **AT-L17** — INT-003 row 6: open during a *plain close settle* (BLOCKED). The settle window exists
-/// between `setOpen(false)` and the `runAfterAnimations` microtask. In this port every
-/// `LightboxState::action` is its own task (`LightboxCore::action` → `begin_task`/`end_task` flushes the
-/// microtasks), and the harness has no API to dispatch close+open in one task; moreover an internal plain
-/// close reports `content_animating = false` (CLS-003), so its settle never spans a frame. Needs a
-/// one-task multi-action entry point (or a core-level acceptance hook).
+/// **AT-L17** — INT-003 row 6: open during a *plain close settle*. A single task dispatches
+/// `handle.close(); handle.open()` (the reference's two `act()` calls in one event, L/lightbox.test.tsx
+/// :1958-1983). Expected: the close settle is stale — no unmount/unlock/focus/`OpenChangeComplete(false)`
+/// — and the open re-commits `mounted`/`open` with the lock held.
 #[test]
-#[ignore = "BLOCKED: no one-task close+open dispatch in the harness; the plain close settles inside its own task's microtask (CLS-003), so the INT-003 settle window is unreachable"]
 fn at_l17_int003_open_during_plain_close_settle() {
     let mut h = H::new(ramka_demo::FixtureKind::Home, Device::Desktop1280);
     h.set_reduced_motion(true);
     h.open_at(0);
-    h.key_str("Escape");
-    // The expected stale settle is not observable: by the end of the Escape frame the overlay is gone.
-    assert!(!h.present());
+    let _ = take_lc(&mut h);
+    // `handle.close(); handle.open()` in one task (the reference's two `act()` calls in the same
+    // event): the close's settle microtask runs after the open bumped the generation, so it is stale.
+    h.actions(&[
+        ramka::core::Action::Handle(ramka::core::HandleCall::Close),
+        ramka::core::Action::Handle(ramka::core::HandleCall::Open { item: None }),
+    ]);
+    h.settle();
+    let events = take_lc(&mut h);
+    assert!(h.present() && h.open(), "the open re-commits mounted/open");
+    assert!(h.scroll_locked(), "the scroll lock stays held");
+    assert!(
+        !events.contains(&Lc::Complete(false)),
+        "the stale close settle fires no OpenChangeComplete(false): {events:?}"
+    );
 }
 
-/// **AT-L18** — INT-003 row 4: `onBeforeOpen` throws or aborts while current (BLOCKED). `RootConfig` has
-/// no `onBeforeOpen` hook (ICR C-ROOT-4: the port treats it as not provided and has no resolve/throw
-/// entry point), so the un-prepare / no-callback / guard-release outcomes of OPN-022 cannot be driven.
+/// **AT-L18** — INT-003 row 4 / OPN-022: `onBeforeOpen` throws while current, then resolves. Expected:
+/// a throw un-prepares the overlay with no callbacks and releases the guard; a resolve continues the
+/// same open to its morph reveal.
 #[test]
-#[ignore = "BLOCKED: RootConfig has no onBeforeOpen (ICR C-ROOT-4); OPN-022 throw/abort outcomes are not reachable from the harness"]
 fn at_l18_int003_on_before_open_throw_aborts_the_open() {
+    // Throw: un-prepare; no callbacks; guard released (OPN-022).
     let mut h = H::new(ramka_demo::FixtureKind::Home, Device::Desktop1280);
+    edit_root(&mut h, |root| root.before_open = true);
+    h.frame();
     h.click(&trigger(0));
     h.frame();
-    // Expected with OPN-022: un-prepared, no OpenChange(true)/(false), guard released.
     assert!(!h.open(), "the aborted open never reveals");
+    assert!(h.present(), "the prepared overlay is mounted hidden");
+    assert!(
+        h.view().before_open_pending,
+        "the open waits for the consumer's onBeforeOpen"
+    );
+    assert!(
+        !h.scroll_locked(),
+        "the lock is taken at reveal, not prepare"
+    );
+    let _ = take_lc(&mut h);
+    h.resolve_before_open(ramka::core::BeforeOpenResult::Threw);
+    h.settle();
+    assert!(!h.present(), "throw un-prepares the overlay");
+    assert!(!h.open());
+    assert!(
+        !h.scroll_locked(),
+        "the morph guard and the lock are released"
+    );
+    let events = take_lc(&mut h);
+    assert!(
+        !events
+            .iter()
+            .any(|e| matches!(e, Lc::Open(_) | Lc::Complete(_) | Lc::BeforeClose)),
+        "no callbacks on a thrown onBeforeOpen: {events:?}"
+    );
+
+    // Resolve: the same open continues to its morph reveal.
+    let mut ok = H::new(ramka_demo::FixtureKind::Home, Device::Desktop1280);
+    edit_root(&mut ok, |root| root.before_open = true);
+    ok.frame();
+    ok.click(&trigger(0));
+    ok.frame();
+    assert!(ok.view().before_open_pending);
+    ok.resolve_before_open(ramka::core::BeforeOpenResult::Resolved);
+    ok.settle_open();
+    assert!(ok.present() && ok.open(), "resolve continues the open");
 }
