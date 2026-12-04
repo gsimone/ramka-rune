@@ -65,7 +65,10 @@ fn at_e09_zoom_in_marks_state() {
         h.zoomed(),
         "content.zoomed must be set after Zoom in (data-ramka-content[data-zoomed])"
     );
-    assert!(!h.zoom_out_disabled(), "Zoom out must be enabled once zoomed");
+    assert!(
+        !h.zoom_out_disabled(),
+        "Zoom out must be enabled once zoomed"
+    );
 
     let settled = h.zoom_settled();
     assert!(
@@ -203,10 +206,7 @@ fn at_e13_ctrl_wheel_zooms_toward_pointer() {
     let mut h = open_photos();
 
     let box_ = h.rect(&ramka::keys::zoom_host(0));
-    let point = [
-        box_[0] + box_[2] * 0.25,
-        box_[1] + box_[3] * 0.5,
-    ];
+    let point = [box_[0] + box_[2] * 0.25, box_[1] + box_[3] * 0.5];
 
     h.hover(point);
     h.control(true);

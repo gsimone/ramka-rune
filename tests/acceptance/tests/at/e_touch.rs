@@ -110,7 +110,9 @@ fn at_e26_long_pull_dismisses() {
     // frame (`translate(0, 0)`) and is discarded — the pull's own travel is the 13 remaining steps,
     // 297.14 px → 109.91 px, a 1.75 px difference the 0.5 px tolerance separates.
     let travel = 320.0 * 13.0 / 14.0;
-    let pull = h.pull().expect("the active item publishes a pull transform");
+    let pull = h
+        .pull()
+        .expect("the active item publishes a pull transform");
     assert!(
         (pull.y - damped_y(travel)).abs() <= 0.5,
         "pull y = {} (expected {})",
@@ -206,7 +208,11 @@ fn at_e28_swipe_with_vertical_noise_is_not_a_pull() {
     assert!(!pulled, "a horizontal swipe must not start a pull");
     assert!(!dismissing, "pull_dismissing must never be set");
     assert!(h.open());
-    assert_ne!(h.active_index(), 0, "the swipe was not a pull, so it navigated");
+    assert_ne!(
+        h.active_index(),
+        0,
+        "the swipe was not a pull, so it navigated"
+    );
 
     assert!(h.settle(), "the lightbox came to rest");
     assert!(h.open());

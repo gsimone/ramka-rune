@@ -61,8 +61,15 @@ fn assert_modal_dialog(h: &H) {
 /// published morph view is neutral and no morph-only element is in the tree (MOR-032, MOR-061).
 fn assert_no_morph_leak(h: &H) {
     let morph = h.morph();
-    assert_eq!(morph.phase, MorphPhase::None, "phase is none after a settle");
-    assert!(morph.flight.is_none(), "no flight frame after a settle: {morph:?}");
+    assert_eq!(
+        morph.phase,
+        MorphPhase::None,
+        "phase is none after a settle"
+    );
+    assert!(
+        morph.flight.is_none(),
+        "no flight frame after a settle: {morph:?}"
+    );
     assert!(!morph.crossfade, "no crossfade flag after a settle");
     assert!(
         (morph.layer_opacity - 1.0).abs() < 1e-9,
@@ -326,7 +333,11 @@ fn at_e22_tap_close_reverses_morph_and_cleans_up() {
 
         // The Close button: at these viewports there is no keyboard and no room for the strip.
         let close = ramka::keys::control(ramka::core::ControlId::Close);
-        assert!(h.element(&close).is_some(), "{}: a Close button", device.name());
+        assert!(
+            h.element(&close).is_some(),
+            "{}: a Close button",
+            device.name()
+        );
         h.tap(&close);
         h.settle_close();
         assert!(!h.present(), "{}: Content detached", device.name());
@@ -351,7 +362,11 @@ fn at_e22_tap_close_reverses_morph_and_cleans_up() {
             "{}: the closing morph animated: {closing} ms",
             device.name()
         );
-        assert!(!h.scroll_locked(), "{}: scroll lock released", device.name());
+        assert!(
+            !h.scroll_locked(),
+            "{}: scroll lock released",
+            device.name()
+        );
         assert_closed_and_clean(&h);
     }
 }

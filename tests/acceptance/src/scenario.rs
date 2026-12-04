@@ -90,7 +90,8 @@ impl Scenario {
 
     /// A `{ t, click: { x, y } }` step (mouse macro: move, down, up).
     pub fn with_click(mut self, t: f64, x: f32, y: f32) -> Self {
-        self.steps.push(json!({ "t": t, "click": { "x": x, "y": y } }));
+        self.steps
+            .push(json!({ "t": t, "click": { "x": x, "y": y } }));
         self
     }
 
@@ -298,10 +299,7 @@ pub fn expand(scenario: &Scenario) -> Vec<TimedEvent> {
     for step in &scenario.steps {
         expand_step(step, &mut out);
     }
-    out.sort_by(|a, b| {
-        a.t.partial_cmp(&b.t)
-            .unwrap_or(std::cmp::Ordering::Equal)
-    });
+    out.sort_by(|a, b| a.t.partial_cmp(&b.t).unwrap_or(std::cmp::Ordering::Equal));
     out
 }
 
@@ -342,7 +340,10 @@ fn expand_step(step: &Value, out: &mut Vec<TimedEvent>) {
         if hold > 0.0 {
             push_touch(out, tend, id, TouchPhase::Move, r2(x + dx), r2(y + dy));
         }
-        let no_release = s.get("no_release").and_then(Value::as_bool).unwrap_or(false);
+        let no_release = s
+            .get("no_release")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
         if !no_release {
             push_touch(
                 out,
@@ -415,7 +416,10 @@ fn expand_step(step: &Value, out: &mut Vec<TimedEvent>) {
             }
         }
         if let Some(&(tl, xl, yl)) = points.last() {
-            let no_release = s.get("no_release").and_then(Value::as_bool).unwrap_or(false);
+            let no_release = s
+                .get("no_release")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
             if !no_release {
                 push_touch(
                     out,
@@ -462,7 +466,11 @@ fn expand_step(step: &Value, out: &mut Vec<TimedEvent>) {
             },
         });
     } else if let Some(k) = obj.get("key_repeat").and_then(Value::as_object) {
-        let key = k.get("key").and_then(Value::as_str).unwrap_or("").to_string();
+        let key = k
+            .get("key")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string();
         let count = num(k, "count", 1.0).max(1.0) as usize;
         let interval = num(k, "interval_ms", 33.0);
         for i in 0..count {
@@ -575,7 +583,11 @@ fn expand_step(step: &Value, out: &mut Vec<TimedEvent>) {
             out.push(TimedEvent {
                 t,
                 event: Event::Key {
-                    key: key.get("key").and_then(Value::as_str).unwrap_or("").to_string(),
+                    key: key
+                        .get("key")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string(),
                     phase,
                     repeat: key.get("repeat").and_then(Value::as_bool).unwrap_or(false),
                 },
@@ -657,12 +669,7 @@ impl Trace {
     pub fn series(&self, name: &str) -> Vec<(f64, f64)> {
         self.records
             .iter()
-            .filter_map(|r| {
-                Some((
-                    r.get("t")?.as_f64()?,
-                    r.get(name)?.as_f64()?,
-                ))
-            })
+            .filter_map(|r| Some((r.get("t")?.as_f64()?, r.get(name)?.as_f64()?)))
             .collect()
     }
 
@@ -677,8 +684,10 @@ impl Trace {
                     .get("t")
                     .map_or_else(|| "null".to_string(), Value::to_string),
             );
-            let mut rest: Vec<(&String, &Value)> =
-                record.iter().filter(|(name, _)| name.as_str() != "t").collect();
+            let mut rest: Vec<(&String, &Value)> = record
+                .iter()
+                .filter(|(name, _)| name.as_str() != "t")
+                .collect();
             rest.sort_by(|a, b| a.0.cmp(b.0));
             for (name, value) in rest {
                 out.push(',');
@@ -779,8 +788,18 @@ mod tests {
     #[test]
     fn trace_jsonl_round_trip() {
         let mut trace = Trace::default();
-        trace.push(json!({ "t": 0.0, "active_index": 0 }).as_object().unwrap().clone());
-        trace.push(json!({ "t": 8.33, "active_index": 1 }).as_object().unwrap().clone());
+        trace.push(
+            json!({ "t": 0.0, "active_index": 0 })
+                .as_object()
+                .unwrap()
+                .clone(),
+        );
+        trace.push(
+            json!({ "t": 8.33, "active_index": 1 })
+                .as_object()
+                .unwrap()
+                .clone(),
+        );
         let text = trace.to_jsonl();
         assert_eq!(text.lines().count(), 2);
         assert_eq!(Trace::from_jsonl(&text).unwrap(), trace);

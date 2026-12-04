@@ -113,7 +113,11 @@ impl Device {
         Device::Custom {
             width: scenario.viewport[0],
             height: scenario.viewport[1],
-            scale: if scenario.dpr > 0.0 { scenario.dpr } else { 1.0 },
+            scale: if scenario.dpr > 0.0 {
+                scenario.dpr
+            } else {
+                1.0
+            },
             touch: scenario.input == "touch",
         }
     }
@@ -143,9 +147,7 @@ impl PhaseRecorder {
 
     /// The phase in effect now (the last recorded transition, or `None`).
     pub fn current(&self) -> MorphPhase {
-        self.changes
-            .last()
-            .map_or(MorphPhase::None, |(_, p)| *p)
+        self.changes.last().map_or(MorphPhase::None, |(_, p)| *p)
     }
 
     /// H-08: time of the first change away from `p` minus the time `p` began. `None` when `p` never ran
@@ -441,7 +443,10 @@ impl H {
 
     /// Press a key with modifiers (down + up, then a frame).
     pub fn key_mods(&mut self, k: rune::Key, mods: rune::Mods) {
-        self.rt.key(rune::KeyEvent { key: k.clone(), mods });
+        self.rt.key(rune::KeyEvent {
+            key: k.clone(),
+            mods,
+        });
         self.rt.key_up(rune::KeyEvent { key: k, mods });
         self.frame();
     }
@@ -503,12 +508,10 @@ impl H {
         self.rt.pointer_down(from[0], from[1]);
         for i in 1..=12 {
             let u = i as f32 / 12.0;
-            self.rt
-                .pointer_move(from[0] + d[0] * u, from[1] + d[1] * u);
+            self.rt.pointer_move(from[0] + d[0] * u, from[1] + d[1] * u);
             self.frame();
         }
-        self.rt
-            .pointer_up(from[0] + d[0], from[1] + d[1]);
+        self.rt.pointer_up(from[0] + d[0], from[1] + d[1]);
         self.frame();
     }
 
@@ -527,12 +530,7 @@ impl H {
             );
             self.frame_ms(8.0);
         }
-        self.touch(
-            1,
-            rune::TouchPhase::Ended,
-            from[0] + d[0],
-            from[1] + d[1],
-        );
+        self.touch(1, rune::TouchPhase::Ended, from[0] + d[0], from[1] + d[1]);
         self.frame();
     }
 
@@ -670,7 +668,10 @@ impl H {
     /// The inspected element keyed `key` (role, label, help, focused, focus_visible, inert, text, radius,
     /// fill …). `None` when absent or exiting.
     pub fn element(&self, key: &str) -> Option<rune::ElementInfo> {
-        self.rt.elements().into_iter().find(|e| e.key.as_deref() == Some(key))
+        self.rt
+            .elements()
+            .into_iter()
+            .find(|e| e.key.as_deref() == Some(key))
     }
 
     /// Accessibility role (`"button"`, `"dialog"`, `"tab"`, …).
@@ -826,10 +827,7 @@ impl H {
     /// The active item's pull-to-dismiss transform, `None` when the fixture has no pull.
     pub fn pull(&self) -> Option<PullTransformView> {
         let index = self.active_index();
-        self.view()
-            .items
-            .get(index)
-            .and_then(|item| item.pull)
+        self.view().items.get(index).and_then(|item| item.pull)
     }
 
     /// `--lightbox-pull-progress`.
@@ -954,7 +952,8 @@ impl H {
     /// desktop trackpad model applies a wheel 1:1 before any snap), then run one frame — AT-T02's
     /// "set the slide scroll to halfway without settling". Direction-aware (`inline_axis_sign`).
     pub fn scroll_slides(&mut self, x: f64) {
-        let delta = (x - self.slides_inline()) * ramka::core::direction::inline_axis_sign(self.dir());
+        let delta =
+            (x - self.slides_inline()) * ramka::core::direction::inline_axis_sign(self.dir());
         let rect = self.rect(ramka::keys::slides());
         let at = [rect[0] + rect[2] / 2.0, rect[1] + rect[3] / 2.0];
         self.hover(at);
@@ -1118,7 +1117,15 @@ impl H {
             || scenario.dpr != self.device.scale()
         {
             let (w, h) = (scenario.viewport[0], scenario.viewport[1]);
-            self.set_viewport(w, h, if scenario.dpr > 0.0 { scenario.dpr } else { 1.0 });
+            self.set_viewport(
+                w,
+                h,
+                if scenario.dpr > 0.0 {
+                    scenario.dpr
+                } else {
+                    1.0
+                },
+            );
         }
         for step in &scenario.setup {
             self.setup_step(step);
@@ -1165,8 +1172,14 @@ impl H {
         } else if let Some(key) = obj.get("key").and_then(serde_json::Value::as_str) {
             self.key_str(key);
         } else if let Some(hover) = obj.get("hover").and_then(serde_json::Value::as_array) {
-            let x = hover.first().and_then(serde_json::Value::as_f64).unwrap_or(0.0);
-            let y = hover.get(1).and_then(serde_json::Value::as_f64).unwrap_or(0.0);
+            let x = hover
+                .first()
+                .and_then(serde_json::Value::as_f64)
+                .unwrap_or(0.0);
+            let y = hover
+                .get(1)
+                .and_then(serde_json::Value::as_f64)
+                .unwrap_or(0.0);
             self.hover([x as f32, y as f32]);
         } else if let Some(sel) = obj.get("click_sel").and_then(serde_json::Value::as_str) {
             if let Some(key) = resolve_selector(sel) {
@@ -1230,19 +1243,17 @@ impl H {
                 }
             }
             Event::Hover { x, y } => self.rt.pointer_move(*x as f32, *y as f32),
-            Event::Magnify {
-                x,
-                y,
-                delta,
-                phase,
-            } => {
+            Event::Magnify { x, y, delta, phase } => {
                 let phase = match phase {
                     scenario::MagnifyPhase::Begin => rune::GesturePhase::Began,
                     scenario::MagnifyPhase::Move => rune::GesturePhase::Moved,
                     scenario::MagnifyPhase::End => rune::GesturePhase::Ended,
                 };
-                self.rt
-                    .magnify_event(rune::MagnifyEvent::new(*delta as f32).at(*x as f32, *y as f32).phase(phase));
+                self.rt.magnify_event(
+                    rune::MagnifyEvent::new(*delta as f32)
+                        .at(*x as f32, *y as f32)
+                        .phase(phase),
+                );
             }
             Event::Mark => {}
         }
@@ -1292,7 +1303,9 @@ impl H {
                 "morph_layer_opacity" => number(self.morph().layer_opacity),
                 "strip_track_x" => number(self.strip_track_x()),
                 "strip_scrubbing" => json!(self.scrubbing()),
-                "focus" => self.focus_key().map_or(serde_json::Value::Null, |k| json!(k)),
+                "focus" => self
+                    .focus_key()
+                    .map_or(serde_json::Value::Null, |k| json!(k)),
                 "focus_visible" => json!(self.focus_visible()),
                 "chrome_opacity" => number(f64::from(self.chrome_opacity())),
                 "bottom_chrome_opacity" => number(f64::from(self.bottom_chrome_opacity())),
@@ -1407,9 +1420,7 @@ pub fn resolve_selector(sel: &str) -> Option<String> {
             ramka::keys::control(ramka::core::ControlId::Previous)
         }
         "[data-ramka-next]" | "next" => ramka::keys::control(ramka::core::ControlId::Next),
-        "[data-ramka-zoom-in]" | "zoom-in" => {
-            ramka::keys::control(ramka::core::ControlId::ZoomIn)
-        }
+        "[data-ramka-zoom-in]" | "zoom-in" => ramka::keys::control(ramka::core::ControlId::ZoomIn),
         "[data-ramka-zoom-out]" | "zoom-out" => {
             ramka::keys::control(ramka::core::ControlId::ZoomOut)
         }
@@ -1459,7 +1470,10 @@ mod tests {
         assert_eq!(h.item_count(), 14);
 
         // The trigger is a button with the tile's name; the press opens item 0.
-        assert_eq!(h.role(&keys::trigger(ramka::core::TriggerId(0))), Some("button"));
+        assert_eq!(
+            h.role(&keys::trigger(ramka::core::TriggerId(0))),
+            Some("button")
+        );
         h.click(&keys::trigger(ramka::core::TriggerId(0)));
         h.settle_open();
 
@@ -1481,14 +1495,20 @@ mod tests {
         // Geometry and the presentation probes.
         let media = h.rect(&keys::media(0));
         assert!((media[2] - 382.5).abs() < 0.5, "{media:?}");
-        assert_eq!(h.centre_of(&keys::media(0)), [media[0] + media[2] / 2.0, media[1] + media[3] / 2.0]);
+        assert_eq!(
+            h.centre_of(&keys::media(0)),
+            [media[0] + media[2] / 2.0, media[1] + media[3] / 2.0]
+        );
         assert!(h.opacity(keys::backdrop()) > 0.99);
         assert!((h.backdrop_opacity() - 1.0).abs() < 1e-6);
         assert!((h.content_opacity() - 1.0).abs() < 1e-6);
 
         // Roles/labels/focus.
         assert_eq!(h.role(keys::layer()), Some("dialog"));
-        assert_eq!(h.label(keys::layer()).as_deref(), Some("ramka demo gallery"));
+        assert_eq!(
+            h.label(keys::layer()).as_deref(),
+            Some("ramka demo gallery")
+        );
         assert_eq!(h.focus_key().as_deref(), Some(keys::content()));
         assert!(!h.focus_visible(), "UI-201: no ring on Content");
         assert_eq!(h.counter(), (1, 14));
@@ -1503,7 +1523,10 @@ mod tests {
         assert!(mounted > 0 && mounted < h.item_count(), "{mounted} mounted");
         assert!(!h.is_inert(&keys::item(0)));
         assert!(h.is_inert(&keys::item(1)));
-        assert!(h.accessibility().is_object(), "AT-A01: an accessibility tree");
+        assert!(
+            h.accessibility().is_object(),
+            "AT-A01: an accessibility tree"
+        );
     }
 
     /// H-03 on a path with no morph (reduced motion, AT-E18): the grace wait returns with an empty log.
@@ -1514,7 +1537,10 @@ mod tests {
         h.click(&keys::trigger(ramka::core::TriggerId(0)));
         h.settle_open();
         assert!(h.present() && h.open());
-        assert!(h.phase_log().is_empty(), "AT-E18: no morph under reduced motion");
+        assert!(
+            h.phase_log().is_empty(),
+            "AT-E18: no morph under reduced motion"
+        );
         h.key_str("Escape");
         h.settle_close();
         assert!(!h.present());
@@ -1531,7 +1557,10 @@ mod tests {
         assert_eq!(h.direction(), NavDirection::Forward);
         assert_eq!(h.counter_text().as_deref(), Some("2 of 14"));
         h.settle();
-        assert!((h.strip_track_x() + 82.0).abs() < 0.5, "UI-504: one thumb step");
+        assert!(
+            (h.strip_track_x() + 82.0).abs() < 0.5,
+            "UI-504: one thumb step"
+        );
         h.key_str("ArrowLeft");
         assert_eq!(h.active_index(), 0);
         assert_eq!(h.direction(), NavDirection::Backward);
@@ -1637,7 +1666,12 @@ mod tests {
         assert!(h.focus_visible(), "AT-E17: keyboard close keeps the ring");
         assert_eq!(
             h.phase_log(),
-            vec![MorphPhase::Opening, MorphPhase::None, MorphPhase::Closing, MorphPhase::None]
+            vec![
+                MorphPhase::Opening,
+                MorphPhase::None,
+                MorphPhase::Closing,
+                MorphPhase::None
+            ]
         );
         assert!(h.phase_duration(MorphPhase::Closing).unwrap() > 80.0);
     }
@@ -1688,7 +1722,10 @@ mod tests {
         );
         let jsonl = trace.to_jsonl();
         assert_eq!(jsonl.lines().count(), trace.records.len());
-        assert_eq!(Trace::from_jsonl(&jsonl).unwrap().records.len(), trace.records.len());
+        assert_eq!(
+            Trace::from_jsonl(&jsonl).unwrap().records.len(),
+            trace.records.len()
+        );
     }
 
     /// Wheel, trackpad pinch, key repeat and the direct slides scroll (AT-E02/E13, AT-K17, AT-T02).
@@ -1700,7 +1737,11 @@ mod tests {
         h.hover(centre);
         h.wheel(centre, 1000.0, 0.0, false);
         h.settle();
-        assert_eq!(h.active_index(), 1, "AT-E02: a horizontal wheel advances one slide");
+        assert_eq!(
+            h.active_index(),
+            1,
+            "AT-E02: a horizontal wheel advances one slide"
+        );
         assert_eq!(h.counter(), (2, 48));
 
         h.pinch(centre, 2.0, 8);
@@ -1724,13 +1765,19 @@ mod tests {
         assert_eq!(h.active_index(), 0);
         h.key_repeat("ArrowRight", 7, 33.0);
         h.settle();
-        assert!(h.active_index() >= 6, "six repeats moved at least six steps");
+        assert!(
+            h.active_index() >= 6,
+            "six repeats moved at least six steps"
+        );
 
         // A direct slides scroll without settling couples the strip (AT-T02).
         let mut s = H::new(FixtureKind::Home, Device::Desktop1280);
         s.open_at(0);
         s.scroll_slides(296.815);
-        assert!((s.slides_inline() - 296.815).abs() < 0.01, "1:1 pixel wheel");
+        assert!(
+            (s.slides_inline() - 296.815).abs() < 0.01,
+            "1:1 pixel wheel"
+        );
         assert!(
             (s.strip_track_x() + 41.0).abs() < 0.5,
             "AT-T02: the strip couples at −41.00"
@@ -1743,7 +1790,10 @@ mod tests {
         let mut h = H::new(FixtureKind::Photos, Device::Desktop1280);
         h.open_at(0);
         assert_eq!(h.dir(), ramka::core::Dir::Ltr);
-        assert!(h.zoom_out_disabled(), "AT-E08: rest has nothing to zoom out of");
+        assert!(
+            h.zoom_out_disabled(),
+            "AT-E08: rest has nothing to zoom out of"
+        );
         assert!(!h.zoom_in_disabled());
         assert!(!h.prev_disabled() && !h.next_disabled(), "looping gallery");
         let (start, end) = h.strip_padding();
@@ -1771,11 +1821,17 @@ mod tests {
         };
         let mut mini = H::new(FixtureKind::Mini(spec), Device::Desktop1280);
         mini.settle_open();
-        assert!(!mini.key_handled("ArrowLeft"), "AT-K02: an unconsumed arrow");
+        assert!(
+            !mini.key_handled("ArrowLeft"),
+            "AT-K02: an unconsumed arrow"
+        );
         assert_eq!(mini.active_index(), 0);
         assert!(mini.key_handled("End"));
         assert_eq!(mini.active_index(), 2);
-        assert!(!mini.key_handled("ArrowRight"), "AT-K02: boundary at the end");
+        assert!(
+            !mini.key_handled("ArrowRight"),
+            "AT-K02: boundary at the end"
+        );
         assert_eq!(mini.active_index(), 2);
     }
 

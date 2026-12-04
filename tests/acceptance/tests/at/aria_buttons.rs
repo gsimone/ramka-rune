@@ -36,7 +36,10 @@ fn node<'a>(tree: &'a Value, key: &str) -> Option<&'a Value> {
     if tree.get("key").and_then(Value::as_str) == Some(key) {
         return Some(tree);
     }
-    tree.get("children")?.as_array()?.iter().find_map(|c| node(c, key))
+    tree.get("children")?
+        .as_array()?
+        .iter()
+        .find_map(|c| node(c, key))
 }
 
 fn collect<'a>(tree: &'a Value, out: &mut Vec<&'a Value>) {
@@ -164,7 +167,9 @@ fn at_a01_dialog_semantics() {
         "Tab reaches the active thumbnail: {reached:?}"
     );
     assert!(
-        !reached.iter().any(|k| k.starts_with("ramka/thumb-") && k != "ramka/thumb-0"),
+        !reached
+            .iter()
+            .any(|k| k.starts_with("ramka/thumb-") && k != "ramka/thumb-0"),
         "no other thumbnail is a Tab stop: {reached:?}"
     );
 
@@ -172,7 +177,11 @@ fn at_a01_dialog_semantics() {
     let panel = node(&tree, "ramka/item-0").expect("the active item's tabpanel is exposed");
     assert_eq!(field(panel, "role"), "tab-panel");
     assert_eq!(field(panel, "name"), field(tabs[0], "name"));
-    assert_eq!(role_count(&tree, "tab-panel"), 1, "only the active tabpanel is exposed");
+    assert_eq!(
+        role_count(&tree, "tab-panel"),
+        1,
+        "only the active tabpanel is exposed"
+    );
 
     // After navigating, the next item is the exposed tabpanel, still labelled by its tab.
     h.key_str("ArrowRight");
@@ -216,7 +225,10 @@ fn at_a02_trigger_state() {
     assert_eq!(field(stack, "role"), "button");
     assert_eq!(field(stack, "hasPopup"), "dialog");
     assert_eq!(field(stack, "name"), "Show 2 more photos");
-    assert_eq!(h.label("ramka/trigger-11").as_deref(), Some("Show 2 more photos"));
+    assert_eq!(
+        h.label("ramka/trigger-11").as_deref(),
+        Some("Show 2 more photos")
+    );
 
     // Opening from tile 0: only that trigger is expanded and controls the dialog (`aria-controls` is only
     // emitted while `popup_open`; both flags are the published trigger state the part reads).
@@ -224,7 +236,11 @@ fn at_a02_trigger_state() {
     h.click("ramka/trigger-0");
     h.settle_open();
     assert_eq!(h.trigger_expanded(0), Some(true), "tile 0 is expanded");
-    assert_eq!(h.trigger_popup_open(0), Some(true), "tile 0 controls the dialog");
+    assert_eq!(
+        h.trigger_popup_open(0),
+        Some(true),
+        "tile 0 controls the dialog"
+    );
     assert_eq!(h.view().triggers.len(), 12, "12 page triggers");
     for index in 1..12 {
         assert_eq!(
@@ -290,7 +306,11 @@ fn at_a04_layout_toggle_state() {
 
     let info = h.element(&key).expect("the layout toggle is mounted");
     assert_eq!(info.label.as_deref(), Some("Switch to theater layout"));
-    assert_eq!(h.help(&key).as_deref(), Some("Theater"), "the tooltip names the target");
+    assert_eq!(
+        h.help(&key).as_deref(),
+        Some("Theater"),
+        "the tooltip names the target"
+    );
     // The hover tooltip itself.
     h.hover(h.centre_of(&key));
     h.run_ms(700.0);
@@ -385,7 +405,10 @@ fn at_b01_previous_next() {
     let keys = Keys;
     let mut h = H::new(mini(3, false), Device::Desktop1280);
     h.settle_open();
-    assert!(h.prev_disabled(), "Previous is disabled at index 0 without loop");
+    assert!(
+        h.prev_disabled(),
+        "Previous is disabled at index 0 without loop"
+    );
     assert!(!h.next_disabled(), "Next is enabled at index 0");
 
     let _ = h.take_events();
@@ -393,28 +416,42 @@ fn at_b01_previous_next() {
     h.frame();
     assert_eq!(h.active_index(), 1, "Next advances one item");
     assert!(
-        h.take_events()
-            .iter()
-            .any(|e| e.contains("ramka%2Fnext")),
+        h.take_events().iter().any(|e| e.contains("ramka%2Fnext")),
         "the activation came from the Next button (ValueChange source `button`)"
     );
-    assert!(!h.prev_disabled() && !h.next_disabled(), "both enabled mid-gallery");
+    assert!(
+        !h.prev_disabled() && !h.next_disabled(),
+        "both enabled mid-gallery"
+    );
     h.key_str("End");
     h.frame();
     assert_eq!(h.active_index(), 2);
-    assert!(h.next_disabled(), "Next is disabled at the last item without loop");
+    assert!(
+        h.next_disabled(),
+        "Next is disabled at the last item without loop"
+    );
     assert!(!h.prev_disabled(), "Previous is enabled at index n-1");
 
     let mut looping = H::new(mini(3, true), Device::Desktop1280);
     looping.settle_open();
-    assert!(!looping.prev_disabled() && !looping.next_disabled(), "loop keeps both enabled");
+    assert!(
+        !looping.prev_disabled() && !looping.next_disabled(),
+        "loop keeps both enabled"
+    );
     looping.key_str("End");
     looping.frame();
     assert_eq!(looping.active_index(), 2);
-    assert!(!looping.prev_disabled() && !looping.next_disabled(), "loop: still both enabled");
+    assert!(
+        !looping.prev_disabled() && !looping.next_disabled(),
+        "loop: still both enabled"
+    );
     looping.click(&keys.control(ControlId::Next));
     looping.frame();
-    assert_eq!(looping.active_index(), 0, "Next at the last item wraps to 0");
+    assert_eq!(
+        looping.active_index(),
+        0,
+        "Next at the last item wraps to 0"
+    );
 
     let mut empty = H::new(mini(0, false), Device::Desktop1280);
     empty.settle_open();
@@ -431,7 +468,11 @@ fn at_b01_previous_next() {
     );
     empty_loop.click(&keys.control(ControlId::Next));
     empty_loop.frame();
-    assert_eq!(empty_loop.active_index(), 0, "activation with 0 items is a no-op");
+    assert_eq!(
+        empty_loop.active_index(),
+        0,
+        "activation with 0 items is a no-op"
+    );
     assert!(empty_loop.present());
 }
 
@@ -444,7 +485,10 @@ fn at_b02_zoom_button_enablement() {
     let mut h = H::new(FixtureKind::Photos, Device::Desktop1280);
     h.open_at(0);
     h.zoom_settled();
-    assert!(h.zoom_out_disabled(), "at rest there is nothing to zoom out of");
+    assert!(
+        h.zoom_out_disabled(),
+        "at rest there is nothing to zoom out of"
+    );
     assert!(!h.zoom_in_disabled());
 
     for (click, expected) in [2.0, 4.0, 6.0].into_iter().enumerate() {
@@ -467,8 +511,14 @@ fn at_b02_zoom_button_enablement() {
     assert_eq!(h.active_index(), 47, "End moves to the last slide");
     assert!(!h.zoomed(), "the new slide starts at 1x");
     assert_eq!(h.scale(), 1.0);
-    assert!(!h.zoom_in_disabled(), "Zoom in is enabled on the fresh slide");
-    assert!(h.zoom_out_disabled(), "Zoom out is disabled on the fresh slide");
+    assert!(
+        !h.zoom_in_disabled(),
+        "Zoom in is enabled on the fresh slide"
+    );
+    assert!(
+        h.zoom_out_disabled(),
+        "Zoom out is disabled on the fresh slide"
+    );
 }
 
 /// **AT-B03 Zoom button during fling** — Click Zoom in while navigation is locked: no zoom.
@@ -481,14 +531,24 @@ fn at_b03_zoom_button_during_fling() {
     let centre = h.centre_of(&keys.zoom_host(0));
     h.hover(centre);
     h.wheel(centre, 1000.0, 0.0, false);
-    assert!(h.nav_locked(), "the wheel flipped the carousel into its lock window");
+    assert!(
+        h.nav_locked(),
+        "the wheel flipped the carousel into its lock window"
+    );
     assert_eq!(h.scale(), 1.0);
 
     h.click(&keys.control(ControlId::ZoomIn));
-    assert!(!h.zoomed(), "the activation is dropped while the carousel is locked");
+    assert!(
+        !h.zoomed(),
+        "the activation is dropped while the carousel is locked"
+    );
     assert_eq!(h.scale(), 1.0, "no zoom was committed");
     h.settle();
-    assert_eq!(h.scale(), 1.0, "the zoom button did not zoom after the fling either");
+    assert_eq!(
+        h.scale(),
+        1.0,
+        "the zoom button did not zoom after the fling either"
+    );
     assert!(!h.zoomed());
 }
 
@@ -558,7 +618,9 @@ fn at_b05_scrim_click() {
     let content = h.rect("ramka/content");
     let media = h.rect(&keys.media(0));
     let empty = [
-        (content[0] + 12.0).max(media[0] + media[2] + 24.0).min(content[0] + content[2] - 12.0),
+        (content[0] + 12.0)
+            .max(media[0] + media[2] + 24.0)
+            .min(content[0] + content[2] - 12.0),
         content[1] + 12.0,
     ];
 
@@ -586,16 +648,16 @@ fn at_b05_scrim_click() {
     }
     h.pointer_up(empty);
     h.settle();
-    assert!(h.present(), "(b) a drag from the image onto the scrim does not close");
+    assert!(
+        h.present(),
+        "(b) a drag from the image onto the scrim does not close"
+    );
 
     // (c) a press on the Backdrop itself.
     let mut h = H::new(mini(3, false), Device::Desktop1280);
     h.settle_open();
     let backdrop = h.rect("ramka/backdrop");
-    let on_backdrop = [
-        backdrop[0] + backdrop[2] / 2.0,
-        backdrop[1] + 8.0,
-    ];
+    let on_backdrop = [backdrop[0] + backdrop[2] / 2.0, backdrop[1] + 8.0];
     h.pointer_move(on_backdrop);
     h.pointer_down(on_backdrop);
     h.pointer_up(on_backdrop);
@@ -616,7 +678,11 @@ fn at_b06_homepage_no_tap_to_close() {
         h.present() && h.open(),
         "the homepage letterbox is inside the Slides scrollport: no tap-to-close"
     );
-    assert_eq!(h.active_index(), 0, "the letterbox press does not navigate either");
+    assert_eq!(
+        h.active_index(),
+        0,
+        "the letterbox press does not navigate either"
+    );
 }
 
 // ── AT-C01…C04 ──────────────────────────────────────────────────────────────────────────────────────────

@@ -24,7 +24,10 @@ fn assert_close(actual: f64, expected: f64, tol: f64, what: &str) {
 /// `getPose().zoom` is the committed target during a discrete animation; the visual pose is what the
 /// wrapper shows. Tests assert one or the other explicitly.
 fn committed_zoom(h: &H) -> f64 {
-    h.zoom_view().expect("a Zoom part is mounted").committed.zoom
+    h.zoom_view()
+        .expect("a Zoom part is mounted")
+        .committed
+        .zoom
 }
 
 /// Visual `translate(y)` of the active item's pull transform (`None` = no transform applied yet).
@@ -117,14 +120,24 @@ fn at_g01_double_tap_toggles_zoom_about_the_tapped_point() {
     // Input: the second tap's UP. Expected: the target `min(2, maxZoom 6) = 2` is committed at once.
     h.touch(1, rune::TouchPhase::Ended, tap[0], tap[1]);
     h.frame();
-    assert_close(committed_zoom(&h), 2.0, 1e-9, "commit at the second pointerup");
+    assert_close(
+        committed_zoom(&h),
+        2.0,
+        1e-9,
+        "commit at the second pointerup",
+    );
 
     let pose = h.zoom_settled();
     assert_close(pose.zoom, 2.0, SCALE, "double-tap target");
     // The tapped point stays fixed on the overflowing x axis: screen x = zoom·offset = −focal_x
     // (projectFocalZoom, GES-503).
     let [_, screen_x, screen_y] = h.zoom_screen();
-    assert_close(screen_x, -focal_x, POS, "screen x of the tapped content point");
+    assert_close(
+        screen_x,
+        -focal_x,
+        POS,
+        "screen x of the tapped content point",
+    );
     // The y axis fits at 2× (463.5 px in 839), so GES-304 clamps it to the letterbox home offset instead
     // of the focal (the focal slips on a clamped axis, GES-503).
     let content = h.rect(ramka::keys::content());
@@ -137,8 +150,18 @@ fn at_g01_double_tap_toggles_zoom_about_the_tapped_point() {
         1.0,
     )
     .expect("y fits at 2×");
-    assert_close(pose.offset_y, home_y, 0.05, "letterboxed y is the GES-304 home offset");
-    assert_close(screen_y, pose.zoom * home_y, POS, "screen y of the letterboxed media");
+    assert_close(
+        pose.offset_y,
+        home_y,
+        0.05,
+        "letterboxed y is the GES-304 home offset",
+    );
+    assert_close(
+        screen_y,
+        pose.zoom * home_y,
+        POS,
+        "screen y of the letterboxed media",
+    );
     assert!(h.zoomed(), "content.zoomed at 2×");
     assert!(h.zoomed_attr(), "data-zoom at 2×");
     assert!(!h.zoom_out_disabled(), "Zoom out enabled at 2×");
@@ -158,14 +181,24 @@ fn at_g01_double_tap_toggles_zoom_about_the_tapped_point() {
     h.tap_at(tap[0], tap[1]);
     h.tap_at(far[0], far[1]);
     h.settle();
-    assert_close(h.scale(), 1.0, 1e-9, "60 px between the taps does not arm a double-tap");
+    assert_close(
+        h.scale(),
+        1.0,
+        1e-9,
+        "60 px between the taps does not arm a double-tap",
+    );
 
     // Input: two taps > 300 ms apart. Expected: no zoom (GES-621's doubleClickDelay gate).
     h.tap_at(tap[0], tap[1]);
     h.run_ms(400.0);
     h.tap_at(tap[0], tap[1]);
     h.settle();
-    assert_close(h.scale(), 1.0, 1e-9, "400 ms between the downs does not arm a double-tap");
+    assert_close(
+        h.scale(),
+        1.0,
+        1e-9,
+        "400 ms between the downs does not arm a double-tap",
+    );
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -268,8 +301,18 @@ fn at_g03_wheel_pull_dismisses_after_three_notches() {
     assert!(pulling, "content.pulling after vertical notches");
     assert!(!snapping && !dismissing, "still pulling, no release yet");
     // GES-807/850: pullY = 80 px raw → y = 120·(1 − e^(−80/120)) = 58.39, progress 0.8, scale 0.88.
-    assert_close(pull_y(&h).expect("pull transform"), damped_pull_y(80.0), POS, "damped pull y");
-    assert_close(h.pull_progress().expect("progress"), 0.8, OPACITY, "pull progress");
+    assert_close(
+        pull_y(&h).expect("pull transform"),
+        damped_pull_y(80.0),
+        POS,
+        "damped pull y",
+    );
+    assert_close(
+        h.pull_progress().expect("progress"),
+        0.8,
+        OPACITY,
+        "pull progress",
+    );
     let pull = h.pull().expect("pull transform");
     assert_close(pull.scale, 0.88, OPACITY, "pull scale");
     assert_close(pull.x, 0.0, POS, "pull x");
@@ -292,7 +335,10 @@ fn at_g03_wheel_pull_dismisses_after_three_notches() {
     h.settle_close();
     assert!(!h.present(), "Content removed after the pull dismissal");
     assert!(!h.open(), "content.open false");
-    assert!(!h.scroll_locked(), "page scroll released after the close completes");
+    assert!(
+        !h.scroll_locked(),
+        "page scroll released after the close completes"
+    );
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -317,18 +363,36 @@ fn at_g04_wheel_pull_short_snaps_back_and_horizontal_latches() {
     );
     assert_eq!(h.active_index(), 0, "the zoomed wheel never navigates");
     h.key_str("0");
-    assert_close(h.zoom_settled().zoom, 1.0, SCALE, "reset to 1× before the pull");
+    assert_close(
+        h.zoom_settled().zoom,
+        1.0,
+        SCALE,
+        "reset to 1× before the pull",
+    );
 
     // Input: one vertical notch (40 px raw < 100 px, count 1 < 3).
     h.wheel(at, 0.0, -40.0, false);
     assert!(h.pull_phase().0, "one vertical notch starts the pull");
-    assert_close(pull_y(&h).expect("pull transform"), damped_pull_y(40.0), POS, "damped pull y");
-    assert_close(h.pull_progress().expect("progress"), 0.4, OPACITY, "pull progress 40/100");
+    assert_close(
+        pull_y(&h).expect("pull transform"),
+        damped_pull_y(40.0),
+        POS,
+        "damped pull y",
+    );
+    assert_close(
+        h.pull_progress().expect("progress"),
+        0.4,
+        OPACITY,
+        "pull progress 40/100",
+    );
 
     // GES-850 step 11: a cross-axis event (|dx| > 2|dy| and |dx| ≥ 4) is ignored — no accumulation,
     // no idle restart, the pull keeps its pose.
     h.wheel(at, 20.0, -5.0, false);
-    assert!(h.pull_phase().0, "the cross-axis event does not end the pull");
+    assert!(
+        h.pull_phase().0,
+        "the cross-axis event does not end the pull"
+    );
     assert_close(
         pull_y(&h).expect("pull transform"),
         damped_pull_y(40.0),
@@ -358,7 +422,10 @@ fn at_g04_wheel_pull_short_snaps_back_and_horizontal_latches() {
 
     // Input: a horizontal wheel, then a vertical notch within 50 ms.
     h.wheel(at, 10.0, 0.0, false);
-    assert!(!h.pull_phase().0, "a horizontal wheel latches horizontal, no pull");
+    assert!(
+        !h.pull_phase().0,
+        "a horizontal wheel latches horizontal, no pull"
+    );
     h.wheel(at, 0.0, -40.0, false);
     assert!(
         !h.pull_phase().0,
@@ -393,7 +460,12 @@ fn at_g05_two_finger_to_one_lift_springs_the_overshoot_back() {
     for _ in 0..3 {
         h.key_str("+");
     }
-    assert_close(h.zoom_settled().zoom, 6.0, SCALE, "maxZoom reached by `+` ×3");
+    assert_close(
+        h.zoom_settled().zoom,
+        6.0,
+        SCALE,
+        "maxZoom reached by `+` ×3",
+    );
 
     let at = h.centre_of(&ramka::keys::media(2));
     let span0 = 100.0f32;
@@ -433,7 +505,12 @@ fn at_g05_two_finger_to_one_lift_springs_the_overshoot_back() {
     h.touch(1, rune::TouchPhase::Moved, x + 5.0, at[1]);
     h.frame();
     let after = h.zoom_pose();
-    assert_close(after.offset_x, before.offset_x, POS, "the first move after a pinch lift does not jump");
+    assert_close(
+        after.offset_x,
+        before.offset_x,
+        POS,
+        "the first move after a pinch lift does not jump",
+    );
     h.touch(1, rune::TouchPhase::Moved, x + 25.0, at[1]);
     h.frame();
     let after = h.zoom_pose();
@@ -441,7 +518,12 @@ fn at_g05_two_finger_to_one_lift_springs_the_overshoot_back() {
         (after.offset_x - before.offset_x).abs() > 1.0,
         "the remaining finger pans"
     );
-    assert_close(after.zoom, 6.0, SCALE, "the remaining finger never changes the zoom");
+    assert_close(
+        after.zoom,
+        6.0,
+        SCALE,
+        "the remaining finger never changes the zoom",
+    );
 
     h.touch(1, rune::TouchPhase::Ended, x + 25.0, at[1]);
     h.settle();
@@ -470,14 +552,22 @@ fn at_g06_keyboard_pan_coast_numbers_and_edge_clamp() {
     let start = pose.offset_x;
     h.clear_app_keys();
     h.key_str("ArrowRight");
-    assert!(h.app_keys().is_empty(), "ArrowRight while zoomed is handled (pans)");
+    assert!(
+        h.app_keys().is_empty(),
+        "ArrowRight while zoomed is handled (pans)"
+    );
     let (end, duration) = motion_duration(&mut h, |h| h.zoom_pose().offset_x);
     let delta = end - start;
     assert!(
         delta > -56.0 && delta < -44.0,
         "keyboard pan step: offsetX moved {delta}, expected ∈ (−56, −44)"
     );
-    assert_close(delta, -48.129, POS, "B.7 friction-5 coast travel for d = 50");
+    assert_close(
+        delta,
+        -48.129,
+        POS,
+        "B.7 friction-5 coast travel for d = 50",
+    );
     assert_close(h.zoom_pose().offset_y, 0.0, POS, "ArrowRight never moves y");
     let [_, screen_x, _] = h.zoom_screen();
     assert!(
@@ -488,7 +578,11 @@ fn at_g06_keyboard_pan_coast_numbers_and_edge_clamp() {
         duration > 350.0 && duration < 750.0,
         "keyboard pan coast duration {duration} ms, expected ∈ (350, 750) (ideal 617)"
     );
-    assert_eq!(h.active_index(), 2, "arrows pan instead of navigating while zoomed");
+    assert_eq!(
+        h.active_index(),
+        2,
+        "arrows pan instead of navigating while zoomed"
+    );
 
     // Input: ArrowDown. Expected: the same 50-content-px step on y.
     let start = h.zoom_pose().offset_y;
@@ -533,19 +627,39 @@ fn at_g06_keyboard_pan_coast_numbers_and_edge_clamp() {
     assert!(h.open(), "the Mini fixture opens by default");
     assert_close(h.scale(), 1.0, 1e-9, "AT-K11 rest zoom");
     let media = h.rect(&ramka::keys::media(0));
-    assert_close(f64::from(media[2]), 400.0, POS, "AT-K11 media is 400 px wide");
+    assert_close(
+        f64::from(media[2]),
+        400.0,
+        POS,
+        "AT-K11 media is 400 px wide",
+    );
     h.key_str("+");
     assert_close(h.zoom_settled().zoom, 2.0, SCALE, "AT-K11 2×");
     // Park at the x bound: a mouse pan far past it rubber-bands, then springs back onto −100.
     h.drag_by(h.centre_of(&ramka::keys::media(0)), [-400.0, 0.0]);
     let parked = h.zoom_settled();
-    assert_close(parked.offset_x, -100.0, 0.01, "parked at the −100 px pan bound");
-    assert_close(parked.offset_y, 0.0, POS, "a horizontal pan leaves y untouched");
+    assert_close(
+        parked.offset_x,
+        -100.0,
+        0.01,
+        "parked at the −100 px pan bound",
+    );
+    assert_close(
+        parked.offset_y,
+        0.0,
+        POS,
+        "a horizontal pan leaves y untouched",
+    );
 
     // Input: ArrowRight into the edge. Expected: settles at −100 ± 1e-5, index unchanged.
     h.key_str("ArrowRight");
     let pose = h.zoom_settled();
-    assert_close(pose.offset_x, -100.0, 1e-5, "pan into the edge settles exactly on the bound");
+    assert_close(
+        pose.offset_x,
+        -100.0,
+        1e-5,
+        "pan into the edge settles exactly on the bound",
+    );
     assert_eq!(h.active_index(), 0, "AT-K11 never navigates");
 }
 
@@ -572,7 +686,12 @@ fn at_g07_pull_vs_swipe_arbitration_at_six_px() {
             !h.pull_phase().0,
             "{dy} px of vertical travel is below the 6 px direction lock"
         );
-        assert_close(h.slides_inline(), 0.0, 1e-9, "the carousel never scrolls yet");
+        assert_close(
+            h.slides_inline(),
+            0.0,
+            1e-9,
+            "the carousel never scrolls yet",
+        );
     }
 
     // Input: 7 px. Expected: the pull locks, re-anchors (0 px transform, no jump) and owns the touch.
@@ -590,7 +709,12 @@ fn at_g07_pull_vs_swipe_arbitration_at_six_px() {
     // Input: gentle downward moves (2 px every 16 ms — a slow release, velocity 125 px/s < 400).
     let mut ever_scrolled = false;
     for i in 1..=14 {
-        h.touch(1, rune::TouchPhase::Moved, from[0], from[1] + 7.0 + 2.0 * i as f32);
+        h.touch(
+            1,
+            rune::TouchPhase::Moved,
+            from[0],
+            from[1] + 7.0 + 2.0 * i as f32,
+        );
         h.frame_ms(16.0);
         ever_scrolled |= h.slides_inline().abs() > 1e-9;
         assert!(h.pull_phase().0, "the pull owns the touch until release");
@@ -602,8 +726,16 @@ fn at_g07_pull_vs_swipe_arbitration_at_six_px() {
         POS,
         "damped pull y at 28 px",
     );
-    assert_close(h.pull_progress().expect("progress"), 0.28, OPACITY, "pull progress");
-    assert!(!ever_scrolled, "the carousel never claimed the vertical drag (GES-203)");
+    assert_close(
+        h.pull_progress().expect("progress"),
+        0.28,
+        OPACITY,
+        "pull progress",
+    );
+    assert!(
+        !ever_scrolled,
+        "the carousel never claimed the vertical drag (GES-203)"
+    );
     h.touch(1, rune::TouchPhase::Ended, from[0], from[1] + 35.0);
     h.frame();
     assert!(
@@ -612,7 +744,11 @@ fn at_g07_pull_vs_swipe_arbitration_at_six_px() {
     );
     h.settle();
     assert!(h.open(), "the short vertical pull does not dismiss");
-    assert_eq!(h.active_index(), 0, "the vertical pull never changes the slide");
+    assert_eq!(
+        h.active_index(),
+        0,
+        "the vertical pull never changes the slide"
+    );
 
     // Input: a horizontal drag with vertical noise: (−330, +40). Expected: horizontal wins the 6 px
     // lock, the pull never starts, and the carousel claims the touch at its UA slop (GES-151: the 15 px
@@ -625,7 +761,12 @@ fn at_g07_pull_vs_swipe_arbitration_at_six_px() {
     h.frame();
     for i in 1..=14 {
         let u = i as f32 / 14.0;
-        h.touch(1, rune::TouchPhase::Moved, from[0] - 330.0 * u, from[1] + 40.0 * u);
+        h.touch(
+            1,
+            rune::TouchPhase::Moved,
+            from[0] - 330.0 * u,
+            from[1] + 40.0 * u,
+        );
         h.frame_ms(8.0);
         ever_pulled |= h.pull_phase().0 || h.pull_phase().2;
         inline = h.slides_inline();
@@ -633,10 +774,18 @@ fn at_g07_pull_vs_swipe_arbitration_at_six_px() {
     h.touch(1, rune::TouchPhase::Ended, from[0] - 330.0, from[1] + 40.0);
     h.frame();
     assert!(!ever_pulled, "a horizontal drag never starts the pull");
-    assert_close(inline, 315.0, 2.0, "the track follows the finger 1:1 past the 15 px slop");
+    assert_close(
+        inline,
+        315.0,
+        2.0,
+        "the track follows the finger 1:1 past the 15 px slop",
+    );
     assert!(!h.pull_phase().0, "no pull at release");
     h.settle();
-    assert_ne!(h.active_index(), 0, "the horizontal swipe navigates (the carousel owned it)");
+    assert_ne!(
+        h.active_index(),
+        0,
+        "the horizontal swipe navigates (the carousel owned it)"
+    );
     assert!(!h.pull_phase().2, "never pull-dismissed");
 }
-
