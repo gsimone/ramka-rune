@@ -275,11 +275,8 @@ impl LightboxState {
             return;
         }
         // SPIKES S1: `tx.hovered()` is None exactly for touch; the adapter latches the kind on Down.
-        let kind = if d.phase == Phase::Down
-            && tx.hovered().is_none()
-            && !tx.is_hovered(keys::content())
-        {
-            PointerKind::Touch
+        let kind = if d.phase == Phase::Down {
+            crate::input::pointer_kind(tx)
         } else {
             PointerKind::Mouse
         };
@@ -788,6 +785,57 @@ mod tests {
             run(&mut rt, 1.5);
             assert!(!rt.state.lb.is_mounted());
             assert!(rt.find(keys::layer()).is_none());
+        }
+
+        fn key(rt: &mut Runtime<App>, k: rune::Key) {
+            rt.key(rune::KeyEvent {
+                key: k,
+                mods: rune::Mods::default(),
+            });
+            rt.frame(1.0 / 120.0);
+        }
+
+        #[test]
+        fn keys_navigate_and_escape_closes_returning_focus() {
+            let mut rt = rt();
+            rt.pointer_down(200.0, 175.0);
+            rt.pointer_up(200.0, 175.0);
+            run(&mut rt, 1.5);
+            assert!(rt.state.lb.view().open);
+            key(&mut rt, rune::Key::Right);
+            assert_eq!(rt.state.lb.view().active_index, 1);
+            // UI-108: an arrow jump is instant — the track is at slide 1 in the same frame.
+            let slide1 = rt.presented(&keys::slide(1)).unwrap().0;
+            assert!(slide1[0].abs() < 0.5, "{slide1:?}");
+            key(&mut rt, rune::Key::Left);
+            assert_eq!(rt.state.lb.view().active_index, 0);
+            key(&mut rt, rune::Key::Escape);
+            run(&mut rt, 1.5);
+            assert!(!rt.state.lb.is_mounted());
+            assert_eq!(
+                rt.presented_focus_key(),
+                Some(keys::trigger(TriggerId(0)).as_str())
+            );
+        }
+
+        #[test]
+        fn mouse_drag_neither_swipes_nor_closes() {
+            let mut rt = rt();
+            rt.pointer_down(200.0, 175.0);
+            rt.pointer_up(200.0, 175.0);
+            run(&mut rt, 1.5);
+            // Chrome has no mouse drag-to-scroll and pull is touch-only (`use-pull-to-dismiss.ts:449`).
+            rt.pointer_move(400.0, 300.0);
+            rt.pointer_down(400.0, 300.0);
+            for i in 1..=10 {
+                rt.pointer_move(400.0 - 30.0 * i as f32, 300.0);
+                rt.frame(1.0 / 120.0);
+            }
+            rt.pointer_up(100.0, 300.0);
+            run(&mut rt, 1.0);
+            let v = rt.state.lb.view();
+            assert!(v.open, "a mouse drag does not close");
+            assert_eq!(v.active_index, 0);
         }
     }
 

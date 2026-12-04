@@ -1150,6 +1150,16 @@ D-VIEWER-3 → D-FIXTURES.
 - `env.rs`: `has_gesture_events = false` everywhere (Chrome desktop reference); `low_end` from
   `navigator.{deviceMemory, hardwareConcurrency}` on wasm.
 
+### 9.11 I-INPUT (integrator)
+- `input.rs`: `pointer_kind(tx)` (S1 discriminator, also asks `tx.is_hovered(keys::content())` because the
+  Content gesture surface is unkeyed); drag → pointer id 1 (+ touch counts), zero-travel Moves dropped;
+  wheel `delta = −rune_delta`, `deltaMode` 0 (Rune converts lines at 40 pt), phases Contact/Momentum/Unknown;
+  `MagnifyEvent{wheel}` → ctrl-wheel with the S8 inverses (notch detection native only); `MagnifyEvent`
+  (trackpad) → Chromium synthetic ctrl-wheel `−100·ln(1+δ)` on every target (GES-633's Σ-vs-∏ question is moot:
+  the WebKit `Magnify` path is not used, `Environment.has_gesture_events = false`); touch pinch → virtual
+  pointers 2/3 (S2). `InputAdapter::on_key` returns `None` for modifier keys (`on_app_key` owns Control).
+- `clock.rs`: `InputClock` per S3 (anchor = `Instant::now()` at each poll).
+
 ---
 
 ## Appendix A — Spec id → package
