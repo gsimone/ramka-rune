@@ -1191,3 +1191,177 @@ fn ges_150_rest_is_always_on_a_snap() {
         }
     }
 }
+
+// ---- phased trackpad streams vs an independent Chromium model (GES-154/160, L-COMPARE item 6) --------------
+//
+// CDP cannot synthesise wheel phases or momentum, so ramka.dev cannot be recorded with them. This lane replays
+// a macOS-like phased stream (contact deltas ramping up at 60 Hz, then AppKit momentum decaying geometrically)
+// through the port's scroller and through a separately written frame model of Chromium's pipeline for the same
+// stream (main-thread round trip: shown two frames after the first frame ≥ t; contact updates 1:1;
+// `cc::SnapFlingController` on momentum: hand over on the first decay < 0.96 or the 4th after three decaying
+// ones; `cc::SnapFlingCurve` toward the first snap beyond the current position; scroll end without momentum:
+// nearest snap, ease-in-out over the inverse-delta duration from the compositor frame that applied the last
+// delta). What stays unverified without hardware: AppKit's real delta profile and timing, Chromium's phase
+// handling (`MouseWheelPhaseHandler`) between contact end and momentum start, and Rune's macOS phase reporting
+// (DEVIATIONS GES-154/GES-160).
+
+/// macOS-like phased stream: `(t, delta, phase)`.
+fn macos_stream(
+    contact: &[f64],
+    momentum_first: f64,
+    ratio: f64,
+    momentum_n: usize,
+) -> Vec<(f64, f64, ScrollPhase)> {
+    let mut out = Vec::new();
+    let mut t = 5.0;
+    for &d in contact {
+        out.push((t, d, ScrollPhase::Contact));
+        t += FRAME;
+    }
+    let mut d = momentum_first;
+    for _ in 0..momentum_n {
+        out.push((t, d, ScrollPhase::Momentum));
+        d *= ratio;
+        t += FRAME;
+    }
+    out
+}
+
+/// Independent Chromium frame model of the same stream: positions at frames `k·FRAME`, k = 1…n.
+fn chromium_model(
+    snaps: &[f64],
+    p0: f64,
+    stream: &[(f64, f64, ScrollPhase)],
+    frames: usize,
+) -> Vec<f64> {
+    let shown = |t: f64| ((t / FRAME).ceil() + 2.0) * FRAME; // first frame ≥ t, plus two
+    let pmax = *snaps.last().unwrap();
+    let mut p = p0;
+    let mut out = Vec::new();
+    let mut prev_mom: Option<f64> = None;
+    let mut decays = 0;
+    let mut snap: Option<(f64, f64, f64, f64, f64)> = None; // from, sign, first, total, origin
+    let mut ease: Option<(f64, f64, f64, f64)> = None; // from, to, origin, duration
+    let mut last_applied = f64::NEG_INFINITY;
+    for k in 1..=frames {
+        let now = k as f64 * FRAME;
+        let mut applied = false;
+        for &(t, d, phase) in stream {
+            if (shown(t) - now).abs() > 1e-6 || snap.is_some() {
+                continue;
+            }
+            if phase == ScrollPhase::Momentum {
+                let len = d.abs();
+                let hand_over = match prev_mom {
+                    Some(prev) => {
+                        decays = if len < prev { decays + 1 } else { 0 };
+                        len / prev < 0.96 || (decays >= 3 && len / prev < 1.0)
+                    }
+                    None => false,
+                };
+                prev_mom = Some(len);
+                if hand_over {
+                    let k = if d > 0.0 {
+                        snaps.iter().position(|&s| s > p).unwrap_or(snaps.len() - 1)
+                    } else {
+                        snaps.iter().rposition(|&s| s < p).unwrap_or(0)
+                    };
+                    let total = (snaps[k] - p).abs();
+                    let n = snap_fling_frames(total, 0.92);
+                    snap = Some((
+                        p,
+                        (snaps[k] - p).signum(),
+                        snap_fling_first_delta(total, 0.92, n),
+                        total,
+                        t,
+                    ));
+                    ease = None;
+                    continue;
+                }
+            }
+            ease = None;
+            p = (p + d).clamp(0.0, pmax);
+            applied = true;
+            last_applied = now;
+        }
+        if let Some((from, sign, first, total, origin)) = snap {
+            p = from + sign * snap_fling_distance(first, 0.92, now - origin, 16.0, total);
+        } else if !applied
+            && ease.is_none()
+            && last_applied.is_finite()
+            && now - last_applied < FRAME * 1.5
+        {
+            let to = *snaps
+                .iter()
+                .min_by(|a, b| (*a - p).abs().total_cmp(&(*b - p).abs()))
+                .unwrap();
+            let id = inverse_delta_params(profile(ScrollProfile::Chromium).release_curve).unwrap();
+            ease = Some((p, to, last_applied - FRAME, inverse_delta_ms(to - p, &id)));
+        }
+        if let Some((from, to, origin, dur)) = ease {
+            let u = ((now - origin) / dur).min(1.0);
+            p = from + (to - from) * EASE_IN_OUT.eval(u);
+        }
+        out.push(p);
+    }
+    out
+}
+
+fn replay_port(
+    snaps: SnapSet,
+    p0: f64,
+    stream: &[(f64, f64, ScrollPhase)],
+    frames: usize,
+) -> Vec<f64> {
+    let mut r = Run::new(ScrollProfile::Chromium, Dir::Ltr, snaps);
+    r.s.jump_to(p0);
+    r.s.on_frame(FrameClock { frame: 0, now: 0.0 });
+    let mut out = Vec::new();
+    let mut i = 0;
+    for _ in 0..frames {
+        let next = r.now + FRAME;
+        // events arrive before the frame they precede (a host that delivers input in time)
+        while i < stream.len() && stream[i].0 <= next {
+            let (t, d, phase) = stream[i];
+            r.s.wheel(d, phase, true, t);
+            i += 1;
+        }
+        r.frame();
+        out.push(r.s.position());
+    }
+    out
+}
+
+#[test]
+fn phased_trackpad_streams_match_the_chromium_model() {
+    let snaps = uniform(12, 432.0);
+    let cases: [(&[f64], f64, f64, usize); 4] = [
+        // a flick with momentum: hands over on the 2nd momentum event (decay 0.95 < 0.96)
+        (&[4.0, 9.0, 15.0, 22.0, 28.0, 30.0], 29.0, 0.95, 50),
+        // slow AppKit decay (0.97): three decaying events, the 4th hands over
+        (&[6.0, 12.0, 18.0, 20.0], 19.0, 0.97, 40),
+        // contact only (fingers lifted without momentum): nearest snap at the end
+        (&[3.0, 6.0, 9.0, 12.0, 14.0], 0.0, 0.9, 0),
+        // a backward swipe with momentum
+        (&[-5.0, -12.0, -20.0, -26.0], -25.0, 0.94, 40),
+    ];
+    for (contact, first, ratio, n) in cases {
+        let stream = macos_stream(contact, first, ratio, n);
+        let p0 = 5.0 * 432.0;
+        let port = replay_port(snaps.clone(), p0, &stream, 90);
+        let model = chromium_model(&snaps.snaps, p0, &stream, 90);
+        let worst = port
+            .iter()
+            .zip(&model)
+            .map(|(a, b)| (a - b).abs())
+            .fold(0.0f64, f64::max);
+        assert!(
+            worst < 0.5,
+            "{contact:?} momentum {first}×{ratio}^n: max |port − model| = {worst}\nport  {port:?}\nmodel {model:?}"
+        );
+        assert!(
+            snaps.snaps.contains(port.last().unwrap()),
+            "rests on a snap: {port:?}"
+        );
+    }
+}

@@ -148,6 +148,8 @@ enum Curve {
         total: f64,
         first: f64,
         duration_ms: f64,
+        /// Distance shown by the previous frame (`current_displacement_`).
+        shown: f64,
     },
 }
 
@@ -813,6 +815,7 @@ impl Scroller {
                     total,
                     first: snap_fling_first_delta(total, rho, frames),
                     duration_ms: js_min(frames * frame_ms, max_ms),
+                    shown: 0.0,
                 }
             }
         }
@@ -1290,17 +1293,18 @@ fn sample(anim: &mut Anim, now: Ms) -> (f64, bool) {
             total,
             first,
             duration_ms,
+            shown,
         } => {
-            if t >= duration_ms || total == 0.0 {
+            // `SnapFlingCurve::GetScrollDelta`: ends at the duration or when the distance already shown is within
+            // 1 px of the target (the frame after it got there).
+            if t >= duration_ms || total == 0.0 || (total - shown).abs() < SNAP_FLING_FINISH_PX {
                 return (to, true);
             }
             let d = snap_fling_distance(first, rho, t, frame_ms, total);
-            let p = from + js_sign(to - from) * d;
-            if (to - p).abs() < SNAP_FLING_FINISH_PX {
-                (to, true)
-            } else {
-                (p, false)
+            if let Curve::SnapFling { shown, .. } = &mut anim.curve {
+                *shown = d;
             }
+            (from + js_sign(to - from) * d, false)
         }
     }
 }
