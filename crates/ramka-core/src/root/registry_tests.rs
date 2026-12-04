@@ -614,6 +614,8 @@ fn check_close_target(
 fn cls_020_origin_and_active_ignore_trigger_availability() {
     let registry = make_registry(&items(&["a", "b", "c"]), &[], &[]);
     check_close_target(&registry, MorphTo::Origin, 2, Some(1), 3, 1);
+    // No opening trigger yet: the Root's `openingTriggerIndexRef` is `useRef(0)` (R:842) and the TS
+    // signature takes a number, so `origin` lands on index 0 — not C-STI's `NO_TRIGGER_INDEX` sentinel.
     check_close_target(&registry, MorphTo::Origin, 2, None, 3, 0);
     check_close_target(&registry, MorphTo::Active, 2, Some(1), 3, 2);
     check_close_target(&registry, MorphTo::Active, 2, Some(1), 1, 2);

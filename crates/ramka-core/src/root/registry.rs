@@ -275,6 +275,11 @@ impl Registry {
     /// R:959-969 → L/scroll-trigger.ts:129-143 via C-STI's [`resolve_trigger_index`] (PLAN §9.3: must
     /// call it, not re-port it). `hasTrigger(index)` is `triggerAt(index) !== null`, so a stand-in counts;
     /// `n` is the caller's `max(effectiveItemCount, itemIdByIndex.size)` (R:966).
+    ///
+    /// `opening = None` is the TS Root's `openingTriggerIndexRef` default: `React.useRef(0)` (R:842), a
+    /// number, and the only values it ever holds are resolved indexes (R:1459, R:1615), so `origin` always
+    /// yields a real index — never C-STI's `NO_TRIGGER_INDEX` sentinel (CLS-020 "origin →
+    /// openingTriggerIndex"). Pass the Root's default in rather than special-casing `morph_to` here.
     pub fn close_target_index(
         &self,
         morph_to: MorphTo,
@@ -283,7 +288,7 @@ impl Registry {
         n: usize,
     ) -> usize {
         let has_trigger = |index: usize| self.trigger_at(index).is_some();
-        resolve_trigger_index(active, morph_to, opening, &has_trigger, n)
+        resolve_trigger_index(active, morph_to, Some(opening.unwrap_or(0)), &has_trigger, n)
     }
 
     /// FOC-003 / UI-207 resolution chain.
