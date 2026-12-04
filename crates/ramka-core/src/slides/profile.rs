@@ -2,9 +2,8 @@
 //! best-known parameters, marked `// VERIFY-LIVE` until fitted by L-LIVE (docs/LIVE-MEASUREMENTS.md).
 //! Owner: **C-SCROLLER**.
 //!
-//! The Chromium profile is frozen from docs/LIVE-MEASUREMENTS.md §1 (Chrome 159 desktop on ramka.dev). Some of
-//! the measured rules cannot be expressed with the frozen public enums (ICR L-LIVE-1, ICR C-SCROLLER-1); they
-//! live in the crate-private [`Measured`] extras that [`super::scroller`] applies on top of [`ProfileParams`].
+//! The Chromium profile is frozen from docs/LIVE-MEASUREMENTS.md §1 (Chrome 159 desktop on ramka.dev), encoded
+//! with the variants added by ICR L-LIVE-1 / C-SCROLLER-1.
 
 use crate::types::ScrollProfile;
 
@@ -15,15 +14,28 @@ pub enum Projection {
     WebKitDeceleration { rate_per_ms: f64 },
     /// Chromium: `D = scalar × first inertial delta`, first delta ≈ `v × frame_ms / 1000`.
     ChromiumFling { scalar: f64, frame_ms: f64 },
+    /// Chrome 159 desktop (LIVE-MEASUREMENTS §1.5 step 4): native Aura `ui::FlingCurve`
+    /// `p(t) = α·e^(−γt) − β·t − α` (t in s) for `native_ms`, starting `start_delay_ms` after touchend, then the
+    /// snap curve from the reached position. `D(v)` is the native phase's displacement.
+    ChromiumNativeThenSnap {
+        alpha: f64,
+        beta: f64,
+        gamma: f64,
+        start_delay_ms: f64,
+        native_ms: f64,
+    },
 }
 
 /// `scroll-snap-stop: always` limit (GES-153 step 3).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum StopRule {
     /// WebKit: `k ∈ [i0 − 1, i0 + 1]` around the snap the gesture started from.
     GestureStartNeighbour,
     /// Chromium: first snap beyond the release position in the direction of travel.
     FirstBeyondRelease,
+    /// Chrome 159 desktop (LIVE-MEASUREMENTS §1.5 step 3): first snap strictly beyond
+    /// `p_release + v·look_ahead_s` in the direction of `v` (never backwards). Slow releases: nearest snap.
+    FirstBeyondLookAhead { look_ahead_s: f64 },
 }
 
 /// Snap animation after a release (GES-154).
@@ -45,11 +57,34 @@ pub enum SnapCurve {
     },
 }
 
-/// Release without fling (Chromium): ease-in-out over `min(√|Δ|, max_frames) / 60` s.
+/// Release without fling, and the wheel/trackpad scroll-end snap.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum ReleaseCurve {
     SameAsSnap,
-    EaseInOutSqrt { max_frames: f64 },
+    /// GES-154 spec value: ease-in-out over `min(√|Δ|, max_frames) / 60` s.
+    EaseInOutSqrt {
+        max_frames: f64,
+    },
+    /// Chromium `kInverseDelta` (LIVE-MEASUREMENTS §1.4): `frames = clamp(offset + |Δ|·slope, min_frames,
+    /// max_frames)`, `slope = (min − max)/(ramp_end − ramp_start)`, `offset = max − ramp_start·slope`; duration
+    /// `frames / 60` s; easing `cubic-bezier(0.42, 0, 0.58, 1)`.
+    EaseInOutInverseDelta {
+        ramp_start_px: f64,
+        ramp_end_px: f64,
+        min_frames: f64,
+        max_frames: f64,
+    },
+}
+
+/// Snap target at the end of a wheel/trackpad gesture (GES-156, LIVE-MEASUREMENTS §1.7-1.8).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum WheelSnap {
+    /// The nearest snap of the resting position (the [`StopRule`] still applies).
+    #[default]
+    Nearest,
+    /// Chromium `CreateForDirection`: non-precise (line/notch) wheels go to the next snap in the gesture's
+    /// direction; precise pixel deltas to the nearest snap.
+    DirectionalForLineDeltas,
 }
 
 /// All parameters of one engine profile.
@@ -69,6 +104,7 @@ pub struct ProfileParams {
     pub trackpad_snap_max_ms: f64,
     /// Pixels per wheel line (GES-161: 40).
     pub line_px: f64,
+    pub wheel_snap: WheelSnap,
 }
 
 /// Parameters for a profile (GES-151…154 values).
@@ -98,97 +134,47 @@ pub fn profile(p: ScrollProfile) -> ProfileParams {
             trackpad_snap_max_ms: 1000.0,
             // GES-161.
             line_px: 40.0,
+            // GES-156 WebKit: nearest, limited to `i0 ± 1` by the stop rule. VERIFY-LIVE
+            wheel_snap: WheelSnap::Nearest,
         },
         ScrollProfile::Chromium => ProfileParams {
             // LIVE-MEASUREMENTS §1.2: 15 px, subtracted (no jump).
             touch_slop: 15.0,
             // LIVE-MEASUREMENTS §1.3: hard clamp.
             rubber_band: false,
-            // Closest frozen encoding (LIVE-MEASUREMENTS §1.1); the measured target rule is the look-ahead in
-            // `Measured::look_ahead_s` (ICR L-LIVE-1 (b)/(c)).
-            projection: Projection::ChromiumFling {
-                scalar: 25.0,
-                frame_ms: 16.0,
+            // LIVE-MEASUREMENTS §1.5 step 4: 50 ms Aura fling starting 15 ms after touchend.
+            projection: Projection::ChromiumNativeThenSnap {
+                alpha: -5707.62,
+                beta: 172.0,
+                gamma: 3.7,
+                start_delay_ms: 15.0,
+                native_ms: 50.0,
             },
-            stop_rule: StopRule::FirstBeyondRelease,
+            // LIVE-MEASUREMENTS §1.5 step 3 (43/48 recordings).
+            stop_rule: StopRule::FirstBeyondLookAhead {
+                look_ahead_s: 0.055,
+            },
             // LIVE-MEASUREMENTS §1.5: cc::SnapFlingCurve ρ 0.92 per 16 ms, 5 s cap.
             snap_curve: SnapCurve::ChromiumFling {
                 rho: 0.92,
                 frame_ms: 16.0,
                 max_ms: 5000.0,
             },
-            // GES-154 spec value; superseded by `Measured::inverse_delta` (LIVE-MEASUREMENTS §1.4, ICR L-LIVE-1 (a)).
-            release_curve: ReleaseCurve::EaseInOutSqrt { max_frames: 42.0 },
+            // LIVE-MEASUREMENTS §1.4: `clamp(14 − |Δ|/60, 6, 12)/60 s` (the spec's √|Δ| curve is not Chrome's).
+            release_curve: ReleaseCurve::EaseInOutInverseDelta {
+                ramp_start_px: 120.0,
+                ramp_end_px: 480.0,
+                min_frames: 6.0,
+                max_frames: 12.0,
+            },
             // LIVE-MEASUREMENTS §1.5: any non-zero release velocity flings.
             fling_threshold: 0.0,
             // LIVE-MEASUREMENTS §1.1: Chromium trackpad snaps use the release curve (≤ 200 ms).
             trackpad_snap_max_ms: 200.0,
             // GES-161 / LIVE-MEASUREMENTS §1.8 (not measurable; spec value).
             line_px: 40.0,
-        },
-    }
-}
-
-/// Chromium `kInverseDelta` duration (cc/animation/scroll_offset_animation_curve.cc):
-/// `frames = clamp(offset + |Δ|·slope, min_frames, max_frames)`, `slope = (min − max)/(ramp_end − ramp_start)`,
-/// `offset = max − ramp_start·slope`; duration `frames / 60` s; easing cubic-bezier(0.42, 0, 0.58, 1).
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct InverseDelta {
-    pub ramp_start_px: f64,
-    pub ramp_end_px: f64,
-    pub min_frames: f64,
-    pub max_frames: f64,
-}
-
-/// Aura `ui::FlingCurve` `p(t) = α·e^(−γt) − β·t − α` (t in s) run for `duration_ms`, starting
-/// `start_delay_ms` after touchend, before the snap curve (LIVE-MEASUREMENTS §1.5 step 4).
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct NativeFling {
-    pub alpha: f64,
-    pub beta: f64,
-    pub gamma: f64,
-    pub start_delay_ms: f64,
-    pub duration_ms: f64,
-}
-
-/// Measured engine rules the frozen [`ProfileParams`] enums cannot express (ICR C-SCROLLER-1 / L-LIVE-1).
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct Measured {
-    /// [`StopRule::FirstBeyondRelease`]: the fling target is the first snap strictly beyond
-    /// `p_release + v · look_ahead_s` in the direction of `v` (0 = the spec's "first beyond p_release").
-    pub look_ahead_s: f64,
-    /// Overrides `ReleaseCurve::EaseInOutSqrt` when set.
-    pub inverse_delta: Option<InverseDelta>,
-    /// Native fling phase before the snap curve.
-    pub native_fling: Option<NativeFling>,
-}
-
-/// Measured extras for a profile.
-pub(super) fn measured(p: ScrollProfile) -> Measured {
-    match p {
-        ScrollProfile::WebKit => Measured {
-            look_ahead_s: 0.0,
-            inverse_delta: None,
-            native_fling: None,
-        },
-        ScrollProfile::Chromium => Measured {
-            // LIVE-MEASUREMENTS §1.5 step 3 (43/48 recordings).
-            look_ahead_s: 0.055,
-            // LIVE-MEASUREMENTS §1.4 (`clamp(14 − |Δ|/60, 6, 12)/60 s`).
-            inverse_delta: Some(InverseDelta {
-                ramp_start_px: 120.0,
-                ramp_end_px: 480.0,
-                min_frames: 6.0,
-                max_frames: 12.0,
-            }),
-            // LIVE-MEASUREMENTS §1.5 step 4.
-            native_fling: Some(NativeFling {
-                alpha: -5707.62,
-                beta: 172.0,
-                gamma: 3.7,
-                start_delay_ms: 15.0,
-                duration_ms: 50.0,
-            }),
+            // LIVE-MEASUREMENTS §1.7: nearest for precise deltas, directional for line wheels.
+            wheel_snap: WheelSnap::DirectionalForLineDeltas,
         },
     }
 }

@@ -124,6 +124,19 @@ impl Strip {
         }
     }
 
+    /// `scrubOnSelect` prop change (L:70, re-read on every render); takes effect for the next
+    /// [`Strip::select_index`] (ICR C-STRIP-1).
+    pub fn set_scrub_on_select(&mut self, on: bool) {
+        self.scrub_on_select = on;
+    }
+
+    /// The ThumbnailStrip part unmounted (UI-514): the effect cleanups cancel the scrub and the link and drop
+    /// the hold (L:402-420), and every ref/state of the component goes with it, so a later mount starts from a
+    /// fresh strip (ICR C-STRIP-3).
+    pub fn unmount(&mut self) {
+        *self = Strip::new(self.scrub_on_select);
+    }
+
     /// `measureThumbs` (L:170-200): rebuild travels, rewrite the midline padding and the published travel
     /// value, then re-place the track through the coupling.
     // L/lightbox-thumbnail-strip.tsx:170-200

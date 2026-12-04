@@ -234,6 +234,7 @@ impl Sim {
         let ev = TouchInput {
             phase,
             touches,
+            cancelable: true,
             x,
             y,
             t,

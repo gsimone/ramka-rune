@@ -254,11 +254,12 @@ pub enum MorphPreset {
     Spring,
 }
 
-/// Reference engine profile for [BROWSER-EMULATED] scroll behaviour (GES-006). Default WebKit.
+/// Reference engine profile for [BROWSER-EMULATED] scroll behaviour (GES-006). Default Chromium: the reference
+/// engine is Chrome desktop (docs/DECISIONS.md).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum ScrollProfile {
-    #[default]
     WebKit,
+    #[default]
     Chromium,
 }
 

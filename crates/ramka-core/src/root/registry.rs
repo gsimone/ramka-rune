@@ -278,8 +278,7 @@ impl Registry {
     ///
     /// `opening = None` is the TS Root's `openingTriggerIndexRef` default: `React.useRef(0)` (R:842), a
     /// number, and the only values it ever holds are resolved indexes (R:1459, R:1615), so `origin` always
-    /// yields a real index — never C-STI's `NO_TRIGGER_INDEX` sentinel (CLS-020 "origin →
-    /// openingTriggerIndex"). Pass the Root's default in rather than special-casing `morph_to` here.
+    /// yields a real index (CLS-020 "origin → openingTriggerIndex", ICR C-POSE-4).
     pub fn close_target_index(
         &self,
         morph_to: MorphTo,
@@ -287,8 +286,10 @@ impl Registry {
         opening: Option<usize>,
         n: usize,
     ) -> usize {
-        let has_trigger = |index: usize| self.trigger_at(index).is_some();
-        resolve_trigger_index(active, morph_to, Some(opening.unwrap_or(0)), &has_trigger, n)
+        // `triggerAt(index) !== null` for any JS number: nothing is registered outside `0..`.
+        let has_trigger =
+            |index: i64| usize::try_from(index).is_ok_and(|i| self.trigger_at(i).is_some());
+        resolve_trigger_index(active, morph_to, opening.unwrap_or(0), &has_trigger, n)
     }
 
     /// FOC-003 / UI-207 resolution chain.

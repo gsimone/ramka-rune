@@ -8,9 +8,9 @@
 //! observable OPN-040/OPN-041 behaviour):
 //! - the `overscroll-behavior-x: none` root style is not modelled (the host page owns it);
 //! - passive/non-passive listener swapping is not modelled — `on_wheel` returns a [`WheelVerdict`] instead;
-//! - the capture-phase listeners are not registered here: the binding only calls [`InputGuard::on_touch_move`]
-//!   while [`InputGuard::is_attached`] and checks the event's `cancelable` flag itself (the TS handler
-//!   preventDefaults only cancelable moves: a non-cancelable move belongs to a scroll the browser already
+//! - the capture-phase listeners are not registered here: the caller forwards `touchmove` with the event's
+//!   `cancelable` flag ([`crate::input::TouchInput::cancelable`], ICR C-GUARD-1); the TS handler
+//!   preventDefaults only cancelable moves (a non-cancelable move belongs to a scroll the browser already
 //!   committed to).
 
 use crate::types::Ms;
@@ -146,10 +146,11 @@ impl InputGuard {
         self.on_touch_start_impl();
     }
 
-    /// `touchmove`: true ⇒ preventDefault (swallow the pan) while attached. L/vt-input-guard.ts:100-106;
-    /// the `event.cancelable` check stays with the caller (see the module doc).
-    pub fn on_touch_move(&mut self) -> bool {
-        self.attached
+    /// `touchmove`: true ⇒ preventDefault (swallow the pan) while attached and `event.cancelable`.
+    /// L/vt-input-guard.ts:100-106 (ICR C-GUARD-1).
+    pub fn on_touch_move(&mut self, cancelable: bool) -> bool {
+        // `if (event.cancelable) event.preventDefault();` — only reachable while the listeners are attached.
+        self.attached && cancelable
     }
 
     /// `touchend`/`touchcancel` with `touches` remaining. L/vt-input-guard.ts:108-112.

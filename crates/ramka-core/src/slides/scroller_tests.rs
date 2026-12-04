@@ -2,7 +2,7 @@
 //! browser's (GES-150…161, Appendix D R1). Vectors come from the spec (GES-151…158, AT-E02, AT-E24/E25/E28,
 //! GES-V3/V4/V5) and from docs/LIVE-MEASUREMENTS.md §1 (Chromium profile, frozen).
 use super::*;
-use crate::slides::profile::{measured, profile};
+use crate::slides::profile::{WheelSnap, profile};
 
 const FRAME: f64 = 1000.0 / 60.0;
 const MOVE_MS: f64 = 8.0;
@@ -166,9 +166,9 @@ fn profile_webkit_spec_values_ges_151_to_154() {
     assert_eq!(p.fling_threshold, 0.0);
     assert_eq!(p.trackpad_snap_max_ms, 1000.0);
     assert_eq!(p.line_px, 40.0);
-    let m = measured(ScrollProfile::WebKit);
-    assert_eq!(m.look_ahead_s, 0.0);
-    assert!(m.inverse_delta.is_none() && m.native_fling.is_none());
+    assert_eq!(p.wheel_snap, WheelSnap::Nearest);
+    assert!(inverse_delta_params(p.release_curve).is_none());
+    assert!(native_fling_params(p.projection).is_none());
 }
 
 #[test]
@@ -176,7 +176,12 @@ fn profile_chromium_live_measurements_1_1() {
     let p = profile(ScrollProfile::Chromium);
     assert_eq!(p.touch_slop, 15.0);
     assert!(!p.rubber_band);
-    assert_eq!(p.stop_rule, StopRule::FirstBeyondRelease);
+    assert_eq!(
+        p.stop_rule,
+        StopRule::FirstBeyondLookAhead {
+            look_ahead_s: 0.055
+        }
+    );
     assert_eq!(
         p.snap_curve,
         SnapCurve::ChromiumFling {
@@ -188,9 +193,8 @@ fn profile_chromium_live_measurements_1_1() {
     assert_eq!(p.fling_threshold, 0.0);
     assert_eq!(p.trackpad_snap_max_ms, 200.0);
     assert_eq!(p.line_px, 40.0);
-    let m = measured(ScrollProfile::Chromium);
-    assert_eq!(m.look_ahead_s, 0.055);
-    let id = m.inverse_delta.unwrap();
+    assert_eq!(p.wheel_snap, WheelSnap::DirectionalForLineDeltas);
+    let id = inverse_delta_params(p.release_curve).unwrap();
     assert_eq!(
         (
             id.ramp_start_px,
@@ -200,7 +204,7 @@ fn profile_chromium_live_measurements_1_1() {
         ),
         (120.0, 480.0, 6.0, 12.0)
     );
-    let nf = m.native_fling.unwrap();
+    let nf = native_fling_params(p.projection).unwrap();
     assert_eq!((nf.alpha, nf.beta, nf.gamma), (-5707.62, 172.0, 3.7));
     assert_eq!((nf.start_delay_ms, nf.duration_ms), (15.0, 50.0));
 }
@@ -276,7 +280,7 @@ fn ges_154_snap_fling_curve_vectors() {
 
 #[test]
 fn ges_154_chromium_inverse_delta_duration() {
-    let c = measured(ScrollProfile::Chromium).inverse_delta.unwrap();
+    let c = inverse_delta_params(profile(ScrollProfile::Chromium).release_curve).unwrap();
     // clamp(14 − |Δ|/60, 6, 12)/60 s
     assert_close!(inverse_delta_ms(50.0, &c), 200.0);
     assert_close!(inverse_delta_ms(120.0, &c), 200.0);
@@ -295,7 +299,7 @@ fn ges_154_chromium_inverse_delta_duration() {
 
 #[test]
 fn chromium_native_fling_curve() {
-    let nf = measured(ScrollProfile::Chromium).native_fling.unwrap();
+    let nf = native_fling_params(profile(ScrollProfile::Chromium).projection).unwrap();
     // v(0) = −αγ − β = 20 946.194 px/s (LIVE-MEASUREMENTS §1.5 "min(v, 20 946 px/s)")
     assert_close!(native_velocity(&nf, 0.0), 5707.62 * 3.7 - 172.0);
     assert_close!(
@@ -566,7 +570,7 @@ fn ges_154_chromium_fling_motion_native_phase_then_snap_fling_curve() {
     let p_rel = r.s.position();
     r.log.clear();
     assert!(r.s.is_moving() && r.s.wants_frame());
-    let nf = measured(ScrollProfile::Chromium).native_fling.unwrap();
+    let nf = native_fling_params(profile(ScrollProfile::Chromium).projection).unwrap();
     // sample frame by frame against the model
     let p1 = p_rel + native_displacement(&nf, 4000.0, 50.0);
     let total = 7.0 * 432.0 - p1;
@@ -625,7 +629,7 @@ fn ges_154_chromium_release_without_fling_ease_in_out() {
     let start = r.now;
     let duration = inverse_delta_ms(
         2160.0 - from,
-        &measured(ScrollProfile::Chromium).inverse_delta.unwrap(),
+        &inverse_delta_params(profile(ScrollProfile::Chromium).release_curve).unwrap(),
     );
     assert_close!(duration, 200.0);
     while r.s.is_moving() {
@@ -763,7 +767,7 @@ fn at_e02_horizontal_wheel_1000_advances_one_step() {
     // stride 1280, midpoint 640: one pixel-precise wheel Δx = +1000 ⇒ index 1.
     let mut r = Run::chromium(48, 1280.0);
     r.advance_to(100.0);
-    assert!(r.s.wheel(1000.0, ScrollPhase::Unknown, 100.0));
+    assert!(r.s.wheel(1000.0, ScrollPhase::Unknown, true, 100.0));
     assert!(r.s.has_contact());
     // applied instantly: raised on the next frame
     assert_eq!(r.frame(), vec![ScrollerEvent::Position(1000.0)]);
@@ -793,13 +797,13 @@ fn ges_v5_precise_wheel_snaps_to_nearest_no_snap_stop() {
     // GES-156-wheel-notch-100: 5 → 5 (snaps back)
     let mut r = Run::chromium(12, 1280.0);
     r.rest_at(5.0 * 1280.0);
-    r.s.wheel(100.0, ScrollPhase::Unknown, r.now + 1.0);
+    r.s.wheel(100.0, ScrollPhase::Unknown, true, r.now + 1.0);
     r.settle();
     assert_eq!(r.s.position(), 5.0 * 1280.0);
     // UI-711-wheel-1000 from index 2: passes index 3's stop, nearest is 3
     let mut r = Run::chromium(12, 1280.0);
     r.rest_at(2.0 * 1280.0);
-    r.s.wheel(1000.0, ScrollPhase::Unknown, r.now + 1.0);
+    r.s.wheel(1000.0, ScrollPhase::Unknown, true, r.now + 1.0);
     r.settle();
     assert_eq!(r.s.position(), 3.0 * 1280.0);
     // a 1200 px stream crosses three slides of 432 (4 → 7)
@@ -807,7 +811,7 @@ fn ges_v5_precise_wheel_snaps_to_nearest_no_snap_stop() {
     r.rest_at(4.0 * 432.0);
     for _ in 0..12 {
         let t = r.now + 1.0;
-        r.s.wheel(100.0, ScrollPhase::Contact, t);
+        r.s.wheel(100.0, ScrollPhase::Contact, true, t);
         r.frame();
         assert!(!r.s.is_moving());
     }
@@ -816,9 +820,31 @@ fn ges_v5_precise_wheel_snaps_to_nearest_no_snap_stop() {
 }
 
 #[test]
+fn ges_156_line_wheel_notch_steps_one_slide_in_its_direction() {
+    // LIVE-MEASUREMENTS §1.7-1.8 (ICR C-SCROLLER-2): a non-precise 100 px notch from index 5 goes to 6, where a
+    // precise one snaps back to 5; backwards to 4.
+    let mut r = Run::chromium(12, 1280.0);
+    r.rest_at(5.0 * 1280.0);
+    r.s.wheel(100.0, ScrollPhase::Unknown, false, r.now + 1.0);
+    r.settle();
+    assert_eq!(r.s.position(), 6.0 * 1280.0);
+    let mut r = Run::chromium(12, 1280.0);
+    r.rest_at(5.0 * 1280.0);
+    r.s.wheel(-120.0, ScrollPhase::Unknown, false, r.now + 1.0);
+    r.settle();
+    assert_eq!(r.s.position(), 4.0 * 1280.0);
+    // WebKit keeps the nearest rule for line wheels.
+    let mut r = Run::webkit(12, 1280.0);
+    r.rest_at(5.0 * 1280.0);
+    r.s.wheel(100.0, ScrollPhase::Unknown, false, r.now + 1.0);
+    r.settle();
+    assert_eq!(r.s.position(), 5.0 * 1280.0);
+}
+
+#[test]
 fn ges_156_wheel_interrupts_a_snap_and_clamps_at_the_ends() {
     let mut r = Run::chromium(4, 1000.0);
-    r.s.wheel(300.0, ScrollPhase::Unknown, 1.0);
+    r.s.wheel(300.0, ScrollPhase::Unknown, true, 1.0);
     r.frame();
     r.frame();
     r.frame();
@@ -826,15 +852,15 @@ fn ges_156_wheel_interrupts_a_snap_and_clamps_at_the_ends() {
     let p = r.s.position();
     assert!(p < 300.0 && p > 0.0);
     // a new wheel stops the snap and scrolls from the current position
-    assert!(r.s.wheel(-5000.0, ScrollPhase::Unknown, r.now + 1.0));
+    assert!(r.s.wheel(-5000.0, ScrollPhase::Unknown, true, r.now + 1.0));
     assert!(!r.s.is_moving());
     assert_eq!(r.s.position(), 0.0);
     r.settle();
     assert_eq!(r.s.position(), 0.0);
-    assert!(r.s.wheel(1e6, ScrollPhase::Unknown, r.now + 1.0));
+    assert!(r.s.wheel(1e6, ScrollPhase::Unknown, true, r.now + 1.0));
     assert_eq!(r.s.position(), 3000.0);
     // zero deltas are not consumed
-    assert!(!r.s.wheel(0.0, ScrollPhase::Unknown, r.now + 2.0));
+    assert!(!r.s.wheel(0.0, ScrollPhase::Unknown, true, r.now + 2.0));
 }
 
 #[test]
@@ -844,20 +870,20 @@ fn ges_160_chromium_momentum_is_replaced_by_a_snap() {
     // fingers down: 20 px per frame (1200 px/s), followed 1:1
     for _ in 0..8 {
         let t = r.now + 1.0;
-        r.s.wheel(20.0, ScrollPhase::Contact, t);
+        r.s.wheel(20.0, ScrollPhase::Contact, true, t);
         r.frame();
     }
     let p = r.s.position();
     assert_eq!(p, 2160.0 + 160.0);
     // first momentum event: snap to the first snap beyond p + v·0.055, momentum deltas not applied
     let t = r.now + 1.0;
-    assert!(r.s.wheel(19.0, ScrollPhase::Momentum, t));
+    assert!(r.s.wheel(19.0, ScrollPhase::Momentum, true, t));
     assert_eq!(r.s.position(), p);
     assert!(r.s.is_moving());
     let mut steps = 0;
     while r.s.is_moving() {
         let t = r.now + 1.0;
-        assert!(r.s.wheel(15.0, ScrollPhase::Momentum, t));
+        assert!(r.s.wheel(15.0, ScrollPhase::Momentum, true, t));
         r.frame();
         steps += 1;
     }
@@ -867,16 +893,16 @@ fn ges_160_chromium_momentum_is_replaced_by_a_snap() {
         steps as f64 * FRAME
             <= inverse_delta_ms(
                 272.0,
-                &measured(ScrollProfile::Chromium).inverse_delta.unwrap()
+                &inverse_delta_params(profile(ScrollProfile::Chromium).release_curve).unwrap()
             ) + 2.0 * FRAME
     );
     // later momentum events are swallowed
-    assert!(r.s.wheel(10.0, ScrollPhase::Momentum, r.now + 1.0));
+    assert!(r.s.wheel(10.0, ScrollPhase::Momentum, true, r.now + 1.0));
     r.settle();
     assert_eq!(r.s.position(), 6.0 * 432.0);
     assert_eq!(r.scroll_ends(), 1);
     // a new contact gesture scrolls again
-    assert!(r.s.wheel(-10.0, ScrollPhase::Contact, r.now + 1.0));
+    assert!(r.s.wheel(-10.0, ScrollPhase::Contact, true, r.now + 1.0));
     assert_eq!(r.s.position(), 6.0 * 432.0 - 10.0);
 }
 
@@ -884,7 +910,7 @@ fn ges_160_chromium_momentum_is_replaced_by_a_snap() {
 fn ges_154_webkit_trackpad_snap_is_capped_at_1_s() {
     let mut r = Run::webkit(12, 400.0);
     r.rest_at(2000.0);
-    r.s.wheel(150.0, ScrollPhase::Unknown, r.now + 1.0);
+    r.s.wheel(150.0, ScrollPhase::Unknown, true, r.now + 1.0);
     r.frame();
     r.frame();
     let start = r.now;
@@ -901,19 +927,19 @@ fn ges_154_webkit_trackpad_snap_is_capped_at_1_s() {
 fn ges_129_user_scroll_disabled_preserves_position() {
     let mut r = Run::chromium(12, 432.0);
     r.rest_at(432.0);
-    r.s.wheel(100.0, ScrollPhase::Unknown, r.now + 1.0);
+    r.s.wheel(100.0, ScrollPhase::Unknown, true, r.now + 1.0);
     r.frame();
     r.frame();
     r.frame();
     let p = r.s.position();
     r.s.set_user_scroll_enabled(false);
     assert!(!r.s.is_moving());
-    assert!(!r.s.wheel(50.0, ScrollPhase::Unknown, r.now + 1.0));
-    assert!(!r.s.wheel(50.0, ScrollPhase::Momentum, r.now + 1.0));
+    assert!(!r.s.wheel(50.0, ScrollPhase::Unknown, true, r.now + 1.0));
+    assert!(!r.s.wheel(50.0, ScrollPhase::Momentum, true, r.now + 1.0));
     r.settle();
     assert_eq!(r.s.position(), p);
     r.s.set_user_scroll_enabled(true);
-    assert!(r.s.wheel(50.0, ScrollPhase::Unknown, r.now + 1.0));
+    assert!(r.s.wheel(50.0, ScrollPhase::Unknown, true, r.now + 1.0));
 }
 
 // ---- events (GES-158, GES-121) -----------------------------------------------------------------------------
@@ -964,7 +990,7 @@ fn set_snaps_clamps_and_stops() {
     assert_eq!(r.s.position(), 4.0 * 432.0);
     assert_eq!(r.frame(), vec![ScrollerEvent::Position(4.0 * 432.0)]);
     // unchanged snaps are a no-op (an animation keeps running)
-    r.s.wheel(-100.0, ScrollPhase::Unknown, r.now + 1.0);
+    r.s.wheel(-100.0, ScrollPhase::Unknown, true, r.now + 1.0);
     r.frame();
     r.frame();
     assert!(r.s.is_moving());

@@ -70,7 +70,7 @@ use crate::photos::{PHOTOS, Photo};
 use crate::theme::{self, Tokens};
 
 /// The scrolling page viewport (`Effect::ScrollPageTo` targets this key).
-pub const PAGE_KEY: &str = "page";
+pub const PAGE_KEY: &str = ramka::keys::page();
 /// The max-width section box (UI-600).
 pub const SECTION_KEY: &str = "page/section";
 /// The hint line (UI-600).

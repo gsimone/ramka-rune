@@ -718,3 +718,52 @@ fn ui_507_synchronous_active_index_guards_repeat_clicks() {
         1
     );
 }
+
+/// ICR C-STRIP-1: `scrubOnSelect` is a live prop; turning it off makes the next select an instant commit.
+#[test]
+fn ui_513_scrub_on_select_prop_change_applies_to_the_next_select() {
+    let geo = home_geometry();
+    let mut s = Strip::new(true);
+    let c = ctx(&geo, Dir::Ltr, 0.0, 0);
+    s.measure(&home_thumbs(), &c);
+    s.on_frame(fc(0.0), &c);
+    s.set_scrub_on_select(false);
+    assert_eq!(
+        s.select_index(5, NavSource::Thumbnail, &c, fc(10.0)).len(),
+        1
+    );
+    assert!(!s.wants_frame());
+    assert!(!s.view().scrubbing);
+    s.set_scrub_on_select(true);
+    s.on_frame(fc(16.0), &ctx(&geo, Dir::Ltr, HOME_OFFSETS[5], 5));
+    s.select_index(
+        0,
+        NavSource::Thumbnail,
+        &ctx(&geo, Dir::Ltr, HOME_OFFSETS[5], 5),
+        fc(20.0),
+    );
+    assert!(s.wants_frame());
+    assert!(s.view().scrubbing);
+}
+
+/// UI-514 / ICR C-STRIP-3: unmounting mid-scrub cancels everything and leaves no residue.
+#[test]
+fn ui_514_unmount_mid_scrub_leaves_no_residue() {
+    let geo = home_geometry();
+    let mut s = Strip::new(true);
+    let c = ctx(&geo, Dir::Ltr, 0.0, 0);
+    s.measure(&home_thumbs(), &c);
+    s.on_frame(fc(0.0), &c);
+    s.select_index(5, NavSource::Thumbnail, &c, fc(10.0));
+    assert!(s.wants_frame());
+    s.unmount();
+    assert!(!s.wants_frame());
+    assert_eq!(s.view(), Strip::new(true).view());
+    // The prop survives (it belongs to the consumer, not the component instance).
+    s.set_scrub_on_select(false);
+    s.unmount();
+    s.measure(&home_thumbs(), &c);
+    s.on_frame(fc(32.0), &c);
+    s.select_index(5, NavSource::Thumbnail, &c, fc(40.0));
+    assert!(!s.wants_frame());
+}

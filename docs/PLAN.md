@@ -100,7 +100,7 @@ Rules:
   3. `frame(now)`: (a) fire timers with `due ≤ now`; (b) **scroll steps**: `Scroller::on_frame` advances, then `position changed`/`scroll end` are dispatched to `SlidesController` (scroll/scrollend events); (c) **animation-frame callbacks** requested before this step, in fixed order: root (reveal/morph start), zoom session rAF snap, slides `process()`/jump passes/refit passes, strip, pull snap-back, pose players (finish detection), morph sampling, reveal-wait counter, placeholder frame counters, CSS transitions; (d) build `ViewState`.
   "Next frame" (`requestAnimationFrame`) = the next `frame()` call whose `FrameClock.frame` is greater than the frame in which the request was made (`ramka_core::timers::FrameRequest`). A request made inside step (b) runs in step (c) of the same frame (HTML snapshots the rAF list after scroll steps).
 - **Animation players are sampled at `FrameClock.now`** (WAAPI `currentTime` semantics, GES-409): `LightboxCore` calls `set_frame_time(now)` on every player at the start of `frame()`; handlers later in the same Rune frame see that same time (Rune runs handlers after `poll` at the same clock, RUNE-NOTES §3.1), so interrupting/catching is jump-free.
-- **Input-before-rAF ordering.** Chromium dispatches rAF-aligned input before rAF callbacks; Rune runs `poll` before handlers. The binding therefore defers the core `frame()` step to the follow-up poll round when `tx.has_pending_input()` is true in the first round (spike S3 confirms the API behaves as documented). If the spike fails, document the 0-frame ordering deviation in `docs/DEVIATIONS.md`.
+- **Input-before-rAF ordering.** Chromium dispatches rAF-aligned input before rAF callbacks; Rune runs `poll` before handlers. The binding therefore defers the core `frame()` step to the follow-up poll round when `tx.input_waiting()` is true in the first round (ICR W0-SPIKES-1: `has_pending_input` does not exist, and `input_waiting()` stays true in every follow-up round of an input frame, so guard the deferral with a `deferred_at: Option<f64>` = the clock of the round already deferred). If the spike fails, document the 0-frame ordering deviation in `docs/DEVIATIONS.md`.
 
 ### 3.3 Rendering model (binding)
 
@@ -1049,6 +1049,44 @@ and the code win**. Every stub body is `todo!("<OWNER-ID>")` and names its owner
   to a blank window; `PHOTOS` is empty. Owners replace them.
 - Harness: `H`, `Device { Desktop1280, Pixel7, IPhone15, Custom }`, `PhaseRecorder`, `scenario::{Scenario, Trace}`
   (steps as `serde_json::Value`). `tests/at.rs` declares the 12 suite modules via `#[path = "at/<m>.rs"]`.
+
+### 9.7 ICR batch 1 (integrator; outcomes per ICR in `docs/icr/README.md`)
+Frozen/shared interface changes applied:
+- `input.rs`: `TouchInput::cancelable: bool` (C-GUARD-1), `WheelInput::precise: bool` (C-SCROLLER-2).
+- `view.rs`: `ViewState::captions_registered: bool` (B-CHROME-1); `FlightImage::content_scale` doc (C-MORPHMATH-2).
+- `types.rs`: `ScrollProfile::default()` = `Chromium`; `LightboxConfig::default().scroll_profile = Chromium`
+  (docs/DECISIONS.md).
+- `input_guard`: `on_touch_move(cancelable)`. `scroll_into_view`: `resolve_trigger_index(active, morph_to,
+  opening_index: usize, has_trigger: &dyn Fn(i64) -> bool, n)`; `NO_TRIGGER_INDEX` removed; `SMOOTH_EASE`,
+  `SMOOTH_MAX_FRAMES` (L-LIVE-2). `slides::profile`: L-LIVE-1 variants + `ProfileParams::wheel_snap`;
+  `Scroller::wheel(delta, phase, precise, t)`.
+- `pose`: `pose_transform`, `pose_matrix`, `PoseSnapshot`, `get_snapshot`, `is_attached`,
+  `get/set_default_discrete_duration`. `pull`: `Pull::reset`. `strip`: `set_scrub_on_select`, `unmount`.
+  `morph::radius::NON_FINITE_RADIUS_PX`. `ZoomEngine` creates its recogniser eagerly.
+- Accepted additive APIs already in owner files: `Registry::{set_item_ids, set_opening, opening_trigger,
+  adopt_opening_trigger}`, `Root::{set_items, set_triggers, set_clock, on_timers, flush_microtasks, input_guard[_mut],
+  trigger_views, skip_fade, resolving_open, opening_trigger_index, close_target}`, `media::{dims_from_img_attrs,
+  js_number_string, item_distance, item_visible, placeholder_box_size, canvas_raster_size, js_parse_float}`,
+  `Xform::IDENTITY`.
+- binding: `keys::page()` (`const fn`, D-PAGE-1); `keys::zoom_host` doc (host unclipped, B-SLIDES-3).
+- §3.2 names `tx.input_waiting()` (W0-SPIKES-1).
+
+Core call contracts I-CORE implements: Root registration only through `Root::set_items/set_triggers` (items only
+while mounted); `set_clock` + `on_timers(t)` before every input, `flush_microtasks` after every dispatch;
+`SlidesController::measure` before index commits and before the frame's scroll events (C-SLIDES-1); strip `Commit`
+applied synchronously with the event time (C-STRIP-2); every pose player gets `set_frame_time(now)` at the start of
+`input()` as well as `frame()` (C-SESSION-1 option B); `ZoomEngine::on_active_index_change` on every engine at each
+index change; `Placeholder::showing` read after every event/frame (C-MEDIA-2).
+
+Spike annotations for the remaining wave-5 cards (W0-SPIKES-5): **I-INPUT** — pointer kind from `tx.hovered()` on
+Down; drop zero-travel Moves; harness injects `MagnifyEvent{wheel}` for Ctrl+wheel; GES-633 Σ-vs-∏ to settle.
+**B-OVERLAY/I-FLIGHT** — `instant_changes()` + `transition(Transition::none())`; Tab owned in `on_key_preview`;
+override Rune's return focus. **B-THUMBS** — no `on_press` on thumbnails. **B-SLIDES** — pose mapping confirmed (S4).
+**I-BIND** — W0-SPIKES-1 deferral guard, W0-SPIKES-3 page-scroll watch. **DEVIATIONS** — R2 multi-touch (S2).
+
+Deferred to the binding packages (accepted, not yet applied): B-CHROME-2/B-TRIGGER-1 action channel, B-OVERLAY-1..4,
+B-SLIDES-1/2, B-THUMBS-1/2, B-TRIGGER-2/3, W0-SPIKES-2/3 → I-BIND/I-INPUT; D-CHROME-3/4, D-VIEWER-1 → D-SKIN;
+D-VIEWER-3 → D-FIXTURES.
 
 
 ---

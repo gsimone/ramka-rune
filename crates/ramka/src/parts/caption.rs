@@ -10,11 +10,10 @@
 //! `L/lightbox-root.tsx:631-636`), so "registry empty" means *no item anywhere registered a caption* —
 //! not "the active item has none". The fallback describes one specific item and must not outlive it.
 //!
-//! `ViewState` publishes only the resolved active caption, so the part reads the registry from the
-//! previous build pass' `PassRegistry.items` (`ItemSpec.caption`), which is where the Item parts
-//! register it. That also reproduces ramka's timing: item captions land in effects after the first
-//! client paint, so the first frames of an open lightbox show the fallback and the registry wins from
-//! the build in which an item with a caption registered.
+//! The registry state is `ViewState::captions_registered` (ICR B-CHROME-1), filled by the core from the
+//! `ItemSpec.caption`s the Item parts register. That also reproduces ramka's timing: item captions land in
+//! effects after the first client paint, so the first frames of an open lightbox show the fallback and the
+//! registry wins from the frame after an item with a caption registered.
 //!
 //! The part element is the text element itself (empty when there is no caption), so the skin can set
 //! size, colour and single-line truncation through `.style(…)` (UI-618, UI-709, AT-C04);
@@ -70,21 +69,10 @@ impl<'a, S: 'static> Caption<'a, S> {
             style,
         } = self;
         let view: &ViewState = lb.view();
-        // `captionsRef.current.size === 0` (L/lightbox-caption.tsx:64-68): the registry is filled by
-        // Item parts, one entry per item with a `caption` (ICR B-CHROME-1 asks for this flag on
-        // `ViewState`).
-        let registry_empty = lb
-            .state()
-            .published_pass()
-            .items
-            .iter()
-            .all(|item| item.caption.is_none());
+        // `captionsRef.current.size === 0` (L/lightbox-caption.tsx:64-68, ICR B-CHROME-1).
+        let registry_empty = !view.captions_registered;
         // `hasCaption` = `content` is non-null; an empty content means the empty live region.
-        let content = resolve_caption(
-            view.caption.as_deref(),
-            registry_empty,
-            fallback.as_deref(),
-        );
+        let content = resolve_caption(view.caption.as_deref(), registry_empty, fallback.as_deref());
         let mut e = rune::text(content.unwrap_or_default())
             .key(keys::caption())
             .role("status");
@@ -100,7 +88,7 @@ impl<'a, S: 'static> Caption<'a, S> {
 mod tests {
     use std::rc::Rc;
 
-    use ramka_core::{ItemId, ItemSpec, ViewState};
+    use ramka_core::ViewState;
     use rune::{Cx, El, Env, Runtime, el};
 
     use crate::ctx::Lb;
@@ -108,50 +96,39 @@ mod tests {
 
     struct App {
         lb: LightboxState,
-        /// Item captions the test's Item parts register (index, caption).
-        items: Vec<(usize, Option<&'static str>)>,
     }
 
-    fn open_view(caption: Option<&'static str>, item_count: usize) -> ViewState {
+    /// `registered` = some Item registered a caption (`ViewState::captions_registered`, which the core
+    /// derives from the Item parts' `ItemSpec.caption`s).
+    fn open_view(caption: Option<&'static str>, item_count: usize, registered: bool) -> ViewState {
         ViewState {
             mounted: true,
             open: true,
             item_count,
             counter: (1, item_count),
             caption: caption.map(Rc::from),
+            captions_registered: registered,
             ..ViewState::default()
         }
     }
 
     fn view(s: &App, cx: &mut Cx<App>) -> El {
         let lb = Lb::begin(&s.lb, |s: &mut App| &mut s.lb, cx);
-        for (index, caption) in &s.items {
-            lb.register_item(ItemSpec {
-                index: *index,
-                id: ItemId::from(format!("item-{index}").as_str()),
-                caption: caption.map(Rc::from),
-            });
-        }
         let e = super::caption(&lb).fallback("X").build(cx);
         lb.finish();
         el().key("root").size(400.0, 40.0).child(e)
     }
 
-    fn rt_with(items: Vec<(usize, Option<&'static str>)>, view_state: ViewState) -> Runtime<App> {
+    fn rt_with(view_state: ViewState) -> Runtime<App> {
         let mut rt = Runtime::new(
             App {
                 lb: LightboxState::for_test(view_state),
-                items,
             },
             view,
             (400.0, 40.0),
             Env::new(false, 1.0),
         );
         rt.check_live_only(false);
-        // Two builds: the first registers the item captions, the second reads them (ramka fills the
-        // registry in an effect after the first client paint).
-        rt.frame(0.0);
-        rt.invalidate();
         rt.frame(0.0);
         rt
     }
@@ -185,10 +162,7 @@ mod tests {
     #[test]
     fn shows_the_active_items_registered_caption() {
         // UI-451 / AT-C02: the active item's caption, in the same frame as the index commit.
-        let rt = rt_with(
-            vec![(0, Some("Golden hour in the meadow"))],
-            open_view(Some("Golden hour in the meadow"), 14),
-        );
+        let rt = rt_with(open_view(Some("Golden hour in the meadow"), 14, true));
         assert_eq!(text(&rt), "Golden hour in the meadow");
         assert_eq!(info(&rt).role, "status");
         let node = a11y_node(&rt);
@@ -197,27 +171,31 @@ mod tests {
             node.contains("\"name\":\"Golden hour in the meadow\""),
             "{node}"
         );
-        assert!(node.contains("\"live-polite\""), "UI-306 polite live region: {node}");
+        assert!(
+            node.contains("\"live-polite\""),
+            "UI-306 polite live region: {node}"
+        );
     }
 
     #[test]
     fn fallback_shows_only_while_no_item_registered_a_caption() {
         // AT-C03: no registrations at all -> the fallback "X" (the element always exists, UI-451).
-        let rt = rt_with(vec![], open_view(None, 3));
+        // Items registered without captions keep the registry empty as well.
+        let rt = rt_with(open_view(None, 3, false));
         assert_eq!(text(&rt), "X");
         assert!(info(&rt).text.is_some());
-
-        // Items registered without captions keep the registry empty -> still the fallback.
-        let rt = rt_with(vec![(0, None), (1, None)], open_view(None, 3));
-        assert_eq!(text(&rt), "X");
     }
 
     #[test]
     fn once_any_caption_registered_a_missing_entry_means_no_caption() {
         // AT-C03: another item registered a caption -> the active item without one shows nothing,
         // and the fallback must not survive (L/lightbox-caption.tsx:58-70).
-        let rt = rt_with(vec![(0, Some("Other"))], open_view(None, 3));
-        assert_eq!(text(&rt), "", "the fallback is gone once the registry has an entry");
+        let rt = rt_with(open_view(None, 3, true));
+        assert_eq!(
+            text(&rt),
+            "",
+            "the fallback is gone once the registry has an entry"
+        );
         assert_eq!(info(&rt).role, "status", "still a live region (UI-451)");
         let node = a11y_node(&rt);
         assert!(node.contains("\"role\":\"status\""), "{node}");
@@ -227,22 +205,23 @@ mod tests {
     fn the_fallback_window_ends_when_an_item_registers() {
         // ramka fills the caption registry in an effect after the first client paint, so the
         // fallback shows until a build reads the registration (L/lightbox-caption.tsx:58-68).
-        let mut rt = rt_with(vec![], open_view(None, 3));
+        let mut rt = rt_with(open_view(None, 3, false));
         assert_eq!(text(&rt), "X", "no item has registered yet");
-        rt.state.items = vec![(0, Some("Other"))];
-        rt.invalidate();
+        rt.update(|s, _| s.lb = LightboxState::for_test(open_view(None, 3, true)));
         rt.frame(0.0);
-        rt.invalidate();
-        rt.frame(0.0);
-        assert_eq!(text(&rt), "", "the registry wins once an item with a caption registered");
+        assert_eq!(
+            text(&rt),
+            "",
+            "the registry wins once an item with a caption registered"
+        );
     }
 
     #[test]
     fn caption_text_changes_in_the_same_frame_as_the_index_commit() {
         // UI-452 / UI-006.
-        let mut rt = rt_with(vec![(0, Some("First"))], open_view(Some("First"), 14));
+        let mut rt = rt_with(open_view(Some("First"), 14, true));
         assert_eq!(text(&rt), "First");
-        rt.update(|s, _| s.lb = LightboxState::for_test(open_view(Some("Second"), 14)));
+        rt.update(|s, _| s.lb = LightboxState::for_test(open_view(Some("Second"), 14, true)));
         rt.frame(0.0);
         assert_eq!(text(&rt), "Second");
     }
@@ -263,7 +242,11 @@ mod tests {
         }
         let mut rt = Runtime::new(
             Styled {
-                lb: LightboxState::for_test(open_view(Some("Hoodoos under a summer sky"), 14)),
+                lb: LightboxState::for_test(open_view(
+                    Some("Hoodoos under a summer sky"),
+                    14,
+                    true,
+                )),
             },
             styled_view,
             (400.0, 40.0),

@@ -353,7 +353,10 @@ mod tests {
             assert_eq!(keys::control(control), key);
             let node = a11y_node(&rt, key);
             assert!(node.contains("\"role\":\"button\""), "{key}: {node}");
-            assert!(node.contains(&format!("\"name\":\"{name}\"")), "{key}: {node}");
+            assert!(
+                node.contains(&format!("\"name\":\"{name}\"")),
+                "{key}: {node}"
+            );
             let info = rt
                 .elements()
                 .into_iter()
@@ -394,12 +397,19 @@ mod tests {
         assert!(rt.find("ramka/previous").is_some(), "still laid out");
         rt.update(|_, tx| tx.focus("ramka/previous", true));
         rt.frame(0.0);
-        assert_eq!(rt.presented_focus_key(), None, "a disabled control takes no focus");
+        assert_eq!(
+            rt.presented_focus_key(),
+            None,
+            "a disabled control takes no focus"
+        );
         let (x, y) = rt.find("ramka/previous").unwrap();
         rt.pointer_down(x, y);
         rt.pointer_up(x, y);
         rt.frame(0.0);
-        assert!(actions(&rt).is_empty(), "a disabled control presses nothing");
+        assert!(
+            actions(&rt).is_empty(),
+            "a disabled control presses nothing"
+        );
 
         let rt = rt_for(ControlId::Next, open_view());
         assert!(!state_has(&rt, "ramka/next", "disabled"));
@@ -434,9 +444,17 @@ mod tests {
         rt.pointer_down(x, y);
         rt.pointer_up(x, y);
         rt.frame(0.0);
-        assert_eq!(actions(&rt), vec![Action::CloseButton { how: Activation::Pointer }]);
+        assert_eq!(
+            actions(&rt),
+            vec![Action::CloseButton {
+                how: Activation::Pointer
+            }]
+        );
         assert_eq!(rt.presented_focus_key(), Some("ramka/close"));
-        assert!(!ring_visible(&rt, "ramka/close"), "a pointer focus draws no ring");
+        assert!(
+            !ring_visible(&rt, "ramka/close"),
+            "a pointer focus draws no ring"
+        );
     }
 
     #[test]
@@ -518,17 +536,35 @@ mod tests {
         let mut rt = rt(open_view());
         rt.update(|_, tx| tx.focus("ramka/close", true));
         rt.frame(0.0);
-        assert!(ring_visible(&rt, "ramka/close"), "keyboard focus shows the ring");
-        rt.key(KeyEvent { key: Key::Enter, mods: Mods::default() });
+        assert!(
+            ring_visible(&rt, "ramka/close"),
+            "keyboard focus shows the ring"
+        );
+        rt.key(KeyEvent {
+            key: Key::Enter,
+            mods: Mods::default(),
+        });
         rt.frame(0.0);
-        assert_eq!(actions(&rt), vec![Action::CloseButton { how: Activation::Keyboard }]);
-        rt.repeat_key(KeyEvent { key: Key::Enter, mods: Mods::default() });
+        assert_eq!(
+            actions(&rt),
+            vec![Action::CloseButton {
+                how: Activation::Keyboard
+            }]
+        );
+        rt.repeat_key(KeyEvent {
+            key: Key::Enter,
+            mods: Mods::default(),
+        });
         rt.frame(0.0);
         assert_eq!(
             actions(&rt),
             vec![
-                Action::CloseButton { how: Activation::Keyboard },
-                Action::CloseButton { how: Activation::Keyboard }
+                Action::CloseButton {
+                    how: Activation::Keyboard
+                },
+                Action::CloseButton {
+                    how: Activation::Keyboard
+                }
             ]
         );
     }
@@ -540,9 +576,17 @@ mod tests {
         let mut rt = rt(open_view());
         rt.update(|_, tx| tx.focus("ramka/close", true));
         rt.frame(0.0);
-        rt.key(KeyEvent { key: Key::Text(" ".into()), mods: Mods::default() });
+        rt.key(KeyEvent {
+            key: Key::Text(" ".into()),
+            mods: Mods::default(),
+        });
         rt.frame(0.0);
-        assert_eq!(actions(&rt), vec![Action::CloseButton { how: Activation::Keyboard }]);
+        assert_eq!(
+            actions(&rt),
+            vec![Action::CloseButton {
+                how: Activation::Keyboard
+            }]
+        );
     }
 
     #[test]
@@ -550,7 +594,10 @@ mod tests {
         let mut rt = rt(open_view());
         rt.update(|_, tx| tx.focus("ramka/close", true));
         rt.frame(0.0);
-        rt.key(KeyEvent { key: Key::Escape, mods: Mods::default() });
+        rt.key(KeyEvent {
+            key: Key::Escape,
+            mods: Mods::default(),
+        });
         rt.frame(0.0);
         assert!(actions(&rt).is_empty());
     }

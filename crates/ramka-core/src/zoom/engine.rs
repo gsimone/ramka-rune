@@ -6,8 +6,8 @@
 //! `Clone + Debug`.
 //!
 //! Emulation notes (no DOM, no React in core):
-//! - The engine owns one `ZoomSession` (C-SESSION) and, lazily, one recogniser (C-ZGEST). `split()` hands the
-//!   recogniser and the session out together, like `useZoomGestures(…, session.actions, …)` does at mount.
+//! - The engine owns one `ZoomSession` (C-SESSION) and one recogniser (C-ZGEST), created together like
+//!   `useZoomGestures(…, session.actions, …)` at mount. `split()` hands both out.
 //! - `state()` is GES-750's committed snapshot (`poseSnap` from `useSyncExternalStore(controller.subscribeCommit,
 //!   controller.getSnapshot)`); `view()` is what `Lightbox.Zoom` renders (host attributes, GES-751). The
 //!   store itself (React re-render counting) is SKIP; only the commit points the specs name survive.
@@ -25,8 +25,7 @@
 //!   sets `image_changed` on the passes where `detect()` would run (mount, an `img` load, a child-list mutation
 //!   inside the wrapper, an active-index change). The content size (`resolveContentSize`, GES-302) arrives
 //!   resolved, with ramka's host-rect fallback applied here.
-//! - `controller.getSnapshot()` has no accessor yet (ICR C-POSE-3 / C-ZENGINE-1): `committed_pose` mirrors the
-//!   commit store from `take_notify()` and the phase rules of `pose-controller.ts:174-180, :273-419`.
+//! - `committed_pose` is `controller.getSnapshot()` (`PoseController::get_snapshot`, ICR C-POSE-3).
 //! - Active bridge (GES-753): `state().can_zoom_in/can_zoom_out` + `props().keyboard_pan_distance` +
 //!   `session_mut()`'s actions; `getZoom` is `ZoomSession::get_zoom` (`getPose().zoom`: live during a settle,
 //!   target during a discrete tween, GES-404).
@@ -133,8 +132,8 @@ struct ChromeBind {
 pub struct ZoomEngine {
     /// `createZoomSession(() => sessionDepsRef.current)` (:250-285).
     session: ZoomSession,
-    /// `useZoomGestures(...)` (:324-341). Created on the first `split()`; see `docs/icr/C-ZENGINE.md`.
-    gestures: Option<ZoomGestures>,
+    /// `useZoomGestures(...)` (:324-341).
+    gestures: ZoomGestures,
     props: ZoomProps,
     /// `prefers-reduced-motion` sampled once at render (:62-68, GES-401).
     reduced_motion: bool,
@@ -150,8 +149,6 @@ pub struct ZoomEngine {
     image_dims: Option<Size>,
     /// `layoutCacheRef` (:91-97, :190-216): frame-scoped, busted at the next frame / drag start.
     layout_cache: Cell<Option<StageLayout>>,
-    /// `poseSnap` (`controller.getSnapshot()`, GES-750) mirrored from the commit notifications.
-    committed: Pose,
     /// The committed zoom last reported as `onZoomChange` (`:291-293`).
     reported_zoom: Option<f64>,
     /// `bindZoomChrome` state (GES-752).
@@ -167,7 +164,7 @@ impl ZoomEngine {
         let _ = index;
         ZoomEngine {
             session: ZoomSession::new(props.min_zoom, reduced_motion),
-            gestures: None,
+            gestures: ZoomGestures::new(),
             props,
             reduced_motion,
             host: Rect::default(),
@@ -176,7 +173,6 @@ impl ZoomEngine {
             container_size: None,
             image_dims: None,
             layout_cache: Cell::new(None),
-            committed: Pose::new(props.min_zoom, 0.0, 0.0),
             reported_zoom: None,
             chrome_bind: ChromeBind::default(),
         }
@@ -239,8 +235,7 @@ impl ZoomEngine {
 
     /// `useZoomGestures(...)` holds both halves: the recogniser drives the session's actions.
     pub fn split(&mut self) -> (&mut ZoomGestures, &mut ZoomSession) {
-        let gestures = self.gestures.get_or_insert_with(ZoomGestures::new);
-        (gestures, &mut self.session)
+        (&mut self.gestures, &mut self.session)
     }
 
     pub fn props(&self) -> ZoomProps {
@@ -297,7 +292,6 @@ impl ZoomEngine {
             self.chrome_bind.bound = false;
             return ChromeOut::default();
         }
-        self.sync_committed();
         let min_zoom = self.props.min_zoom;
         let max_zoom = self.max_zoom();
         let committed_zoom = self.committed_pose().zoom;
@@ -345,9 +339,7 @@ impl ZoomEngine {
         // (a) `zoomingTimerRef` / `wheelPinchSnapTimerRef` are setTimeouts (use-zoom-gestures.ts:273, :867),
         // which fire before the frame's rAF work; (c) the session's snap/pan-physics steps and the pose
         // player's finish detection follow.
-        if let Some(gestures) = self.gestures.as_mut() {
-            gestures.on_frame(fc, &mut self.session, gctx);
-        }
+        self.gestures.on_frame(fc, &mut self.session, gctx);
         let deps = self.deps();
         let mut events = self.session.on_frame(fc, &deps);
         // `whenZoomAnimationSettled(cb)` runs its job synchronously inside `onfinish` (GES-501, ICR
@@ -364,14 +356,10 @@ impl ZoomEngine {
                 }
             }
             for job in deferred {
-                // Only the recogniser queues these, so it exists whenever one arrives.
-                if let Some(gestures) = self.gestures.as_mut() {
-                    gestures.run_deferred(job, &mut self.session, gctx);
-                }
+                self.gestures.run_deferred(job, &mut self.session, gctx);
             }
             events = self.session.take_events();
         }
-        self.sync_committed();
         // `useEffect(() => onZoomChangeRef.current?.(zoom), [zoom])` (:291-293): after every committed zoom
         // value change, including the mount value (GES-750).
         let zoom = self.committed_pose().zoom;
@@ -385,9 +373,7 @@ impl ZoomEngine {
     /// Earliest armed recogniser timer (the 350 ms `zooming` clear / 120 ms wheel-pinch end). The session owns
     /// only rAF work, so there is nothing else to report.
     pub fn next_deadline(&self) -> Option<Ms> {
-        self.gestures
-            .as_ref()
-            .and_then(|gestures| gestures.next_deadline())
+        self.gestures.next_deadline()
     }
 
     pub fn wants_frame(&self) -> bool {
@@ -402,7 +388,6 @@ impl ZoomEngine {
         self.session.stop_zoom_snap();
         let pose = Pose::new(self.props.min_zoom, 0.0, 0.0);
         self.session.controller_mut().replace_pose(pose, None);
-        self.committed = pose;
         // The GES-301 quirk: the reset runs after the detection effect and drops the image dimensions.
         self.image_dims = None;
     }
@@ -425,39 +410,10 @@ impl ZoomEngine {
         )
     }
 
-    /// `controller.getSnapshot()` (L/pose-controller.ts:589-596) for the frozen pose API (ICR C-POSE-3 /
-    /// C-ZENGINE-1). Exact while idle, during tracking and for a discrete tween; during a settle the commit is
-    /// deferred to the finish (:313-419) so the mirrored snapshot stays where the settle started.
+    /// `poseSnap` = `controller.getSnapshot()` (L/pose-controller.ts:192, :589-596; GES-750): the pose as of the
+    /// last commit notification.
     fn committed_pose(&self) -> Pose {
-        let controller = self.session.controller();
-        match controller.phase() {
-            // `getPose()` is the stored pose, i.e. the committed target of a discrete tween (:174-180,
-            // GES-404).
-            PosePhase::Discrete => controller.get_pose(),
-            // Idle/tracking: pan-only writes do not commit (:273-298), so the mirror holds — unless the live
-            // zoom moved, which only a zoom-changing `setPose` can do and that commits the whole pose.
-            PosePhase::Idle | PosePhase::Tracking => {
-                let live = controller.get_pose();
-                if live.zoom != self.committed.zoom {
-                    live
-                } else {
-                    self.committed
-                }
-            }
-            // A settle commits at its finish (:313-419): the mirror stays where the settle started.
-            PosePhase::Settling => self.committed,
-        }
-    }
-
-    /// Drain the commit notifications into the snapshot mirror (ICR C-ZENGINE-1).
-    fn sync_committed(&mut self) {
-        if !self.session.controller_mut().take_notify().committed {
-            return;
-        }
-        // A settle never commits before it finishes, so a notification can only describe the stored pose.
-        if self.session.controller().phase() != PosePhase::Settling {
-            self.committed = self.session.controller().get_pose();
-        }
+        self.session.controller().get_snapshot().pose
     }
 
     /// `measureStageLayout()` (L/lightbox-zoom-runtime.tsx:190-207) over the frame-scoped cache.

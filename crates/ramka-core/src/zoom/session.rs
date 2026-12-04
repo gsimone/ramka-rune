@@ -12,23 +12,20 @@
 //! - `deps.setDraggingUi` becomes [`SessionEvent::Dragging`] plus [`ZoomSession::dragging`] (the `isDragging()`
 //!   deps read). `triggerHaptic('snap')` becomes [`SessionEvent::Haptic`] (GES-760).
 //! - `requestAnimationFrame(tick)` is a [`FrameRequest`]; `ts` is the frame clock's `now` (ms).
-//! - `controller.getDefaultDiscreteDuration()` is the GES-401 constant 300 ms until ICR C-POSE-1 lands.
-//! - `spec.onFinish` has no closure in the frozen pose API (ICR C-POSE-2): a call whose phase is not
-//!   `Discrete`/`Settling` right after it finished synchronously, so the waiter flush runs inline.
-//!   The one case ramka does not flush for ("no element") is not distinguishable from the no-op; the zoom
-//!   engine attaches the controller before any gesture (ICR C-POSE-2's workaround).
+//! - `spec.onFinish` has no closure in the pose API (ICR C-POSE-2): an attached controller whose phase is not
+//!   `Discrete`/`Settling` right after the call finished synchronously, so the waiter flush runs inline; a
+//!   detached one (`PoseController::is_attached`) rejected the call, which ramka does not flush for.
 //! - `syncPoseRefs` is a no-op in the TS and is therefore absent here.
 
 use crate::gesture_math::{
-    bake_discrete_zoom_path, bake_settle_path, clamp_offset_to_viewport, elastic_clamp,
-    focal_offset, is_perceptible_zoom_snapback, pan_offset_range, pinch_pan_offset,
-    project_focal_zoom, rubber_band_clamp, rubber_band_pan_dimension, step_pan_physics_axis,
-    zoom_snap_seed_velocity, AxisRange, BakeDiscreteZoomInput, BakeSettleInput, MinMax,
-    PanPhysicsAxisInput, PanPhysicsSpring, ELASTIC_FACTOR, KEYBOARD_PAN_FRICTION,
-    PAN_PHYSICS_FRICTION, PAN_PHYSICS_SPRING_MOUSE, PAN_PHYSICS_SPRING_TOUCH,
-    PAN_PHYSICS_STOP_SPEED, RUBBER_BAND_CONSTANT, RUBBER_BAND_DIMENSION_FACTOR,
-    RUBBER_BAND_DIMENSION_FACTOR_MOUSE, ZOOM_SNAP_SPRING, ZOOM_SNAP_STOP_DISTANCE,
-    ZOOM_SNAP_STOP_SPEED,
+    AxisRange, BakeDiscreteZoomInput, BakeSettleInput, ELASTIC_FACTOR, KEYBOARD_PAN_FRICTION,
+    MinMax, PAN_PHYSICS_FRICTION, PAN_PHYSICS_SPRING_MOUSE, PAN_PHYSICS_SPRING_TOUCH,
+    PAN_PHYSICS_STOP_SPEED, PanPhysicsAxisInput, PanPhysicsSpring, RUBBER_BAND_CONSTANT,
+    RUBBER_BAND_DIMENSION_FACTOR, RUBBER_BAND_DIMENSION_FACTOR_MOUSE, ZOOM_SNAP_SPRING,
+    ZOOM_SNAP_STOP_DISTANCE, ZOOM_SNAP_STOP_SPEED, bake_discrete_zoom_path, bake_settle_path,
+    clamp_offset_to_viewport, elastic_clamp, focal_offset, is_perceptible_zoom_snapback,
+    pan_offset_range, pinch_pan_offset, project_focal_zoom, rubber_band_clamp,
+    rubber_band_pan_dimension, step_pan_physics_axis, zoom_snap_seed_velocity,
 };
 use crate::js::{clamp, hypot, js_max, js_min, js_sign, round_to};
 use crate::pose::{DiscreteSpec, PoseController, PoseFinish, PosePhase, SettleSpec};
@@ -86,9 +83,6 @@ pub enum SessionEvent {
     /// A `Deferred` job whose animation settled: run it now via `ZoomGestures::run_deferred`.
     RunDeferred(Deferred),
 }
-
-/// `controller.getDefaultDiscreteDuration()` (L/pose-controller.ts:156-158, GES-401). ICR C-POSE-1.
-const DEFAULT_DISCRETE_DURATION: Ms = 300.0;
 
 /// Stable pinch origin for one axis after a letterbox lock (`PinchAxisOrigin`, zoom-session.ts:69-73).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -347,7 +341,7 @@ impl ZoomSession {
                 from,
                 to,
                 v_zoom: Some(v_zoom),
-                duration_ms: DEFAULT_DISCRETE_DURATION,
+                duration_ms: self.controller.get_default_discrete_duration(),
             })
         };
         let spec = DiscreteSpec {
@@ -363,8 +357,9 @@ impl ZoomSession {
             self.test.discrete = Some((from, to, v_zoom, spec.clone()));
         }
         self.controller.discrete(spec);
-        // `onFinish` ran synchronously in the no-op / reduced-motion / 0 ms paths (ICR C-POSE-2).
-        if self.controller.phase() != PosePhase::Discrete {
+        // `onFinish` ran synchronously in the no-op / reduced-motion / 0 ms paths (ICR C-POSE-2); a
+        // controller without an element rejects the call without running it (`if (!el) return false`).
+        if self.controller.is_attached() && self.controller.phase() != PosePhase::Discrete {
             self.flush_discrete_waiters();
         }
     }

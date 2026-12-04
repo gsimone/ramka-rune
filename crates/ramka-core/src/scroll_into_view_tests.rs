@@ -48,18 +48,18 @@ fn page() -> ScrollIntoViewInput {
 // --- CLS-020 / L/scroll-trigger.test.ts -------------------------------------------------------------------
 
 struct HasTrigger {
-    set: Vec<usize>,
-    calls: RefCell<Vec<usize>>,
+    set: Vec<i64>,
+    calls: RefCell<Vec<i64>>,
 }
 
 impl HasTrigger {
-    fn new(indexes: &[usize]) -> Self {
+    fn new(indexes: &[i64]) -> Self {
         HasTrigger {
             set: indexes.to_vec(),
             calls: RefCell::new(Vec::new()),
         }
     }
-    fn has(&self, index: usize) -> bool {
+    fn has(&self, index: i64) -> bool {
         self.calls.borrow_mut().push(index);
         self.set.contains(&index)
     }
@@ -73,7 +73,7 @@ impl HasTrigger {
 fn cls020_lands_on_the_active_item_under_morph_to_active() {
     let has = HasTrigger::new(&[]);
     assert_eq!(
-        resolve_trigger_index(4, MorphTo::Active, Some(0), &|i| has.has(i), 10),
+        resolve_trigger_index(4, MorphTo::Active, 0, &|i| has.has(i), 10),
         4
     );
 }
@@ -83,17 +83,14 @@ fn cls020_lands_on_the_active_item_under_morph_to_active() {
 fn cls020_lands_on_the_opening_item_under_morph_to_origin() {
     let has = HasTrigger::new(&[4]);
     assert_eq!(
-        resolve_trigger_index(4, MorphTo::Origin, Some(1), &|i| has.has(i), 10),
+        resolve_trigger_index(4, MorphTo::Origin, 1, &|i| has.has(i), 10),
         1
     );
-    // The TS returns `openingIndex` blindly, even when it is the `-1` "no opening trigger" value: the port
-    // keeps that distinct from every real index (ICR C-STI-1).
-    let has = HasTrigger::new(&[4]);
+    // The Root's `openingTriggerIndexRef` defaults to 0 (R:842): `origin` returns it blindly (ICR C-POSE-4).
     assert_eq!(
-        resolve_trigger_index(4, MorphTo::Origin, None, &|i| has.has(i), 10),
-        NO_TRIGGER_INDEX
+        resolve_trigger_index(4, MorphTo::Origin, 0, &|i| has.has(i), 10),
+        0
     );
-    assert_ne!(NO_TRIGGER_INDEX, 0);
 }
 
 // L/scroll-trigger.test.ts:18 — 'prefers the active item under morphTo="closest" when it has a trigger'
@@ -101,7 +98,7 @@ fn cls020_lands_on_the_opening_item_under_morph_to_origin() {
 fn cls020_prefers_the_active_item_under_morph_to_closest() {
     let has = HasTrigger::new(&[3, 4, 5]);
     assert_eq!(
-        resolve_trigger_index(4, MorphTo::Closest, Some(0), &|i| has.has(i), 10),
+        resolve_trigger_index(4, MorphTo::Closest, 0, &|i| has.has(i), 10),
         4
     );
 }
@@ -111,7 +108,7 @@ fn cls020_prefers_the_active_item_under_morph_to_closest() {
 fn cls020_breaks_a_closest_tie_toward_the_earlier_item() {
     let has = HasTrigger::new(&[2, 6]);
     assert_eq!(
-        resolve_trigger_index(4, MorphTo::Closest, Some(0), &|i| has.has(i), 10),
+        resolve_trigger_index(4, MorphTo::Closest, 0, &|i| has.has(i), 10),
         2
     );
 }
@@ -121,12 +118,12 @@ fn cls020_breaks_a_closest_tie_toward_the_earlier_item() {
 fn cls020_finds_the_nearest_trigger_far_from_the_active_item() {
     let has = HasTrigger::new(&[3]);
     assert_eq!(
-        resolve_trigger_index(950, MorphTo::Closest, Some(0), &|i| has.has(i), 1000),
+        resolve_trigger_index(950, MorphTo::Closest, 0, &|i| has.has(i), 1000),
         3
     );
     let has = HasTrigger::new(&[997]);
     assert_eq!(
-        resolve_trigger_index(2, MorphTo::Closest, Some(0), &|i| has.has(i), 1000),
+        resolve_trigger_index(2, MorphTo::Closest, 0, &|i| has.has(i), 1000),
         997
     );
 }
@@ -136,7 +133,7 @@ fn cls020_finds_the_nearest_trigger_far_from_the_active_item() {
 fn cls020_stops_at_the_first_trigger_instead_of_scanning() {
     let has = HasTrigger::new(&[5, 900]);
     assert_eq!(
-        resolve_trigger_index(4, MorphTo::Closest, Some(0), &|i| has.has(i), 1000),
+        resolve_trigger_index(4, MorphTo::Closest, 0, &|i| has.has(i), 1000),
         5
     );
     // Active (4), then 3 and 5.
@@ -149,14 +146,14 @@ fn cls020_stops_at_the_first_trigger_instead_of_scanning() {
 fn cls020_falls_back_to_the_active_item_when_no_item_has_a_trigger() {
     let has = HasTrigger::new(&[]);
     assert_eq!(
-        resolve_trigger_index(4, MorphTo::Closest, Some(0), &|i| has.has(i), 10),
+        resolve_trigger_index(4, MorphTo::Closest, 0, &|i| has.has(i), 10),
         4
     );
     // The search ends at the gallery's edges (the TS bound: `<= 2 * itemCount + 1` calls).
     assert!(has.call_count() <= 2 * 10 + 1);
-    // Every index quoted to the predicate is a real index (the TS also asks about -1 / itemCount, where its
-    // own `Boolean(triggerAt(index))` predicate answers false — ICR C-STI-2).
-    assert!(has.calls.borrow().iter().all(|&i| i < 10));
+    // Like the TS loop, the predicate is also asked about out-of-range numbers (ICR C-STI-2): 4, then
+    // (3,5), (2,6), (1,7), (0,8), (-1,9).
+    assert_eq!(*has.calls.borrow(), vec![4, 3, 5, 2, 6, 1, 7, 0, 8, -1, 9]);
 }
 
 // --- STI-010: nearest -------------------------------------------------------------------------------------
@@ -577,17 +574,20 @@ fn sti011_duration_is_sqrt_of_the_largest_axis_distance_over_60() {
 }
 
 #[test]
-fn sti011_duration_is_capped_at_42_over_60_seconds() {
-    // 3000 px -> sqrt = 54.77 > 42 -> 42 / 60 s = 700 ms.
+fn sti011_duration_is_capped_at_90_over_60_seconds() {
+    // Chrome desktop (LIVE-MEASUREMENTS §1.9): 3000 px -> sqrt = 54.77 < 90 -> 912.8 ms, not capped.
     let scroll = SmoothScroll::new(Point::new(0.0, 0.0), Point::new(3000.0, 0.0), 0.0);
-    close(scroll.duration_ms, 700.0);
+    close(scroll.duration_ms, 3000f64.sqrt() / 60.0 * 1000.0);
+    // 10000 px -> sqrt = 100 > 90 -> 90 / 60 s = 1500 ms.
+    let scroll = SmoothScroll::new(Point::new(0.0, 0.0), Point::new(10000.0, 0.0), 0.0);
+    close(scroll.duration_ms, 1500.0);
     // Exactly at the cap.
-    let scroll = SmoothScroll::new(Point::new(0.0, 0.0), Point::new(42.0 * 42.0, 0.0), 0.0);
-    close(scroll.duration_ms, 700.0);
+    let scroll = SmoothScroll::new(Point::new(0.0, 0.0), Point::new(90.0 * 90.0, 0.0), 0.0);
+    close(scroll.duration_ms, 1500.0);
 }
 
 #[test]
-fn sti011_sample_follows_ease_in_out_and_ends_on_the_target() {
+fn sti011_sample_follows_the_desktop_curve_and_ends_on_the_target() {
     let from = Point::new(10.0, 20.0);
     let to = Point::new(410.0, 820.0);
     let scroll = SmoothScroll::new(from, to, 500.0);
@@ -595,16 +595,17 @@ fn sti011_sample_follows_ease_in_out_and_ends_on_the_target() {
     // Before the start.
     assert_eq!(scroll.sample(0.0), (from, false));
     assert_eq!(scroll.sample(500.0), (from, false));
-    // p = 0.5 -> ease-in-out(0.5) = 0.5 -> the linear midpoint.
-    let (mid, done) = scroll.sample(500.0 + duration / 2.0);
-    assert!(!done);
-    close_point(mid, Point::new(210.0, 420.0));
-    // p = 0.25 -> cubic-bezier(0.42, 0, 0.58, 1) ~ 0.12917 (slow start).
-    let (quarter, done) = scroll.sample(500.0 + duration / 4.0);
-    assert!(!done);
-    // cubic-bezier(0.42, 0, 0.58, 1) solved for x = 0.25 gives y ~ 0.129162 (UI-702 solver tolerance).
-    assert!((quarter.x - (10.0 + 400.0 * 0.12916193)).abs() < 5e-4);
-    assert!(quarter.x < 10.0 + 400.0 * 0.25);
+    // Every sample is `from + (to − from) · cubic-bezier(0.4, 0, 0, 1)(p)`.
+    for k in 1..8 {
+        let p = k as f64 / 8.0;
+        let (at, done) = scroll.sample(500.0 + duration * p);
+        assert!(!done);
+        let e = SMOOTH_EASE.eval(p);
+        close_point(at, Point::new(10.0 + 400.0 * e, 20.0 + 800.0 * e));
+    }
+    // The desktop curve front-loads the motion: past the linear midpoint at p = 0.5.
+    let (mid, _) = scroll.sample(500.0 + duration / 2.0);
+    assert!(mid.x > 210.0);
     // The end value is the target itself, exactly.
     assert_eq!(scroll.sample(500.0 + duration), (to, true));
     assert_eq!(scroll.sample(500.0 + duration * 10.0), (to, true));

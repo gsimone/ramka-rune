@@ -126,6 +126,9 @@ pub struct ViewState {
     pub content: ContentView,
     pub controls: ControlsView,
     pub caption: Option<Rc<str>>,
+    /// At least one registered Item has a `caption` (`captionsRef.current.size > 0`, L/lightbox-root.tsx:631-636).
+    /// The Caption part shows its fallback only while this is false (UI-451, ICR B-CHROME-1).
+    pub captions_registered: bool,
     /// `(current = active + 1, total)`.
     pub counter: (usize, usize),
     pub strip: StripView,
@@ -331,7 +334,9 @@ pub struct FlightImage {
     /// Where the endpoint content is drawn (may exceed `clip`; clipped by it).
     pub rect: Rect,
     pub opacity: f64,
-    /// Uniform content scale `k` (for re-rendered decor).
+    /// Horizontal natural→drawn scale of the endpoint content (`rect.width / endpoint.w`): the cover-fit `k` for
+    /// a hard cut; under a crossfade (`object-fit: fill`, MOR-034) the vertical factor may differ, so decor
+    /// re-rendered there should use both axis factors (ICR C-MORPHMATH-2).
     pub content_scale: f64,
 }
 

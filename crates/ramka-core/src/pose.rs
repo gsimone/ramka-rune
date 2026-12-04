@@ -108,9 +108,8 @@ fn js_number_string(x: f64) -> String {
     format!("{x}")
 }
 
-/// `poseTransform(p)` (L/pose-controller.ts:64-66). Private: the frozen interface only lists the numeric
-/// helpers; the B.9 string vector is asserted through the tests of this module.
-fn pose_transform(p: Pose) -> String {
+/// `poseTransform(p)` (L/pose-controller.ts:64-66). B.9 (ICR C-POSE-3).
+pub fn pose_transform(p: Pose) -> String {
     format!(
         "scale({}) translate({}px, {}px)",
         js_number_string(p.zoom),
@@ -119,8 +118,8 @@ fn pose_transform(p: Pose) -> String {
     )
 }
 
-/// `poseMatrix(p)` (L/pose-controller.ts:74-77).
-fn pose_matrix(p: Pose) -> String {
+/// `poseMatrix(p)` (L/pose-controller.ts:74-77). B.9 (ICR C-POSE-3).
+pub fn pose_matrix(p: Pose) -> String {
     let z = p.zoom;
     format!(
         "matrix({}, 0, 0, {}, {}, {})",
@@ -205,12 +204,13 @@ pub fn live_pose_on_path(info: &RunningPathInfo, current_time: Option<f64>) -> O
 }
 
 /// The commit-store snapshot (L/pose-controller.ts:19-24, :589-596): the pose as of the last commit
-/// notification, not the live write. Private — consumers read `get_pose`/`phase`/`animates_zoom`.
+/// notification, not the live write (`getSnapshot()`, GES-750; ICR C-POSE-3 / C-ZENGINE-1).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-struct PoseSnapshot {
-    pose: Pose,
-    phase: PosePhase,
-    animates_zoom: bool,
+pub struct PoseSnapshot {
+    pub pose: Pose,
+    pub phase: PosePhase,
+    /// True while a WAAPI that changes scale is in flight (chrome sampling).
+    pub animates_zoom: bool,
 }
 
 /// One running WAAPI animation: its sampled path, its `startTime` on the lightbox clock, its target,
@@ -270,6 +270,27 @@ impl PoseController {
         if attached {
             self.write_transform();
         }
+    }
+
+    /// `el !== null`: separates "rejected: no element" from a synchronous finish of `settle`/`discrete`
+    /// (ICR C-POSE-2).
+    pub fn is_attached(&self) -> bool {
+        self.attached
+    }
+
+    /// L/pose-controller.ts:187-189 (GES-401 default 300 ms; ICR C-POSE-1).
+    pub fn get_default_discrete_duration(&self) -> f64 {
+        self.default_discrete_duration
+    }
+
+    /// The `defaultDiscreteDuration` constructor option (L/pose-controller.ts:151-160; ICR C-POSE-1).
+    pub fn set_default_discrete_duration(&mut self, ms: f64) {
+        self.default_discrete_duration = ms;
+    }
+
+    /// `getSnapshot()` (L/pose-controller.ts:192): the commit-store snapshot (ICR C-POSE-3).
+    pub fn get_snapshot(&self) -> PoseSnapshot {
+        self.snapshot
     }
 
     /// WAAPI `currentTime` base: called by `LightboxCore::frame` at the start of every frame (GES-409).

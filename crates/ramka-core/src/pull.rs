@@ -738,9 +738,24 @@ impl Pull {
         }
     }
 
-    /// GES-810: reset on the open edge (and on mount, which `new()` already covers).
+    /// GES-810: reset on the open edge (and on mount, which `new()` already covers). Also the first thing the
+    /// listener effect does when it (re-)arms (`resetDismissState()`, L/use-pull-to-dismiss.ts:443-445).
     pub fn on_open_edge(&mut self) {
         self.reset_dismiss_state();
+    }
+
+    /// The listener effect's cleanup (L/use-pull-to-dismiss.ts:828-846, ICR C-PULL-1): runs when
+    /// `disabled`/`pullToClose` turns pull off or the effect's deps change. Resets the wheel slot, unlocks
+    /// the carousel, cancels the snap-back (its finish handler never runs) and clears the transform.
+    ///
+    /// Refs survive an effect re-run, so the pointer/direction/velocity state is **not** dropped (ramka quirk:
+    /// a pull disabled mid-drag keeps `pointerIdRef` and refuses new pulls until Content remounts). A Content
+    /// unmount discards the hook entirely: replace the machine with [`Pull::new`] instead.
+    pub fn reset(&mut self) {
+        self.reset_wheel();
+        self.unlock_slides();
+        self.animation = None;
+        self.clear_transform();
     }
 
     /// Timers (wheel 90/50 ms slot) then snap-back progress.

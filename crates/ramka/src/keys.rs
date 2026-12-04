@@ -3,6 +3,11 @@
 
 use ramka_core::{ControlId, FocusTarget, TriggerId};
 
+/// The app's page scroll viewport, the target of `Effect::ScrollPageTo` (ICR D-PAGE-1). Not `ramka/`-prefixed:
+/// it is app chrome, so [`focus_target_of`] maps it to `FocusTarget::Other`.
+pub const fn page() -> &'static str {
+    "page"
+}
 /// Wrapper returned by the Layer part: full-window, unpadded host of `layer` + `flight`.
 pub fn portal() -> &'static str {
     "ramka/portal"
@@ -35,7 +40,7 @@ pub fn slide(i: usize) -> String {
 pub fn item(i: usize) -> String {
     format!("ramka/item-{i}")
 }
-/// Zoom host (unscaled, clips).
+/// Zoom host (unscaled, `overflow: visible`; the clip is the `slides` scrollport, ICR B-SLIDES-3).
 pub fn zoom_host(i: usize) -> String {
     format!("ramka/zoom-host-{i}")
 }

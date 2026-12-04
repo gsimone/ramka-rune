@@ -22,7 +22,7 @@
 //! [`ScrollIntoViewInput::dir`] mirrors the inline axis instead of negating `scrollLeft` (EMU-017 and
 //! RTL-002 own the slide scroller's physical `scrollLeft` convention, not this page helper).
 
-use crate::easing::EASE_IN_OUT;
+use crate::easing::CubicBezier;
 use crate::js::{clamp, js_max, js_min, lerp};
 use crate::types::{Dir, Insets, MorphTo, Ms, Point, Rect};
 
@@ -98,41 +98,41 @@ pub fn resolve_scroll_trigger_option(
 
 // L/scroll-trigger.ts:129-143 — `resolveTriggerIndex`. CLS-020, UI-207.
 //
-// `morphTo === 'origin'` returns `openingIndex` **blindly** (the TS hands back its `-1` when the open had
-// no trigger); a `usize` cannot carry `-1`, so that case returns [`NO_TRIGGER_INDEX`] (ICR C-STI-1) — an index
-// no registry can hold, which makes `triggerAt` resolve to "no element" like the TS `-1`.
+// `openingIndex` is a number in the TS (the Root's `openingTriggerIndexRef` starts at 0 and only ever holds
+// resolved indexes, R:842/1459/1615), so `morphTo === 'origin'` always yields a real index (ICR C-POSE-4).
 //
-// The TS calls `hasTrigger(activeIndex - d)`/`hasTrigger(activeIndex + d)` even when those numbers fall
-// outside `0..itemCount`; ramka's `hasTrigger` is `Boolean(triggerAt(index))`, which is false for them, so the
-// port skips those calls instead of fabricating an index (ICR C-STI-2).
+// `hasTrigger` takes a JS number: the loop asks about `activeIndex - d` and `activeIndex + d` before
+// checking the bound on the other side, so the predicate also sees `-1` and `itemCount` (ICR C-STI-2).
 pub fn resolve_trigger_index(
     active_index: usize,
     morph_to: MorphTo,
-    opening_index: Option<usize>,
-    has_trigger: &dyn Fn(usize) -> bool,
+    opening_index: usize,
+    has_trigger: &dyn Fn(i64) -> bool,
     item_count: usize,
 ) -> usize {
     if morph_to == MorphTo::Origin {
         // `if (morphTo === 'origin') return openingIndex;`
-        return opening_index.unwrap_or(NO_TRIGGER_INDEX);
+        return opening_index;
     }
+    let active = active_index as i64;
     // `if (morphTo === 'active' || hasTrigger(activeIndex)) return activeIndex;`
-    if morph_to == MorphTo::Active || has_trigger(active_index) {
+    if morph_to == MorphTo::Active || has_trigger(active) {
         return active_index;
     }
     // `for (let d = 1; activeIndex - d >= 0 || activeIndex + d < itemCount; d += 1)`
-    let active = active_index as i64;
     let count = item_count as i64;
     let mut d: i64 = 1;
     while active - d >= 0 || active + d < count {
         // `if (hasTrigger(activeIndex - d)) return activeIndex - d;`
+        // A JS caller's predicate is false outside `0..itemCount`, so a negative hit cannot happen; the
+        // guard keeps the `usize` conversion total.
         let before = active - d;
-        if before >= 0 && has_trigger(before as usize) {
+        if has_trigger(before) && before >= 0 {
             return before as usize;
         }
         // `if (hasTrigger(activeIndex + d)) return activeIndex + d;`
         let after = active + d;
-        if after < count && has_trigger(after as usize) {
+        if has_trigger(after) && after >= 0 {
             return after as usize;
         }
         d += 1;
@@ -140,10 +140,6 @@ pub fn resolve_trigger_index(
     // `return activeIndex;`
     active_index
 }
-
-/// The port's stand-in for the TS `-1` returned by `resolveTriggerIndex` when `morphTo === 'origin'` has no
-/// opening trigger (see ICR C-STI-1). No registry holds an entry at this index.
-pub const NO_TRIGGER_INDEX: usize = usize::MAX;
 
 /// Inputs of one `scrollIntoView` on the page scroller.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -276,8 +272,20 @@ pub fn scroll_into_view_target(
     Point::new(horizontal.target(inline), vertical.target(block))
 }
 
-/// Chromium programmatic smooth scroll (STI-011): duration `min(sqrt(|Δ|), 42) / 60` s over the largest
-/// axis distance, `EASE_IN_OUT`. Sampled per frame at lightbox-clock ms.
+/// Chrome desktop programmatic smooth-scroll easing: `cubic-bezier(0.4, 0, 0, 1)` (LIVE-MEASUREMENTS §1.9).
+pub const SMOOTH_EASE: CubicBezier = CubicBezier {
+    x1: 0.4,
+    y1: 0.0,
+    x2: 0.0,
+    y2: 1.0,
+};
+
+/// Duration cap of the programmatic smooth scroll, in 60 Hz frames (`1.5 · 60`, LIVE-MEASUREMENTS §1.9).
+pub const SMOOTH_MAX_FRAMES: f64 = 90.0;
+
+/// Chrome desktop programmatic smooth scroll (STI-011, measured in docs/LIVE-MEASUREMENTS.md §1.9, ICR L-LIVE-2):
+/// duration `min(sqrt(|Δ|), 90) / 60` s over the largest axis distance, [`SMOOTH_EASE`]. Sampled per frame at
+/// lightbox-clock ms.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SmoothScroll {
     pub from: Point,
@@ -287,15 +295,15 @@ pub struct SmoothScroll {
 }
 
 impl SmoothScroll {
-    // STI-011 — Chromium `cc/animation/scroll_offset_animation_curve.cc`, DELTA_BASED,
-    // `kDeltaBasedMaxDuration = 0.7 · 60 = 42`: duration (s) = min(sqrt(|Δ|), 42) / 60 with |Δ| = largest
-    // axis distance in px (EMU-007).
+    // STI-011 — Chromium `cc/animation/scroll_offset_animation_curve.cc`, DELTA_BASED, with desktop's
+    // `kProgrammaticScrollAnimationOverride`: duration (s) = min(sqrt(|Δ|), 90) / 60 with |Δ| = largest axis
+    // distance in px (EMU-007; the spec's 42-frame cap is Android's, LIVE-MEASUREMENTS §1.9).
     pub fn new(from: Point, to: Point, start: Ms) -> Self {
         let dx = (to.x - from.x).abs();
         let dy = (to.y - from.y).abs();
         let delta = js_max(dx, dy);
         // duration in seconds, kept in the spec's expression order.
-        let seconds = js_min(delta.sqrt(), 42.0) / 60.0;
+        let seconds = js_min(delta.sqrt(), SMOOTH_MAX_FRAMES) / 60.0;
         SmoothScroll {
             from,
             to,
@@ -304,7 +312,7 @@ impl SmoothScroll {
         }
     }
 
-    /// `(position, done)` at `now`, with the curve's easing `cubic-bezier(0.42, 0, 0.58, 1)` (STI-011).
+    /// `(position, done)` at `now`, eased with [`SMOOTH_EASE`] (STI-011).
     pub fn sample(&self, now: Ms) -> (Point, bool) {
         // A zero-length (or non-finite) animation is complete as soon as it starts: the scroller is already
         // at the target.
@@ -320,7 +328,7 @@ impl SmoothScroll {
         if p <= 0.0 {
             return (self.from, false);
         }
-        let eased = EASE_IN_OUT.eval(p);
+        let eased = SMOOTH_EASE.eval(p);
         (
             Point::new(
                 lerp(self.from.x, self.to.x, eased),

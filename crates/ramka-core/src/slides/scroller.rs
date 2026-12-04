@@ -20,15 +20,15 @@
 //!   beyond `p + 0.055·v`, 50 ms native Aura fling then `cc::SnapFlingCurve`; no fling ⇒ nearest snap, ease-in-out
 //!   over the inverse-delta duration. Release animations start on the first frame after the release.
 //! - **Wheel** (GES-156/160): contact/unknown-phase deltas apply instantly (clamped); the first frame without a
-//!   wheel event ends the gesture and snaps to the nearest snap (WebKit: limited to `i0 ± 1`). The first
+//!   wheel event ends the gesture and snaps to the nearest snap (WebKit: limited to `i0 ± 1`; Chromium line wheels:
+//!   the next snap in the wheel's direction, ICR C-SCROLLER-2). The first
 //!   momentum-phase event replaces the momentum with a snap to the projected target; later momentum events are
 //!   swallowed.
 //! - **Events** (GES-158/121): `Position` once per frame in which `p` changed; `ScrollEnd` on the first frame after
 //!   a scroll sequence with no contact, no animation and no position change.
 
 use super::profile::{
-    self, InverseDelta, Measured, NativeFling, ProfileParams, Projection, ReleaseCurve, SnapCurve,
-    StopRule,
+    self, ProfileParams, Projection, ReleaseCurve, SnapCurve, StopRule, WheelSnap,
 };
 use crate::easing::EASE_IN_OUT;
 use crate::input::ScrollPhase;
@@ -101,6 +101,8 @@ struct WheelGesture {
     /// Cumulative unclamped inline delta.
     cum: f64,
     samples: Vec<(Ms, f64)>,
+    /// The latest event carried point-precise deltas (trackpad / pixel wheel) rather than line steps.
+    precise: bool,
 }
 
 /// Interpolation of a snap animation.
@@ -148,7 +150,6 @@ struct Anim {
 #[derive(Clone, Debug)]
 pub struct Scroller {
     params: ProfileParams,
-    measured: Measured,
     dir: Dir,
     snaps: SnapSet,
     p: f64,
@@ -168,7 +169,6 @@ impl Scroller {
     pub fn new(profile: ScrollProfile, dir: Dir) -> Self {
         Scroller {
             params: profile::profile(profile),
-            measured: profile::measured(profile),
             dir,
             snaps: SnapSet::default(),
             p: 0.0,
@@ -320,8 +320,10 @@ impl Scroller {
             self.release(0.0, None, touch.i0);
         }
     }
-    /// Horizontal wheel delta in inline px (DOM sign, already line-converted). Returns true if consumed.
-    pub fn wheel(&mut self, inline_delta: f64, phase: ScrollPhase, t: Ms) -> bool {
+    /// Horizontal wheel delta in inline px (DOM sign, already line-converted). `precise` = point-precise deltas
+    /// (trackpad, pixel wheel) vs line/notch steps, which pick the directional scroll-end snap on Chromium
+    /// (GES-156, LIVE-MEASUREMENTS §1.7-1.8, ICR C-SCROLLER-2). Returns true if consumed.
+    pub fn wheel(&mut self, inline_delta: f64, phase: ScrollPhase, precise: bool, t: Ms) -> bool {
         if !self.user_scroll {
             return false;
         }
@@ -359,10 +361,12 @@ impl Scroller {
                 fed: false,
                 cum: 0.0,
                 samples: Vec::new(),
+                precise,
             });
         }
         if let Some(w) = self.wheel.as_mut() {
             w.fed = true;
+            w.precise = precise;
             w.cum += inline_delta;
             w.samples.push((t, w.cum));
             let from = t - VELOCITY_WINDOW_MS;
@@ -414,12 +418,12 @@ impl Scroller {
                 w.fed = false;
                 None
             }
-            Some(w) => Some(w.i0),
+            Some(w) => Some((w.i0, w.precise, w.cum)),
             None => None,
         };
-        if let Some(i0) = ended {
+        if let Some((i0, precise, cum)) = ended {
             self.wheel = None;
-            self.wheel_end_snap(i0);
+            self.wheel_end_snap(i0, precise, cum);
         }
         if let Some(mut anim) = self.anim {
             let (p, finished) = sample(&mut anim, now, self.snaps.pmax);
@@ -513,6 +517,11 @@ impl Scroller {
                 v * rate_per_ms / (1.0 - rate_per_ms) / 1000.0
             }
             Projection::ChromiumFling { scalar, frame_ms } => scalar * (v * frame_ms / 1000.0),
+            Projection::ChromiumNativeThenSnap { .. } => {
+                let nf = native_fling_params(self.params.projection)
+                    .expect("ChromiumNativeThenSnap has native parameters");
+                js_sign(v) * native_displacement(&nf, v.abs(), nf.duration_ms)
+            }
         }
     }
 
@@ -534,7 +543,14 @@ impl Scroller {
             // the first snap strictly beyond the look-ahead point.
             StopRule::FirstBeyondRelease => {
                 if fling {
-                    self.first_beyond(p_rel + v * self.measured.look_ahead_s, v)
+                    self.first_beyond(p_rel, v)
+                } else {
+                    self.nearest(p_rel)
+                }
+            }
+            StopRule::FirstBeyondLookAhead { look_ahead_s } => {
+                if fling {
+                    self.first_beyond(p_rel + v * look_ahead_s, v)
                 } else {
                     self.nearest(p_rel)
                 }
@@ -551,15 +567,21 @@ impl Scroller {
         v: f64,
         cap_ms: Option<f64>,
     ) -> Curve {
-        if use_release_curve
-            && let ReleaseCurve::EaseInOutSqrt { max_frames } = self.params.release_curve
-        {
+        if use_release_curve {
             let delta = to - from;
-            let duration_ms = match &self.measured.inverse_delta {
-                Some(c) => inverse_delta_ms(delta, c),
-                None => sqrt_delta_ms(delta, max_frames),
+            let duration_ms = match self.params.release_curve {
+                ReleaseCurve::SameAsSnap => None,
+                ReleaseCurve::EaseInOutSqrt { max_frames } => {
+                    Some(sqrt_delta_ms(delta, max_frames))
+                }
+                ReleaseCurve::EaseInOutInverseDelta { .. } => {
+                    inverse_delta_params(self.params.release_curve)
+                        .map(|c| inverse_delta_ms(delta, &c))
+                }
             };
-            return Curve::EaseInOut { duration_ms };
+            if let Some(duration_ms) = duration_ms {
+                return Curve::EaseInOut { duration_ms };
+            }
         }
         match self.params.snap_curve {
             SnapCurve::WebKitExponential {
@@ -602,7 +624,7 @@ impl Scroller {
         if to == p_rel {
             return;
         }
-        if fling && let (Some(nf), Some(t_end)) = (self.measured.native_fling, t) {
+        if fling && let (Some(nf), Some(t_end)) = (native_fling_params(self.params.projection), t) {
             let t0 = t_end + nf.start_delay_ms;
             let speed = v.abs();
             let sign = js_sign(v);
@@ -638,13 +660,20 @@ impl Scroller {
     }
 
     /// End of a contact/unknown-phase wheel gesture: snap to the nearest snap (GES-153 step 4; WebKit limited to
-    /// `i0 ± 1`), release curve (LIVE-MEASUREMENTS §1.7).
-    fn wheel_end_snap(&mut self, i0: usize) {
+    /// `i0 ± 1`), release curve (LIVE-MEASUREMENTS §1.7). Chromium line wheels (`!precise`) snap to the next
+    /// snap in the gesture's direction from the snap it started at (`CreateForDirection`, §1.8).
+    fn wheel_end_snap(&mut self, i0: usize, precise: bool, cum: f64) {
         if self.snaps.snaps.is_empty() {
             return;
         }
         let from = self.p;
-        let k = self.release_target(from, 0.0, i0, false);
+        let directional =
+            self.params.wheel_snap == WheelSnap::DirectionalForLineDeltas && !precise && cum != 0.0;
+        let k = if directional {
+            self.first_beyond(self.snaps.snaps[i0.min(self.snaps.snaps.len() - 1)], cum)
+        } else {
+            self.release_target(from, 0.0, i0, false)
+        };
         let to = self.snaps.snaps[k];
         if to == from {
             return;
@@ -769,6 +798,62 @@ fn snap_fling_distance(first: f64, rho: f64, t_ms: f64, frame_ms: f64, total: f6
     let current_frame = t_ms / frame_ms + 1.0;
     let sum = first * (1.0 - rho.powf(current_frame)) / (1.0 - rho);
     if sum <= total { sum } else { total }
+}
+
+/// [`ReleaseCurve::EaseInOutInverseDelta`] parameters.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct InverseDelta {
+    ramp_start_px: f64,
+    ramp_end_px: f64,
+    min_frames: f64,
+    max_frames: f64,
+}
+
+fn inverse_delta_params(c: ReleaseCurve) -> Option<InverseDelta> {
+    match c {
+        ReleaseCurve::EaseInOutInverseDelta {
+            ramp_start_px,
+            ramp_end_px,
+            min_frames,
+            max_frames,
+        } => Some(InverseDelta {
+            ramp_start_px,
+            ramp_end_px,
+            min_frames,
+            max_frames,
+        }),
+        _ => None,
+    }
+}
+
+/// [`Projection::ChromiumNativeThenSnap`] parameters: Aura `ui::FlingCurve` run for `duration_ms`, starting
+/// `start_delay_ms` after touchend, before the snap curve (LIVE-MEASUREMENTS §1.5 step 4).
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct NativeFling {
+    alpha: f64,
+    beta: f64,
+    gamma: f64,
+    start_delay_ms: f64,
+    duration_ms: f64,
+}
+
+fn native_fling_params(p: Projection) -> Option<NativeFling> {
+    match p {
+        Projection::ChromiumNativeThenSnap {
+            alpha,
+            beta,
+            gamma,
+            start_delay_ms,
+            native_ms,
+        } => Some(NativeFling {
+            alpha,
+            beta,
+            gamma,
+            start_delay_ms,
+            duration_ms: native_ms,
+        }),
+        _ => None,
+    }
 }
 
 /// Chromium `kInverseDelta` duration in ms (LIVE-MEASUREMENTS §1.4).

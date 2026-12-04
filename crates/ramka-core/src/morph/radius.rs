@@ -165,6 +165,12 @@ fn round_radius_px(v: f64) -> f64 {
     js_round(v * 100.0) / 100.0
 }
 
+/// `NON_FINITE_RADIUS_PX` (L/use-view-transition-morph.ts:328): the px value a non-finite or unparsable
+/// `border-radius` token resolves to (`calc(infinity * 1px)`, Tailwind's `rounded-full`). The port's radii are
+/// resolved px handed over by the parts (ICR C-MORPHMATH-1), so a pill endpoint passes this constant and
+/// [`resolve_morph_border_radius`] clamps it to half the short side.
+pub const NON_FINITE_RADIUS_PX: f64 = 1e9;
+
 /// `resolveMorphBorderRadius` (L/use-view-transition-morph.ts:370-412) after CSS token resolution:
 /// input = resolved px corner radii and the element's layout box; applies the ≥0 clamp, the CSS overlap
 /// factor and `round(r·f, 0.01)`. Non-positive box → zeros. MOR-040.

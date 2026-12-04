@@ -440,6 +440,7 @@ fn mor_040_keeps_ordinary_px_radii() {
 #[test]
 fn mor_040_rewrites_infinite_radius_to_half_the_short_side() {
     // morph-border-radius.test.ts:61-78: calc(infinity * 1px) → NON_FINITE_RADIUS_PX = 1e9.
+    assert_eq!(super::radius::NON_FINITE_RADIUS_PX, 1e9);
     assert_radii(resolve_morph_border_radius([1e9; 4], 64.0, 64.0), [32.0; 4]);
     assert_radii(resolve_morph_border_radius([1e9; 4], 40.0, 80.0), [20.0; 4]);
 }

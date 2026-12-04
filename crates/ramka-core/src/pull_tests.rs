@@ -104,6 +104,7 @@ impl Sim {
         self.pull.touch_move(&TouchInput {
             phase: TouchPhase::Move,
             touches,
+            cancelable: true,
             x: 200.0,
             y: 300.0,
             t: self.now,
@@ -120,6 +121,7 @@ impl Sim {
             ctrl: false,
             meta: false,
             phase: ScrollPhase::Unknown,
+            precise: true,
             x: 200.0,
             y: 300.0,
             t,
@@ -250,15 +252,16 @@ fn ges_801_guards_refuse_in_order() {
 fn ges_801_a_new_down_replaces_the_velocity_window() {
     // GES-801: `history = [{y, t}]` — replace, not append.
     let mut sim = Sim::new();
-    sim.pull.velocity_history.push(PullSample { y: 10.0, t: 1.0 });
-    sim.pull.velocity_history.push(PullSample { y: 20.0, t: 2.0 });
+    sim.pull
+        .velocity_history
+        .push(PullSample { y: 10.0, t: 1.0 });
+    sim.pull
+        .velocity_history
+        .push(PullSample { y: 20.0, t: 2.0 });
     sim.down_at(200.0, 200.0, 100.0);
     assert_eq!(
         sim.pull.velocity_history,
-        vec![PullSample {
-            y: 200.0,
-            t: 100.0
-        }]
+        vec![PullSample { y: 200.0, t: 100.0 }]
     );
 }
 
@@ -739,6 +742,7 @@ fn ges_850_non_pixel_wheel_modes_are_ignored() {
             ctrl: false,
             meta: false,
             phase: ScrollPhase::Unknown,
+            precise: true,
             x: 0.0,
             y: 0.0,
             t: i as f64,
@@ -773,6 +777,7 @@ fn ges_850_wheel_pull_defers_to_zoom_ctrl_and_touch() {
         ctrl: true,
         meta: false,
         phase: ScrollPhase::Unknown,
+        precise: true,
         x: 0.0,
         y: 0.0,
         t: 0.0,
@@ -808,6 +813,7 @@ fn ges_850_wheel_pull_ignores_targets_outside_stage() {
             ctrl: false,
             meta: false,
             phase: ScrollPhase::Unknown,
+            precise: true,
             x: 0.0,
             y: 0.0,
             t,
@@ -826,6 +832,7 @@ fn ges_850_wheel_pull_ignores_targets_outside_stage() {
             ctrl: false,
             meta: false,
             phase: ScrollPhase::Unknown,
+            precise: true,
             x: 0.0,
             y: 0.0,
             t,
@@ -1076,4 +1083,41 @@ fn at_e27_short_pull_of_60px_snaps_back_within_the_spring_duration() {
     assert!(!v.snapping);
     assert_eq!(v.progress, None);
     assert_eq!(v.transform, None);
+}
+
+/// ICR C-PULL-1: the listener effect's cleanup cancels a snap-back and clears every published var.
+#[test]
+fn ges_810_effect_cleanup_cancels_the_snap_back_and_clears_the_transform() {
+    let mut sim = Sim::new();
+    sim.down_at(200.0, 300.0, 0.0);
+    sim.mv_at(200.0, 100.0, 10.0);
+    sim.mv_at(200.0, 150.0, 20.0);
+    sim.up_at(200.0, 150.0, 20.0);
+    assert!(sim.pull.view().snapping);
+    assert!(sim.pull.wants_frame());
+    sim.effects();
+    sim.pull.reset();
+    let v = sim.pull.view();
+    assert!(!v.snapping);
+    assert!(!v.pulling);
+    assert_eq!(v.progress, None);
+    assert_eq!(v.snap_vars, None);
+    assert_eq!(v.transform, None);
+    assert_eq!(v.target, None);
+    assert!(!sim.pull.wants_frame());
+    assert_eq!(sim.pull.next_deadline(), None);
+}
+
+/// ICR C-PULL-1: refs survive an effect re-run, so a pull disabled mid-drag keeps its pointer id (quirk).
+#[test]
+fn ges_801_effect_cleanup_mid_drag_keeps_the_pointer_ref() {
+    let mut sim = Sim::new();
+    sim.down_at(200.0, 200.0, 0.0);
+    sim.mv_at(200.0, 225.0, 16.0);
+    assert!(sim.pull.view().pulling);
+    sim.pull.reset();
+    assert_eq!(sim.effects(), vec![PullEffect::CapturePointer(1)]);
+    assert!(!sim.pull.view().pulling);
+    assert_eq!(sim.pull.view().transform, None);
+    assert_eq!(sim.pull.pointer_id, Some(1));
 }

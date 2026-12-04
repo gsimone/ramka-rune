@@ -73,6 +73,10 @@ pub struct TouchInput {
     pub phase: TouchPhase,
     /// `event.touches.length` (fingers still down after this event).
     pub touches: u32,
+    /// `event.cancelable`: false once the browser has committed the touch to a native scroll (Chrome sends
+    /// such `touchmove`s uncancelable). The Rune adapter has no native scroll under Content, so `true`
+    /// (ICR C-GUARD-1).
+    pub cancelable: bool,
     pub x: f64,
     pub y: f64,
     pub t: Ms,
@@ -99,6 +103,9 @@ pub struct WheelInput {
     pub ctrl: bool,
     pub meta: bool,
     pub phase: ScrollPhase,
+    /// Point-precise deltas (trackpad, pixel wheel; Rune `WheelEvent::precise`) rather than line/notch steps.
+    /// Chromium picks the directional scroll-end snap for non-precise wheels (GES-156, ICR C-SCROLLER-2).
+    pub precise: bool,
     pub x: f64,
     pub y: f64,
     pub t: Ms,

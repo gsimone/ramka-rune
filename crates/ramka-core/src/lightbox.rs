@@ -37,7 +37,8 @@ impl Default for LightboxConfig {
             zoom: ZoomProps::default(),
             preload: 1,
             pull_to_close: true,
-            scroll_profile: ScrollProfile::WebKit,
+            // docs/DECISIONS.md: Chrome desktop is the reference engine.
+            scroll_profile: ScrollProfile::Chromium,
             scrub_on_select: true,
             has_stage: false,
             skin: SkinTransitions::default(),

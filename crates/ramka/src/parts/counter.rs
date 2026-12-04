@@ -40,11 +40,7 @@ impl<'a, S: 'static> Counter<'a, S> {
         self
     }
     pub fn build(self, cx: &mut Cx<S>) -> El {
-        let Counter {
-            lb,
-            format,
-            style,
-        } = self;
+        let Counter { lb, format, style } = self;
         let (current, total) = lb.view().counter;
         // `L/lightbox-counter.tsx:46-47`: `${current} / ${total}`, or the render prop's text.
         let text = match &format {
@@ -148,7 +144,9 @@ mod tests {
         }
         fn fmt_view(s: &Fmt, cx: &mut Cx<Fmt>) -> El {
             let lb = Lb::begin(&s.lb, |s: &mut Fmt| &mut s.lb, cx);
-            let e = super::counter(&lb).format(|c, n| format!("{c} of {n}")).build(cx);
+            let e = super::counter(&lb)
+                .format(|c, n| format!("{c} of {n}"))
+                .build(cx);
             lb.finish();
             el().key("root").size(200.0, 60.0).child(e)
         }
@@ -185,7 +183,10 @@ mod tests {
         let node = a11y_node(&rt);
         assert!(node.contains("\"role\":\"status\""), "{node}");
         assert!(node.contains("\"name\":\"1 / 12\""), "{node}");
-        assert!(node.contains("\"live-polite\""), "UI-306 polite live region: {node}");
+        assert!(
+            node.contains("\"live-polite\""),
+            "UI-306 polite live region: {node}"
+        );
     }
 
     #[test]

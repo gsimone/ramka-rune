@@ -4,6 +4,7 @@
 //! Spec: UI-100…112, GES-900…903, RTL-004, UI-401 nav math. Owner: **C-KEYS**. Uses
 //! [`crate::direction::arrow_key_index_delta`].
 
+use crate::direction::arrow_key_index_delta;
 use crate::input::{FocusTarget, Key, KeyInput};
 use crate::js::{js_max, js_min};
 use crate::types::Dir;
@@ -52,34 +53,6 @@ pub enum KeyAction {
 pub struct KeyOutcome {
     pub handled: bool,
     pub action: Option<KeyAction>,
-}
-
-/// `arrowKeyIndexDelta` (`L/lightbox-direction.ts:68-81`): ArrowRight = rtl ? −1 : +1,
-/// ArrowLeft = rtl ? +1 : −1, ArrowDown = +1, ArrowUp = −1, anything else 0 (RTL-004).
-///
-/// Temporary local copy of `crate::direction::arrow_key_index_delta` (C-GEOM), whose stub body is
-/// still unimplemented in wave 1 — calling it here would panic `cargo test -p ramka-core` until
-/// C-GEOM lands. Replace the body with the call after integration (docs/icr/C-KEYS.md).
-fn arrow_delta(key: Key, dir: Dir) -> i64 {
-    match key {
-        Key::ArrowRight => {
-            if dir == Dir::Rtl {
-                -1
-            } else {
-                1
-            }
-        }
-        Key::ArrowLeft => {
-            if dir == Dir::Rtl {
-                1
-            } else {
-                -1
-            }
-        }
-        Key::ArrowDown => 1,
-        Key::ArrowUp => -1,
-        _ => 0,
-    }
 }
 
 /// `event.key.startsWith('Arrow')` (`L/use-content-keyboard.ts:129`).
@@ -249,7 +222,7 @@ pub struct TablistOutcome {
 pub fn tablist_key_down(ev: &KeyInput, ctx: &TablistKeyCtx) -> TablistOutcome {
     // Same mapping as Content's handler (shared helper) so the tablist and the stage can never
     // disagree about which key advances (UI-109).
-    let delta = arrow_delta(ev.key, ctx.dir);
+    let delta = arrow_key_index_delta(ev.key, ctx.dir);
 
     let next_index: Option<i64> = if delta != 0 {
         Some(if ctx.loop_ {
@@ -310,7 +283,7 @@ pub fn nav_target(
     if item_count == 0 {
         return None;
     }
-    let delta = arrow_delta(ev.key, dir);
+    let delta = arrow_key_index_delta(ev.key, dir);
     if delta != 0 {
         Some(step_index(active_index, delta, item_count, loop_) as usize)
     } else if ev.key == Key::Home {

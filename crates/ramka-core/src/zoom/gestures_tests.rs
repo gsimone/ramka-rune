@@ -66,6 +66,7 @@ fn wheel_input(dx: f64, dy: f64, ctrl: bool, x: f64, y: f64, t: Ms) -> WheelInpu
         ctrl,
         meta: false,
         phase: ScrollPhase::Unknown,
+        precise: true,
         x,
         y,
         t,

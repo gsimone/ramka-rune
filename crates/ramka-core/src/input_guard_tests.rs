@@ -50,7 +50,7 @@ fn wheel_constants_match_the_ts() {
 #[test]
 fn does_nothing_before_acquisition() {
     let mut sim = Sim::new();
-    assert!(!sim.guard.on_touch_move());
+    assert!(!sim.guard.on_touch_move(true));
     // No listener exists while detached, so a wheel is delivered normally and arms no timer.
     assert!(!sim.wheel(true));
     assert_eq!(sim.guard.next_deadline(), None);
@@ -61,22 +61,20 @@ fn does_nothing_before_acquisition() {
 fn prevents_cancelable_touchmove_while_held_stops_after_release() {
     let mut sim = Sim::new();
     let release = sim.guard.acquire(GuardMorph::Open, sim.now);
-    assert!(sim.guard.on_touch_move());
+    assert!(sim.guard.on_touch_move(true));
     sim.guard.release(release);
-    assert!(!sim.guard.on_touch_move());
+    assert!(!sim.guard.on_touch_move(true));
 }
 
 #[test]
-fn non_cancelable_touchmove_is_the_callers_gate() {
-    // The TS handler preventDefaults only `event.cancelable` moves. The guard reports "swallow while
-    // attached" and the binding applies the `cancelable` check (see the module doc) — so a non-cancelable
-    // move is left alone while the guard still holds the stream.
+fn non_cancelable_touchmove_is_never_prevented() {
+    // The TS handler preventDefaults only `event.cancelable` moves (ICR C-GUARD-1): a non-cancelable move
+    // is left alone while the guard still holds the stream.
     let mut sim = Sim::new();
     let release = sim.guard.acquire(GuardMorph::Open, sim.now);
-    let attached = sim.guard.on_touch_move();
-    let cancelable = false;
-    assert!(!(attached && cancelable));
-    assert!(attached);
+    assert!(!sim.guard.on_touch_move(false));
+    assert!(sim.guard.is_attached());
+    assert!(sim.guard.on_touch_move(true));
     sim.guard.release(release);
 }
 
@@ -87,9 +85,9 @@ fn is_ref_counted_across_overlapping_morphs() {
     let release_b = sim.guard.acquire(GuardMorph::Open, sim.now);
     assert_eq!(sim.guard.hold_count, 2);
     sim.guard.release(release_a);
-    assert!(sim.guard.on_touch_move());
+    assert!(sim.guard.on_touch_move(true));
     sim.guard.release(release_b);
-    assert!(!sim.guard.on_touch_move());
+    assert!(!sim.guard.on_touch_move(true));
 }
 
 #[test]
@@ -100,9 +98,9 @@ fn release_is_idempotent() {
     sim.guard.release(release_a);
     sim.guard.release(release_a);
     // A double release must not steal B's hold.
-    assert!(sim.guard.on_touch_move());
+    assert!(sim.guard.on_touch_move(true));
     sim.guard.release(release_b);
-    assert!(!sim.guard.on_touch_move());
+    assert!(!sim.guard.on_touch_move(true));
 }
 
 #[test]
@@ -112,13 +110,13 @@ fn defers_teardown_while_a_finger_is_still_down_detaches_on_final_touchend() {
     sim.guard.on_touch_start();
     sim.guard.release(release);
     // Gesture still in flight — its moves must stay swallowed.
-    assert!(sim.guard.on_touch_move());
+    assert!(sim.guard.on_touch_move(true));
     // One finger lifts but another remains — keep guarding.
     sim.guard.on_touch_settled(1);
-    assert!(sim.guard.on_touch_move());
+    assert!(sim.guard.on_touch_move(true));
     // Last finger lifts — guard detaches.
     sim.guard.on_touch_settled(0);
-    assert!(!sim.guard.on_touch_move());
+    assert!(!sim.guard.on_touch_move(true));
 }
 
 #[test]
@@ -128,7 +126,7 @@ fn touchcancel_also_completes_a_deferred_teardown() {
     sim.guard.on_touch_start();
     sim.guard.release(release);
     sim.guard.on_touch_settled(0);
-    assert!(!sim.guard.on_touch_move());
+    assert!(!sim.guard.on_touch_move(true));
 }
 
 #[test]
@@ -137,9 +135,9 @@ fn a_touch_ending_while_still_held_does_not_tear_the_guard_down() {
     let release = sim.guard.acquire(GuardMorph::Open, sim.now);
     sim.guard.on_touch_start();
     sim.guard.on_touch_settled(0);
-    assert!(sim.guard.on_touch_move());
+    assert!(sim.guard.on_touch_move(true));
     sim.guard.release(release);
-    assert!(!sim.guard.on_touch_move());
+    assert!(!sim.guard.on_touch_move(true));
 }
 
 #[test]
@@ -152,7 +150,7 @@ fn a_release_from_before_a_test_reset_cannot_leave_the_guard_attached() {
     let release = sim.guard.acquire(GuardMorph::Open, sim.now);
     sim.guard.release(stale);
     sim.guard.release(release);
-    assert!(!sim.guard.on_touch_move());
+    assert!(!sim.guard.on_touch_move(true));
 }
 
 // ---------------------------------------------------------------------------
@@ -337,7 +335,7 @@ fn a_quiet_wheel_stream_while_still_held_does_not_tear_the_guard_down() {
     sim.wheel(true);
     sim.tick(1100.0);
     assert!(sim.wheel(true));
-    assert!(sim.guard.on_touch_move());
+    assert!(sim.guard.on_touch_move(true));
     sim.guard.release(release);
     sim.tick(1100.0);
     assert!(!sim.wheel(true));

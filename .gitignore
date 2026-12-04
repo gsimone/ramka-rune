@@ -3,3 +3,5 @@ reference/
 .DS_Store
 node_modules/
 .wt/
+.wt-*/
+.gate.log

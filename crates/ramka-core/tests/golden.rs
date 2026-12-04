@@ -1693,7 +1693,8 @@ fn run_guard_scenario(a: &Json) -> Json {
                 guard.release(holds[idx]);
             }
             "touch_start" => guard.on_touch_start(),
-            "touch_move" => touch_move_swallowed = jb(guard.on_touch_move()),
+            // `tools/oracle/fakes.ts` dispatches cancelable touchmoves.
+            "touch_move" => touch_move_swallowed = jb(guard.on_touch_move(true)),
             "touch_settled" => guard.on_touch_settled(obj_num(op, "touches") as u32),
             "wheel" => {
                 wheel_verdict = jstr(

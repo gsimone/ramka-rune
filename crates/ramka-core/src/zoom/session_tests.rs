@@ -171,10 +171,11 @@ fn b12_waiters_flush_only_after_the_final_retarget_lands() {
     // Retarget mid-flight - the waiter must survive the cancel.
     s.controller_mut().set_frame_time(150.0);
     s.zoom_in(2.0, &d);
-    assert!(!s
-        .take_events()
-        .iter()
-        .any(|e| matches!(e, SessionEvent::RunDeferred(_))));
+    assert!(
+        !s.take_events()
+            .iter()
+            .any(|e| matches!(e, SessionEvent::RunDeferred(_)))
+    );
 
     // held[1].onfinish(): the second animation started at 150 ms and runs 300 ms.
     let events = s.on_frame(fc(1, 450.0), &d);
@@ -469,10 +470,11 @@ fn ges_501_waiter_slot_last_wins_and_flushes_once() {
         })
         .collect();
     assert_eq!(flushed, vec![last]);
-    assert!(!s
-        .on_frame(fc(2, 316.0), &d)
-        .iter()
-        .any(|e| matches!(e, SessionEvent::RunDeferred(_))));
+    assert!(
+        !s.on_frame(fc(2, 316.0), &d)
+            .iter()
+            .any(|e| matches!(e, SessionEvent::RunDeferred(_)))
+    );
 }
 
 /// GES-501: cancelZoomAnimation clears the pending waiters *before* cancelling the animation.
@@ -488,9 +490,11 @@ fn ges_501_cancel_zoom_animation_drops_waiters() {
     assert_eq!(s.controller().phase(), PosePhase::Tracking);
     // No onfinish: nothing to flush, ever.
     let events = s.on_frame(fc(1, 400.0), &d);
-    assert!(!events
-        .iter()
-        .any(|e| matches!(e, SessionEvent::RunDeferred(_))));
+    assert!(
+        !events
+            .iter()
+            .any(|e| matches!(e, SessionEvent::RunDeferred(_)))
+    );
 }
 
 /// GES-501: catchSettle freezes a settle at the live pose and returns to tracking; a discrete zoom is
@@ -695,10 +699,11 @@ fn ges_507_epsilon_overshoot_snaps_without_a_haptic() {
         .replace_pose(Pose::new(2.005, 0.0, 0.0), None);
     s.take_events();
     s.snap_to_bounds(&d);
-    assert!(!s
-        .take_events()
-        .iter()
-        .any(|e| matches!(e, SessionEvent::Haptic)));
+    assert!(
+        !s.take_events()
+            .iter()
+            .any(|e| matches!(e, SessionEvent::Haptic))
+    );
     assert_eq!(s.controller().phase(), PosePhase::Settling);
 }
 
