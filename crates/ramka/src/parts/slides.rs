@@ -37,7 +37,7 @@ pub struct Slides<'a, S: 'static> {
     pub(crate) gap: f32,
     pub(crate) slide: Option<SlideFn<'a>>,
     pub(crate) overlay: Vec<El>,
-    /// External track-translate channel (ICR B-SLIDES-1); `None` = build-latched channel.
+    /// External track-translate channel; `None` = the binding's `Lives::track` (ICR B-SLIDES-1).
     live_offset: Option<Live<[f32; 2]>>,
     label: Option<String>,
     role_description: Option<String>,
@@ -103,10 +103,10 @@ impl<'a, S: 'static> Slides<'a, S> {
         self.lb.measure(keys::slides());
         self.lb.measure(keys::track());
 
-        let translate = view.slides.track_translate_x as f32;
+        // ICR B-SLIDES-1: the binding's persistent channel (published with `Live::snap` every poll).
         let offset = match self.live_offset {
             Some(live) => live,
-            None => latched_offset([translate, 0.0]),
+            None => self.lb.lives().track().clone(),
         };
         let mut track = rune::row()
             .key(keys::track())
@@ -161,19 +161,6 @@ impl<'a, S: 'static> Slides<'a, S> {
         let _ = cx;
         self.el()
     }
-}
-
-/// A build-latched `Live` offset channel: the binding publishes the exact value at commit, so the element
-/// presents the published pose without a spring, and a persistent channel supplied by I-BIND
-/// (`Slides::live_offset`, `Zoom::live_scale`/`live_offset`, `Item::live_offset`/`live_scale`) is a drop-in
-/// replacement (docs/icr/B-SLIDES.md, ICR B-SLIDES-1).
-pub(crate) fn latched_offset(value: [f32; 2]) -> Live<[f32; 2]> {
-    Live::new(value)
-}
-
-/// A build-latched `Live` scale channel (see [`latched_offset`]).
-pub(crate) fn latched_scale(value: f32) -> Live<f32> {
-    Live::new(value)
 }
 
 #[cfg(test)]

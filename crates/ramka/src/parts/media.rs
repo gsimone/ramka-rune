@@ -114,6 +114,7 @@ impl<'a, S: 'static> Media<'a, S> {
                 index: self.index,
                 image,
                 placeholder: self.placeholder.clone(),
+                radii: [f64::from(self.radius); 4],
             });
             // The morph destination box (`Measurements.items[].media` / `morph_target`).
             self.lb.measure(keys::media(self.index));

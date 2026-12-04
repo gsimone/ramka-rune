@@ -131,12 +131,9 @@ fn activate<S: 'static>(
     how: Activation,
     tx: &mut Tx,
 ) {
-    // ICR: B-TRIGGER-1 — parts have no frozen way to submit an `Action`. `pending_actions` is the shell's
-    // intended queue (state.rs: "Actions queued by handlers … forwarded on the next poll"), so push there.
+    // ICR B-TRIGGER-1: applied at the handler's clock (queued when there is no core).
     let f: &dyn for<'a> Fn(&'a mut S) -> &'a mut crate::state::LightboxState = &**lens;
-    f(s).pending_actions
-        .push(Action::ActivateTrigger { trigger, how });
-    tx.request_poll();
+    f(s).dispatch(Action::ActivateTrigger { trigger, how }, tx);
 }
 
 impl<'a, S: 'static> Trigger<'a, S> {
@@ -217,10 +214,18 @@ impl<'a, S: 'static> Trigger<'a, S> {
         });
         lb.register_trigger_visual(TriggerVisual { id, image, decor });
         lb.measure(key.clone());
-        // ICR: B-TRIGGER-2 — the resolved corner radii and the scroll margin have no published slot, so
-        // `TriggerMeasure.morph_radii` / `.scroll_margin` cannot be fed from here yet. Both are applied to
-        // the element below; the request proposes `Lb::register_trigger_geometry`.
-        let _ = scroll_margin;
+        // ICR B-TRIGGER-2: the trigger root is the morph element (TRG-010), so its radius is the morph radius.
+        let r = f64::from(radius);
+        lb.register_trigger_geometry(crate::ctx::TriggerGeometry {
+            id,
+            radii: [r; 4],
+            scroll_margin: ramka_core::Insets {
+                top: f64::from(scroll_margin[0]),
+                right: f64::from(scroll_margin[1]),
+                bottom: f64::from(scroll_margin[2]),
+                left: f64::from(scroll_margin[3]),
+            },
+        });
 
         // ---- the button (TRG-001, UI-302) ----
         let mut e = rune::el()
@@ -230,7 +235,7 @@ impl<'a, S: 'static> Trigger<'a, S> {
             .expanded(view.expanded)
             .focusable(true)
             // Core runs the hide transition (TRG-020…022): paint its value, add no Rune curve.
-            .opacity(view.opacity as f32)
+            .live_opacity(&lb.lives().trigger_opacity(id))
             .opacity_motion(rune::Anim::INSTANT)
             .transition(Transition::none());
         if view.popup_open {
@@ -438,6 +443,8 @@ mod tests {
 
         rt.update(|s, _| {
             s.lb.fallback_view.triggers[0].opacity = 0.4;
+            let v = s.lb.fallback_view.clone();
+            s.lb.lives.publish(&v);
         });
         rt.frame(0.0);
         let (_, opacity) = rt.presented(KEY).expect("mounted");
@@ -448,6 +455,8 @@ mod tests {
 
         rt.update(|s, _| {
             s.lb.fallback_view.triggers[0].opacity = 0.0;
+            let v = s.lb.fallback_view.clone();
+            s.lb.lives.publish(&v);
         });
         rt.frame(0.0);
         let (_, opacity) = rt.presented(KEY).expect("still laid out");

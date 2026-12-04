@@ -1,48 +1,107 @@
 //! `LightboxState`: the app-owned state (one per lightbox) that owns the core and the Live channels.
 //!
-//! W0 wrote the shell (`new`, `view`, `for_test`, `is_mounted`, pass registry storage); ownership passes to
-//! **I-BIND**, which implements `poll` (input-before-rAF rule, PLAN §3.2), Live publishing (`Live::snap`),
-//! pass-registry sync, effects (`tx.focus` / `tx.scroll_to_instant` / haptics), the event queue and the
-//! environment, and may add private fields.
+//! W0 wrote the shell (`new`, `view`, `for_test`, `is_mounted`, pass registry storage); **I-BIND** implements
+//! `poll` (input-before-rAF rule, PLAN §3.2 + ICR W0-SPIKES-1), Live publishing (`Live::snap`), pass-registry
+//! sync into `Measurements`, effects (`tx.focus` / `tx.scroll_to_instant`; haptics follow desktop Chrome =
+//! none, docs/DECISIONS.md), the event queue and the environment.
 //!
 //! Time: `poll` receives the Rune frame clock in **seconds** (`AppSpec::poll`'s `now`); core gets
-//! `now_ms = now_s * 1000.0`.
+//! `now_ms = now_s * 1000.0`. Handlers use `tx.clock()` (the same clock, SPIKES S3) and map
+//! `tx.input_time()` through [`InputClock`].
+//!
+//! # Frame model
+//!
+//! - Every `poll` round first syncs the last published build pass (items, triggers, environment,
+//!   `Measurements`) and applies actions queued without a `Tx` (handle calls, part tests).
+//! - The core `frame(now)` runs **once per clock value**. When input is waiting in the first poll round it is
+//!   deferred to the follow-up round (`deferred_at` guard), so input handlers run before the rAF work, as in
+//!   Chromium (SPIKES S3).
+//! - Input handlers (`drag`, `wheel`, `magnify`, `key_preview`, `key`, `on_app_key`, `dispatch`,
+//!   `push_input`) feed the core synchronously with the event time, execute the resulting effects with their
+//!   `Tx` and publish the Live channels. They are not `live_only`, so Rune re-runs the view and polls again.
+//! - `poll` returns true when the view must rebuild: the published `ViewState` changed outside the Live
+//!   channels, or a morph flight is running (its radius is committed per frame, SPIKES S5).
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+use std::time::Duration;
 
-use ramka_core::{Action, LightboxConfig, LightboxCore, LightboxEvent, ViewState};
+use ramka_core::{
+    Action, Effect, Environment, FocusTarget, ImageState, Input, ItemMeasure, ItemSpec, Key,
+    LightboxConfig, LightboxCore, LightboxEvent, Measurements, Point, PointerKind, Rect, Size,
+    SlideBox, SlidesMeasure, StripMeasure, ThumbBox, TriggerMeasure, TriggerSpec, ViewState,
+};
+use rune::{Drag, KeyEvent, MagnifyEvent, Phase, Tx, WheelEvent};
 
+use crate::clock::InputClock;
 use crate::ctx::PassRegistry;
 use crate::handle::Handle;
+use crate::input::InputAdapter;
+use crate::keys;
+use crate::live::Lives;
 
 pub struct LightboxState {
     pub(crate) cfg: LightboxConfig,
-    /// `None` in `for_test` and until I-BIND constructs the core (lazily on first `poll` or in `new`).
+    /// `None` only in `for_test`.
     pub(crate) core: Option<LightboxCore>,
-    /// View used when there is no core (tests / before the first poll).
+    /// View used when there is no core (tests).
     pub(crate) fallback_view: ViewState,
     /// Registry being filled by the current build pass.
     pub(crate) pass: RefCell<PassRegistry>,
     /// Last finished build pass.
     pub(crate) published: RefCell<PassRegistry>,
-    /// Actions queued by handlers that ran without a core (forwarded on the next poll).
-    #[allow(dead_code)] // I-BIND
+    /// Actions queued by handlers that ran without a core, or by the imperative handle; drained (applied) at
+    /// the start of every `poll` round (ICR B-CHROME-2).
     pub(crate) pending_actions: Vec<Action>,
     pub(crate) events: Vec<LightboxEvent>,
+    /// Live channels (ICR B-OVERLAY-1, B-SLIDES-1, B-THUMBS-1, B-TRIGGER-3).
+    pub(crate) lives: Lives,
+    /// Page scroll `(offset, max)` mirrored from the page viewport's `on_scroll_offset` (ICR W0-SPIKES-3).
+    pub(crate) page_scroll: Rc<Cell<([f32; 2], [f32; 2])>>,
+    clock: InputClock,
+    adapter: InputAdapter,
+    /// Clock (s) of the poll round that deferred the core frame (ICR W0-SPIKES-1).
+    deferred_at: Option<f64>,
+    /// Clock (s) of the last core frame (the frame runs once per clock value).
+    framed_at: Option<f64>,
+    /// Lightbox time (ms) of the last poll.
+    now_ms: f64,
+    sent_items: Option<Vec<ItemSpec>>,
+    sent_triggers: Option<Vec<TriggerSpec>>,
+    sent_env: Option<Environment>,
+    sent_measurements: Option<Measurements>,
+    /// The view with every Live-published field neutralised, as last returned to Rune.
+    built: Option<ViewState>,
 }
 
 impl LightboxState {
     /// A closed lightbox with `cfg`. Cheap; does not touch Rune.
     pub fn new(cfg: LightboxConfig) -> Self {
-        LightboxState {
+        let core = LightboxCore::new(cfg.clone());
+        let mut s = LightboxState {
             cfg,
-            core: None,
+            core: Some(core),
             fallback_view: ViewState::default(),
             pass: RefCell::new(PassRegistry::default()),
             published: RefCell::new(PassRegistry::default()),
             pending_actions: Vec::new(),
             events: Vec::new(),
-        }
+            lives: Lives::new(),
+            page_scroll: Rc::new(Cell::new(([0.0, 0.0], [0.0, 0.0]))),
+            clock: InputClock::default(),
+            adapter: InputAdapter::new(),
+            deferred_at: None,
+            framed_at: None,
+            now_ms: 0.0,
+            sent_items: None,
+            sent_triggers: None,
+            sent_env: None,
+            sent_measurements: None,
+            built: None,
+        };
+        let view = s.view().clone();
+        s.lives.publish(&view);
+        s
     }
 
     pub fn config(&self) -> &LightboxConfig {
@@ -50,17 +109,47 @@ impl LightboxState {
     }
 
     pub fn set_config(&mut self, cfg: LightboxConfig) {
+        if let Some(core) = self.core.as_mut() {
+            core.set_config(cfg.clone(), self.now_ms);
+        }
         self.cfg = cfg;
     }
 
-    /// Forward from `AppSpec::poll` (`now_s` = frame clock seconds). True only when something the view
-    /// structure reads changed. **I-BIND implements**; until then a core-less state is inert.
-    pub fn poll(&mut self, now_s: f64, tx: &mut rune::Tx) -> bool {
-        let _ = (now_s, tx);
+    /// Forward from `AppSpec::poll` (`now_s` = frame clock seconds). True when the view must rebuild.
+    pub fn poll(&mut self, now_s: f64, tx: &mut Tx) -> bool {
+        let now = now_s * 1000.0;
+        self.now_ms = now;
+        self.clock.anchor(now);
         if self.core.is_none() {
             return false;
         }
-        todo!("I-BIND")
+        self.sync(now);
+        let actions = std::mem::take(&mut self.pending_actions);
+        if !actions.is_empty() {
+            tx.wake_after(Duration::ZERO);
+        }
+        if let Some(core) = self.core.as_mut() {
+            for a in actions {
+                core.action(a, now);
+            }
+        }
+        // Input-before-rAF (PLAN §3.2, SPIKES S3): defer the frame to the follow-up round once per clock.
+        let defer = tx.input_waiting() && self.deferred_at != Some(now_s);
+        if defer {
+            self.deferred_at = Some(now_s);
+            tx.request_poll();
+        } else if self.framed_at != Some(now_s) {
+            self.framed_at = Some(now_s);
+            let out = self.core.as_mut().map(|c| c.frame(now)).unwrap_or_default();
+            if out.animating {
+                tx.wake_after(Duration::ZERO);
+            }
+            if let Some(due) = out.deadline {
+                tx.wake_at(due / 1000.0);
+            }
+        }
+        self.flush(tx);
+        self.rebuild_needed()
     }
 
     /// The last published view state.
@@ -90,6 +179,8 @@ impl LightboxState {
     #[doc(hidden)]
     pub fn for_test(view: ViewState) -> Self {
         let mut s = LightboxState::new(LightboxConfig::default());
+        s.core = None;
+        s.lives.publish(&view);
         s.fallback_view = view;
         s
     }
@@ -99,6 +190,459 @@ impl LightboxState {
     pub fn published_pass(&self) -> std::cell::Ref<'_, PassRegistry> {
         self.published.borrow()
     }
+
+    /// The core hit test at a window point (harness/tests).
+    #[doc(hidden)]
+    pub fn hit_target(&self, p: Point) -> ramka_core::HitTarget {
+        self.core
+            .as_ref()
+            .map(|c| c.hit_target(p))
+            .unwrap_or_default()
+    }
+
+    /// The `Measurements` the last poll sent to core (harness/tests).
+    #[doc(hidden)]
+    pub fn measurements(&self) -> Option<&Measurements> {
+        self.sent_measurements.as_ref()
+    }
+
+    // ── semantic activations and raw input (ICR B-CHROME-2 / B-TRIGGER-1, B-OVERLAY-3, B-THUMBS-2) ─────
+
+    /// Apply a part's semantic activation at the handler's clock and run its effects, or queue it when there is
+    /// no core (part tests).
+    pub fn dispatch(&mut self, action: Action, tx: &mut Tx) {
+        let now = tx.clock() * 1000.0;
+        match self.core.as_mut() {
+            Some(core) => {
+                core.action(action, now);
+                self.flush(tx);
+                tx.wake_after(Duration::ZERO);
+            }
+            None => self.pending_actions.push(action),
+        }
+    }
+
+    /// Queue an action without a `Tx` (the imperative handle): applied at the start of the next `poll` round
+    /// (a handler calling the handle is non-live, so that round runs in the same frame at the same clock).
+    pub(crate) fn apply(&mut self, action: Action) {
+        self.pending_actions.push(action);
+    }
+
+    /// Forward one DOM-shaped input now (ICR B-THUMBS-2). Returns the core's consumption flags.
+    pub fn push_input(&mut self, ev: Input, tx: &mut Tx) -> ramka_core::Consumed {
+        let now = tx.clock() * 1000.0;
+        let Some(core) = self.core.as_mut() else {
+            return ramka_core::Consumed::default();
+        };
+        let c = core.input(ev, now);
+        self.flush(tx);
+        tx.wake_after(Duration::ZERO);
+        c
+    }
+
+    fn input_all(&mut self, inputs: Vec<Input>, tx: &mut Tx) -> ramka_core::Consumed {
+        let now = tx.clock() * 1000.0;
+        let mut out = ramka_core::Consumed::default();
+        let Some(core) = self.core.as_mut() else {
+            return out;
+        };
+        for ev in inputs {
+            let c = core.input(ev, now);
+            out.prevent_default |= c.prevent_default;
+            out.stop_propagation |= c.stop_propagation;
+        }
+        self.flush(tx);
+        // An input may start an animation after this clock's frame already ran: ask for the next frame.
+        tx.wake_after(Duration::ZERO);
+        out
+    }
+
+    fn hit_fn(&self) -> impl Fn(Point) -> ramka_core::HitTarget + '_ {
+        move |p| self.hit_target(p)
+    }
+
+    /// Window origin of the Content element (wheel/magnify points are element-local).
+    fn content_origin(&self) -> [f32; 2] {
+        self.sent_measurements
+            .as_ref()
+            .and_then(|m| m.content)
+            .map_or([0.0, 0.0], |r| [r.left as f32, r.top as f32])
+    }
+
+    /// Content's `on_drag` (PLAN §3.4): pointer (+ touch) inputs.
+    pub fn drag(&mut self, d: &mut Drag, tx: &mut Tx) {
+        if self.core.is_none() {
+            return;
+        }
+        // SPIKES S1: `tx.hovered()` is None exactly for touch; the adapter latches the kind on Down.
+        let kind = if d.phase == Phase::Down
+            && tx.hovered().is_none()
+            && !tx.is_hovered(keys::content())
+        {
+            PointerKind::Touch
+        } else {
+            PointerKind::Mouse
+        };
+        let t = self.clock.map(tx.input_time(), tx.clock() * 1000.0);
+        let mut adapter = std::mem::take(&mut self.adapter);
+        let inputs = adapter.on_drag(d, kind, t, &self.hit_fn());
+        self.adapter = adapter;
+        self.input_all(inputs, tx);
+    }
+
+    /// Content's `on_wheel`.
+    pub fn wheel(&mut self, e: WheelEvent, tx: &mut Tx) -> bool {
+        if self.core.is_none() {
+            return false;
+        }
+        let t = self.clock.map(tx.input_time(), tx.clock() * 1000.0);
+        let origin = self.content_origin();
+        let mut adapter = std::mem::take(&mut self.adapter);
+        let inputs = adapter.on_wheel(&e, origin, t, &self.hit_fn());
+        self.adapter = adapter;
+        self.input_all(inputs, tx);
+        // Content is the scroll containment boundary (UI-405): the wheel never reaches the page.
+        self.view().mounted
+    }
+
+    /// Content's `on_magnify`.
+    pub fn magnify(&mut self, e: MagnifyEvent, tx: &mut Tx) -> bool {
+        if self.core.is_none() {
+            return false;
+        }
+        let t = self.clock.map(tx.input_time(), tx.clock() * 1000.0);
+        let origin = self.content_origin();
+        let mut adapter = std::mem::take(&mut self.adapter);
+        let inputs = adapter.on_magnify(&e, origin, t, &self.hit_fn());
+        self.adapter = adapter;
+        self.input_all(inputs, tx);
+        // Declining would stop the rest of the pinch (SPIKES S2).
+        self.view().mounted
+    }
+
+    fn key_input(&mut self, e: &KeyEvent, down: bool, tx: &mut Tx) -> bool {
+        if self.core.is_none() {
+            return false;
+        }
+        let focus = keys::focus_target_of(tx.focused());
+        let t = self.clock.map(tx.input_time(), tx.clock() * 1000.0);
+        let mut ev = match self.adapter.on_key(e, down, focus, false, t) {
+            Some(ev) => ev,
+            None => return false,
+        };
+        ev.repeat = tx.key_repeat();
+        let input = if down {
+            Input::KeyDown(ev)
+        } else {
+            Input::KeyUp(ev)
+        };
+        let c = self.input_all(vec![input], tx);
+        c.prevent_default
+    }
+
+    /// Layer's `on_key_preview` (capture phase): every key goes to the core's Content keyboard path first
+    /// (UI-100…112). Returns true when the core handled it (`preventDefault`), which also stops Rune's modal
+    /// dismiss for an Escape the core consumed.
+    pub fn key_preview(&mut self, e: &KeyEvent, tx: &mut Tx) -> bool {
+        self.key_input(e, true, tx)
+    }
+
+    /// Layer's `on_key` (bubble phase): keys the preview path already offered are not re-sent.
+    pub fn key(&mut self, e: &KeyEvent, tx: &mut Tx) -> bool {
+        let _ = (e, tx);
+        false
+    }
+
+    /// `AppSpec::on_key` forwarding (ICR W0-SPIKES-2): physical Control (`Key::Modifier`) → `KeyDown/KeyUp
+    /// (Control)` (GES-630). Requires `App::modifier_keys()`.
+    pub fn on_app_key(&mut self, e: &KeyEvent, tx: &mut Tx) -> bool {
+        if let rune::Key::Modifier { modifier, pressed } = &e.key
+            && matches!(
+                modifier,
+                rune::Modifier::ControlLeft | rune::Modifier::ControlRight
+            )
+        {
+            let t = self.clock.map(tx.input_time(), tx.clock() * 1000.0);
+            let ev = ramka_core::KeyInput {
+                key: Key::Control,
+                shift: e.mods.shift,
+                ctrl: *pressed,
+                meta: e.mods.logo,
+                alt: e.mods.alt,
+                repeat: false,
+                t,
+                focus: keys::focus_target_of(tx.focused()),
+                focus_in_stage: false,
+                handled: false,
+            };
+            let input = if *pressed {
+                Input::KeyDown(ev)
+            } else {
+                Input::KeyUp(ev)
+            };
+            self.input_all(vec![input], tx);
+        }
+        false
+    }
+
+    /// The page's `on_wheel` guard (ICR B-OVERLAY-4): swallow page wheels while the overlay is mounted but not
+    /// yet revealed (the modal, which swallows them afterwards, is attached at reveal).
+    pub fn page_wheel_guard(&self) -> bool {
+        let v = self.view();
+        v.mounted && !v.open
+    }
+
+    // ── poll internals ──────────────────────────────────────────────────────────────────────────────
+
+    /// Registry, environment and measurements of the last published pass → core.
+    fn sync(&mut self, now: f64) {
+        let pass = self.published.borrow().clone();
+        let m = self.assemble(&pass);
+        let Some(core) = self.core.as_mut() else {
+            return;
+        };
+        let env = crate::env::environment(&pass.env);
+        if self.sent_env != Some(env) {
+            core.set_environment(env);
+            self.sent_env = Some(env);
+        }
+        if self.sent_items.as_ref() != Some(&pass.items) {
+            core.set_items(&pass.items);
+            self.sent_items = Some(pass.items.clone());
+        }
+        if self.sent_triggers.as_ref() != Some(&pass.triggers) {
+            core.set_triggers(&pass.triggers);
+            self.sent_triggers = Some(pass.triggers.clone());
+        }
+        if self.sent_measurements.as_ref() != Some(&m) {
+            core.measure(m.clone(), now);
+            self.sent_measurements = Some(m);
+        }
+    }
+
+    /// `Measurements` from the pass layouts (`cx.layout`: unscrolled, untransformed, SPIKES S6) and the page
+    /// scroll mirror (S11).
+    fn assemble(&self, pass: &PassRegistry) -> Measurements {
+        let layout = |key: &str| -> Option<Rect> {
+            pass.layouts
+                .iter()
+                .find(|(k, _)| k == key)
+                .and_then(|(_, r)| *r)
+                .map(Rect::from_xywh)
+        };
+        let (offset, max) = self.page_scroll.get();
+        let page_scroll = Point::new(f64::from(offset[0]), f64::from(offset[1]));
+        let content = layout(keys::content());
+        let viewport = layout(keys::page())
+            .or(content)
+            .map(|r| r.size())
+            .unwrap_or_default();
+
+        let slides_rect = layout(keys::slides());
+        let slides = slides_rect.map(|port| {
+            let track = layout(keys::track()).unwrap_or(port);
+            let mut boxes: Vec<SlideBox> = pass
+                .measure_keys
+                .iter()
+                .filter_map(|k| {
+                    let i = k.strip_prefix("ramka/slide-")?.parse::<usize>().ok()?;
+                    let r = layout(k)?;
+                    Some(SlideBox {
+                        index: i,
+                        left: r.left - track.left,
+                        width: r.width,
+                    })
+                })
+                .collect();
+            boxes.sort_by_key(|b| b.index);
+            SlidesMeasure {
+                client_width: port.width,
+                client_height: port.height,
+                scroll_width: track.width.max(port.width),
+                slides: boxes,
+            }
+        });
+
+        let mut items: Vec<ItemMeasure> = Vec::new();
+        for spec in &pass.items {
+            let i = spec.index;
+            if layout(&keys::item(i)).is_none() {
+                continue;
+            }
+            let visual = pass.item_visuals.iter().find(|v| v.index == i);
+            let media = layout(&keys::media(i));
+            let (image_natural, image) = image_facts(visual.and_then(|v| v.image.as_ref()));
+            items.push(ItemMeasure {
+                index: i,
+                zoom_host: layout(&keys::zoom_host(i)),
+                media,
+                image_natural,
+                image,
+                morph_target: media,
+                morph_radii: visual.map_or([0.0; 4], |v| v.radii),
+            });
+        }
+
+        let triggers = pass
+            .triggers
+            .iter()
+            .map(|spec| {
+                let r = layout(&keys::trigger(spec.id));
+                let visual = pass.trigger_visuals.iter().find(|v| v.id == spec.id);
+                let geometry = pass.trigger_geometry.iter().find(|g| g.id == spec.id);
+                let (image_natural, image) = image_facts(visual.and_then(|v| v.image.as_ref()));
+                TriggerMeasure {
+                    id: spec.id,
+                    attached: r.is_some(),
+                    // The tiles live in the page scroll viewport: rendered = layout − scroll.
+                    morph_rect: r.map(|r| {
+                        Rect::new(
+                            r.left - page_scroll.x,
+                            r.top - page_scroll.y,
+                            r.width,
+                            r.height,
+                        )
+                    }),
+                    morph_size: r.map(|r| r.size()),
+                    morph_radii: geometry.map_or([0.0; 4], |g| g.radii),
+                    scroll_margin: geometry.map(|g| g.scroll_margin).unwrap_or_default(),
+                    image_natural,
+                    image,
+                }
+            })
+            .collect();
+
+        let strip_rect = layout(keys::strip_root());
+        let strip = strip_rect.map(|root| {
+            let track = layout(keys::strip_track()).unwrap_or(root);
+            let mut thumbs: Vec<ThumbBox> = pass
+                .thumbs
+                .iter()
+                .filter_map(|&i| {
+                    let r = layout(&keys::thumb(i))?;
+                    Some(ThumbBox {
+                        index: i,
+                        left: r.left - track.left,
+                        width: r.width,
+                    })
+                })
+                .collect();
+            thumbs.sort_by_key(|t| t.index);
+            StripMeasure {
+                root_client_width: root.width,
+                thumbs,
+            }
+        });
+
+        let controls = pass
+            .controls
+            .iter()
+            .filter_map(|&c| layout(&keys::control(c)).map(|r| (c, r)))
+            .collect();
+
+        Measurements {
+            viewport,
+            page_scroll,
+            page_scroll_max: Point::new(f64::from(max[0]), f64::from(max[1])),
+            page_scroll_padding: pass.page_scroll_padding,
+            content,
+            stage: if pass.has_stage {
+                layout(keys::stage())
+            } else {
+                None
+            },
+            slides,
+            items,
+            triggers,
+            strip,
+            controls,
+            slides_rect,
+            strip_rect,
+        }
+    }
+
+    /// Run the core's effects with `tx`, collect its events, publish the Live channels.
+    fn flush(&mut self, tx: &mut Tx) {
+        let Some(core) = self.core.as_mut() else {
+            return;
+        };
+        let effects = core.take_effects();
+        let events = core.take_events();
+        let view = core.view().clone();
+        self.events.extend(events);
+        for effect in effects {
+            match effect {
+                Effect::ScrollPageTo { x, y } => {
+                    tx.scroll_to_instant(keys::page(), x as f32, y as f32);
+                }
+                Effect::Focus { target, visible } => {
+                    let ring = visible.unwrap_or_else(|| tx.focus_visible());
+                    match keys::focus_key(target) {
+                        Some(key) => tx.focus(key, ring),
+                        None if target == FocusTarget::None => tx.blur(),
+                        None => {}
+                    }
+                }
+                // Desktop Chrome parity: no haptics (docs/DECISIONS.md, Q3).
+                Effect::Haptic(_) => {}
+            }
+        }
+        self.lives.publish(&view);
+    }
+
+    /// True when the view must re-run: the published view changed outside the Live channels, or a flight is
+    /// on screen (its corner radius is a per-frame commit, SPIKES S5).
+    fn rebuild_needed(&mut self) -> bool {
+        let view = self.view();
+        let flight = view.morph.flight.is_some();
+        let masked = mask_live(view);
+        let changed = self.built.as_ref() != Some(&masked);
+        if changed {
+            self.built = Some(masked);
+        }
+        changed || flight
+    }
+}
+
+/// `(natural size, decode state)` of a registered image.
+fn image_facts(image: Option<&(rune::Pixels, Size)>) -> (Option<Size>, ImageState) {
+    match image {
+        Some((pixels, size)) => {
+            let (w, h) = pixels.size();
+            let state = if w > 0 && h > 0 {
+                ImageState::Decoded
+            } else {
+                ImageState::Pending
+            };
+            (Some(*size), state)
+        }
+        None => (None, ImageState::Pending),
+    }
+}
+
+/// The view with every field the Live channels carry set to a constant, so comparing two masked views tells
+/// whether the element structure / static styling changed.
+fn mask_live(view: &ViewState) -> ViewState {
+    let mut v = view.clone();
+    v.slides.track_translate_x = 0.0;
+    v.slides.inline_position = 0.0;
+    v.strip.track_x = 0.0;
+    v.morph.layer_opacity = 1.0;
+    v.morph.flight = None;
+    v.skin.content_opacity = 0.0;
+    v.skin.backdrop_opacity = 0.0;
+    for item in &mut v.items {
+        if let Some(z) = item.zoom.as_mut() {
+            z.visual = ramka_core::Pose::IDENTITY;
+        }
+        if let Some(p) = item.pull.as_mut() {
+            *p = ramka_core::PullTransformView::default();
+        }
+    }
+    for t in &mut v.triggers {
+        t.opacity = 1.0;
+    }
+    v
 }
 
 #[cfg(test)]
@@ -109,7 +653,10 @@ mod tests {
     fn shell_defaults_closed() {
         let s = LightboxState::new(LightboxConfig::default());
         assert!(!s.is_mounted());
-        assert_eq!(s.view(), &ViewState::default());
+        assert_eq!(
+            s.view(),
+            &LightboxCore::new(LightboxConfig::default()).view().clone()
+        );
     }
 
     #[test]
@@ -123,5 +670,135 @@ mod tests {
         let s = LightboxState::for_test(v.clone());
         assert!(s.is_mounted());
         assert_eq!(s.view(), &v);
+    }
+
+    mod bind {
+        use ramka_core::{ItemId, LightboxConfig, TriggerId};
+        use rune::{Cx, El, Env, Runtime, ScrollSpec, col, el};
+
+        use crate::parts::{content, item, layer, media, slide, slides, trigger, zoom};
+        use crate::{Lb, LightboxState, keys};
+
+        pub struct App {
+            pub lb: LightboxState,
+        }
+
+        fn view(s: &App, cx: &mut Cx<App>) -> El {
+            let lb = Lb::begin(&s.lb, |s: &mut App| &mut s.lb, cx);
+            let tile = trigger(&lb, TriggerId(0), ItemId::new("a"))
+                .radius(8.0)
+                .label("open")
+                .child(el().size(200.0, 150.0))
+                .build(cx);
+            let page = col()
+                .key(keys::page())
+                .w_full()
+                .grow(1.0)
+                .min_h(0.0)
+                .scroll(ScrollSpec {
+                    stick_bottom: false,
+                })
+                .on_scroll_offset(lb.page_scroll_watch())
+                .child(el().pt(100.0).pl(100.0).child(tile));
+            let mut root = col().key("root").w_full().h_full().child(page);
+            if s.lb.is_mounted() {
+                let lbr = &lb;
+                let track = slides(lbr)
+                    .gap(20.0)
+                    .slide(move |i, _| {
+                        slide(lbr, i)
+                            .width(800.0)
+                            .child(
+                                item(lbr, i)
+                                    .id(ItemId::new(["a", "b"][i]))
+                                    .child(
+                                        zoom(lbr, i)
+                                            .child(
+                                                media(lbr, i).size(400.0, 300.0).radius(4.0).el(),
+                                            )
+                                            .el(),
+                                    )
+                                    .el(),
+                            )
+                            .el()
+                    })
+                    .build(cx);
+                let c = content(&lb).label("Viewer").child(track).build(cx);
+                root = root.child(layer(&lb).child(c).build(cx));
+            }
+            lb.finish();
+            root
+        }
+
+        pub fn rt() -> Runtime<App> {
+            let mut cfg = LightboxConfig::default();
+            cfg.root.item_ids = Some(vec![ItemId::new("a"), ItemId::new("b")]);
+            let mut rt = Runtime::new(
+                App {
+                    lb: LightboxState::new(cfg),
+                },
+                view,
+                (800.0, 600.0),
+                Env::new(false, 1.0),
+            );
+            rt.poll = Some(|s, now, tx| s.lb.poll(now, tx));
+            rt.check_live_only(false);
+            rt.frame(0.0);
+            rt.frame(0.0);
+            rt
+        }
+
+        pub fn run(rt: &mut Runtime<App>, secs: f64) {
+            for _ in 0..(secs * 120.0).round() as usize {
+                rt.frame(1.0 / 120.0);
+            }
+        }
+
+        #[test]
+        fn trigger_click_opens_measures_and_handle_closes() {
+            let mut rt = rt();
+            let m = rt.state.lb.measurements().expect("measured").clone();
+            let t = m.triggers[0];
+            assert!(t.attached);
+            assert_eq!(
+                t.morph_rect.unwrap().to_xywh(),
+                [100.0, 100.0, 200.0, 150.0]
+            );
+            assert_eq!(t.morph_radii, [8.0; 4]);
+            assert_eq!(m.viewport.width, 800.0);
+            rt.pointer_down(200.0, 175.0);
+            rt.pointer_up(200.0, 175.0);
+            run(&mut rt, 1.5);
+            let v = rt.state.lb.view();
+            assert!(v.mounted && v.open, "{v:?}");
+            assert!(v.morph.flight.is_none());
+            let m = rt.state.lb.measurements().unwrap();
+            assert!(m.slides.is_some() && m.content.is_some());
+            let media = m.items.iter().find(|i| i.index == 0).unwrap();
+            assert_eq!(media.morph_radii, [4.0; 4]);
+            // Fit 400×300 into 800×600: the media box fills the slide.
+            assert_eq!(media.media.unwrap().to_xywh(), [0.0, 0.0, 800.0, 600.0]);
+            assert_eq!(rt.presented_focus_key(), Some(keys::content()));
+            let ev = rt.state.lb.take_events();
+            assert!(
+                ev.contains(&ramka_core::LightboxEvent::OpenChange(true)),
+                "{ev:?}"
+            );
+            rt.update(|s, _| s.lb.handle().close());
+            run(&mut rt, 1.5);
+            assert!(!rt.state.lb.is_mounted());
+            assert!(rt.find(keys::layer()).is_none());
+        }
+    }
+
+    #[test]
+    fn mask_ignores_live_channels_only() {
+        let mut a = ViewState::default();
+        let mut b = a.clone();
+        b.slides.track_translate_x = -300.0;
+        b.skin.content_opacity = 0.4;
+        assert_eq!(mask_live(&a), mask_live(&b));
+        a.active_index = 1;
+        assert_ne!(mask_live(&a), mask_live(&b));
     }
 }

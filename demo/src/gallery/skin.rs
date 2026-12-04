@@ -481,7 +481,8 @@ impl Skin {
         } else {
             (0.0, None)
         };
-        self.strip.set_target(strip_target, strip_spec.as_ref(), now);
+        self.strip
+            .set_target(strip_target, strip_spec.as_ref(), now);
 
         // UI-624: inactive snug neighbours dim with pull; the transition only serves the snap-back, so
         // pulling/dismissing declares none.
@@ -837,12 +838,18 @@ mod tests {
         assert_eq!(skin.top_chrome(true).opacity, 1.0);
 
         poll(&mut skin, 400.0, &view);
-        assert!(approx(skin.top_chrome(true).opacity, 1.0 - 0.802_402_424_043_193_5));
+        assert!(approx(
+            skin.top_chrome(true).opacity,
+            1.0 - 0.802_402_424_043_193_5
+        ));
         assert!(
             skin.top_chrome(true).visible,
             "interactive/tabbable through the 200 ms fade"
         );
-        assert!(approx(skin.bottom_chrome().opacity, 1.0 - 0.802_402_424_043_193_5));
+        assert!(approx(
+            skin.bottom_chrome().opacity,
+            1.0 - 0.802_402_424_043_193_5
+        ));
 
         poll(&mut skin, 500.0, &view);
         assert_eq!(skin.top_chrome(true).opacity, 0.0);
@@ -918,8 +925,14 @@ mod tests {
         view.content.zoomed = true;
         poll(&mut skin, 300.0, &view);
         poll(&mut skin, 400.0, &view);
-        assert!(approx(skin.bottom_chrome().opacity, 1.0 - 0.802_402_424_043_193_5));
-        assert!(approx(skin.top_chrome(false).opacity, 1.0 - 0.802_402_424_043_193_5));
+        assert!(approx(
+            skin.bottom_chrome().opacity,
+            1.0 - 0.802_402_424_043_193_5
+        ));
+        assert!(approx(
+            skin.top_chrome(false).opacity,
+            1.0 - 0.802_402_424_043_193_5
+        ));
         assert_eq!(skin.top_chrome(true), ChromeVisibility::REST);
 
         poll(&mut skin, 500.0, &view);
@@ -946,13 +959,20 @@ mod tests {
         assert!(approx(dim.opacity, 0.49));
         assert!(approx(dim.filter_opacity, 0.4));
         assert!(approx(dim.blur, 3.6));
-        assert_eq!(skin.item_dim(true), ItemDim::REST, "the active item opts out");
+        assert_eq!(
+            skin.item_dim(true),
+            ItemDim::REST,
+            "the active item opts out"
+        );
 
         // Zoom progress is live in the filter and never transitioned (AT-H12: fully transparent, 6 px).
         view.content.zoom_progress = Some(1.0);
         poll(&mut skin, 300.0, &view);
         let dim = skin.neighbour_dim();
-        assert!(approx(dim.opacity, 0.49), "the filter does not touch opacity");
+        assert!(
+            approx(dim.opacity, 0.49),
+            "the filter does not touch opacity"
+        );
         assert_eq!(dim.filter_opacity, 0.0);
         assert_eq!(dim.blur, 6.0);
 
@@ -963,7 +983,10 @@ mod tests {
         view.content.pull_snap = Some((300.0, Easing::Bezier(EASE_OUT)));
         poll(&mut skin, 300.0, &view);
         poll(&mut skin, 450.0, &view);
-        assert!(approx(skin.neighbour_dim().opacity, 0.918_014_893_502_346_7));
+        assert!(approx(
+            skin.neighbour_dim().opacity,
+            0.918_014_893_502_346_7
+        ));
         poll(&mut skin, 600.0, &view);
         assert_eq!(skin.neighbour_dim().opacity, 1.0);
     }
@@ -982,7 +1005,10 @@ mod tests {
         poll(&mut skin, 300.0, &view);
 
         poll(&mut skin, 550.0, &view);
-        assert!(approx(skin.neighbour_dim().opacity, lerp(0.49, 1.0, 0.971_779_253_910_634_7)));
+        assert!(approx(
+            skin.neighbour_dim().opacity,
+            lerp(0.49, 1.0, 0.971_779_253_910_634_7)
+        ));
         poll(&mut skin, 800.0, &view);
         assert_eq!(skin.neighbour_dim().opacity, 1.0);
     }
@@ -1062,7 +1088,10 @@ mod tests {
         let bleed = Prefs {
             slides_layout: SlidesLayout::Bleed,
         };
-        assert_eq!(Skin::new(&home, &bleed).slides_layout(), SlidesLayout::Bleed);
+        assert_eq!(
+            Skin::new(&home, &bleed).slides_layout(),
+            SlidesLayout::Bleed
+        );
 
         assert_eq!(SlidesLayout::parse("snug"), Some(SlidesLayout::Snug));
         assert_eq!(SlidesLayout::parse("bleed"), Some(SlidesLayout::Bleed));
@@ -1084,10 +1113,7 @@ mod tests {
         write_layout_to(&mut store, SlidesLayout::Bleed);
         assert_eq!(read_layout_from(&store), Some(SlidesLayout::Bleed));
         // The key is the reference's spelling, the value its `snug|bleed`.
-        assert_eq!(
-            store.get::<String>(LAYOUT_KEY).as_deref(),
-            Some("bleed")
-        );
+        assert_eq!(store.get::<String>(LAYOUT_KEY).as_deref(), Some("bleed"));
         // A fresh open reads the file back.
         assert_eq!(
             read_layout_from(&rune::prefs::Prefs::at(&path)),

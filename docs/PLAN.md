@@ -1125,6 +1125,31 @@ D-VIEWER-3 → D-FIXTURES.
   `media::{item_distance, item_visible}` with `LightboxConfig.preload`; skin per §4.10 (`data-open` = `open`,
   insertion = `mounted` flipping on, `transition: none` while pulling, snap vars override the backdrop spec).
 
+### 9.10 I-BIND (integrator)
+- `LightboxState` owns the core from `new` (`for_test` drops it). Fields added: `lives`, `page_scroll` mirror,
+  `InputClock`, `InputAdapter`, `deferred_at`/`framed_at` (the core `frame` runs once per clock value, deferred to
+  the follow-up round while `tx.input_waiting()`), last-sent items/triggers/env/`Measurements` (sent only on change).
+- `poll`: sync published pass → drain queued actions → (deferred) `frame` → effects (`Focus` → `tx.focus(key,
+  visible ?? tx.focus_visible())`, `ScrollPageTo` → `tx.scroll_to_instant(keys::page())`, haptics none) → events →
+  `Lives::publish`. Returns true when the view minus the Live-carried fields changed, or while a flight runs.
+- `Measurements` assembly (`state.rs::assemble`): `cx.layout` boxes; slide/thumb `left` relative to the
+  track; trigger `morph_rect` = layout − page scroll; `viewport` = `keys::page()` layout (always read by
+  `Lb::begin`, ctx.rs change); `ImageState::Decoded` iff the registered `Pixels` have a non-zero size.
+- Applied ICRs: B-CHROME-2/B-TRIGGER-1 (`LightboxState::dispatch(action, tx)`; `pending_actions` only without a
+  core or for handle calls), B-OVERLAY-1/B-SLIDES-1/B-THUMBS-1/B-TRIGGER-3 (`live.rs` `Lives` + `Lb::lives()`;
+  parts bind `live_opacity`/`live_offset`/`live_scale`, latched channels removed), B-OVERLAY-2
+  (`Lb::{set_dialog_label, dialog_label}`), B-OVERLAY-3 (`LightboxState::{drag, wheel, magnify, key_preview, key}`;
+  `OverlayInput` deleted), B-OVERLAY-4 (`LightboxState::page_wheel_guard`), B-SLIDES-2 (`ItemVisual.radii`),
+  B-THUMBS-2 (`push_input`; thumbnails forward their captured drag to `LightboxState::drag`), B-TRIGGER-2
+  (`TriggerGeometry` + `Lb::register_trigger_geometry`), W0-SPIKES-1/2/3 (`deferred_at`, `on_app_key`,
+  `Lb::page_scroll_watch`), UI-404 contract of §9.8 (Content's scrim surface no longer dispatches
+  `ContentScrimClick`).
+- Keys: `key_preview` (Layer capture phase) sends every key to the core; returning true (core
+  `preventDefault`) stops the target's `on_key` and Rune's modal dismiss. Tab is left to Rune's modal trap
+  (Content `tab_index(-1)` + autofocus, B-OVERLAY test `layer_focuses_content_at_reveal_and_keeps_tab_containment_ui_202_foc_001`).
+- `env.rs`: `has_gesture_events = false` everywhere (Chrome desktop reference); `low_end` from
+  `navigator.{deviceMemory, hardwareConcurrency}` on wasm.
+
 ---
 
 ## Appendix A — Spec id → package

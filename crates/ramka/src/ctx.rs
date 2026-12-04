@@ -12,9 +12,15 @@
 
 use std::rc::Rc;
 
-use ramka_core::{ControlId, ItemSpec, Size, TriggerId, TriggerSpec, ViewState, ZoomProps};
-use rune::{Cx, El, Pixels};
+use std::cell::Cell;
 
+use ramka_core::{
+    ControlId, Insets, ItemSpec, Radii, Size, TriggerId, TriggerSpec, ViewState, ZoomProps,
+};
+use rune::{Cx, El, Pixels, ScrollPos};
+
+use crate::keys;
+use crate::live::Lives;
 use crate::state::LightboxState;
 
 /// Handler lens: `for<'a> Fn(&'a mut S) -> &'a mut LightboxState`.
@@ -48,6 +54,18 @@ pub struct ItemVisual {
     pub image: Option<(Pixels, Size)>,
     /// Blur/LQIP placeholder pixels (PLH fallback when no trigger source).
     pub placeholder: Option<Pixels>,
+    /// Resolved media corner radii `[tl, tr, br, bl]` px (MOR-040 destination input, ICR B-SLIDES-2).
+    pub radii: Radii,
+}
+
+/// Trigger geometry that is not layout (ICR B-TRIGGER-2): resolved morph radii and CSS `scroll-margin`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TriggerGeometry {
+    pub id: TriggerId,
+    /// Resolved corner radii `[tl, tr, br, bl]` in px (MOR-040 input).
+    pub radii: Radii,
+    /// CSS `scroll-margin` in px.
+    pub scroll_margin: Insets,
 }
 
 /// Everything one build pass registered. Fields are public for I-BIND; parts write through `Lb` methods.
@@ -68,6 +86,12 @@ pub struct PassRegistry {
     pub measure_keys: Vec<String>,
     /// Layout (`cx.layout`, window points `[x, y, w, h]`) of the previous pass's `measure_keys`.
     pub layouts: Vec<(String, Option<[f32; 4]>)>,
+    /// Accessible name for the dialog (`Content::label`, ICR B-OVERLAY-2).
+    pub dialog_label: Option<String>,
+    /// Per-trigger radii and scroll margin (ICR B-TRIGGER-2).
+    pub trigger_geometry: Vec<TriggerGeometry>,
+    /// Document `scroll-padding` (UI-627), set by the page.
+    pub page_scroll_padding: Insets,
 }
 
 /// The build-pass handle every part takes (`&'a Lb<'a, S>`).
@@ -83,7 +107,11 @@ impl<'a, S: 'static> Lb<'a, S> {
         lens: impl for<'b> Fn(&'b mut S) -> &'b mut LightboxState + 'static,
         cx: &mut Cx<S>,
     ) -> Self {
-        let keys = st.published.borrow().measure_keys.clone();
+        let mut keys = st.published.borrow().measure_keys.clone();
+        // The page viewport (window size, STI-010) is always read (I-BIND).
+        if !keys.iter().any(|k| k == keys::page()) {
+            keys.push(keys::page().to_owned());
+        }
         let layouts = keys.iter().map(|k| (k.clone(), cx.layout(k))).collect();
         let env = PassEnv {
             reduced_motion: cx.is_reduced_motion(),
@@ -109,6 +137,38 @@ impl<'a, S: 'static> Lb<'a, S> {
     /// Read access to the state (config, etc.).
     pub fn state(&self) -> &'a LightboxState {
         self.st
+    }
+
+    /// The live channels the binding publishes the view to (ICR B-OVERLAY-1, B-SLIDES-1, B-THUMBS-1,
+    /// B-TRIGGER-3).
+    pub fn lives(&self) -> &'a Lives {
+        &self.st.lives
+    }
+
+    /// A closure for the page viewport's `.on_scroll_offset(..)` that mirrors the page scroll offset and
+    /// maximum into the binding (`Measurements.page_scroll{,_max}`, ICR W0-SPIKES-3, SPIKES S11).
+    pub fn page_scroll_watch(&self) -> impl Fn(ScrollPos) + 'static {
+        let cell: std::rc::Rc<Cell<([f32; 2], [f32; 2])>> = self.st.page_scroll.clone();
+        move |at: ScrollPos| cell.set((at.offset, at.max))
+    }
+
+    /// Document `scroll-padding` (UI-627).
+    pub fn set_page_scroll_padding(&self, insets: Insets) {
+        self.st.pass.borrow_mut().page_scroll_padding = insets;
+    }
+
+    /// Name the dialog (ICR B-OVERLAY-2): `Content::label` writes it, the Layer reads it.
+    pub fn set_dialog_label(&self, label: impl Into<String>) {
+        self.st.pass.borrow_mut().dialog_label = Some(label.into());
+    }
+
+    /// The dialog label registered so far in this pass.
+    pub fn dialog_label(&self) -> Option<String> {
+        self.st.pass.borrow().dialog_label.clone()
+    }
+
+    pub fn register_trigger_geometry(&self, g: TriggerGeometry) {
+        self.st.pass.borrow_mut().trigger_geometry.push(g);
     }
 
     /// A clone of the handler lens (each handler closure captures one).

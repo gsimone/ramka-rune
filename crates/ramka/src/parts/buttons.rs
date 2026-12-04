@@ -124,13 +124,13 @@ fn action_for(control: ControlId, how: Activation) -> Option<Action> {
 
 /// Queue a button's `Action` (`L/lightbox-zoom-in.tsx:39-44`: a zoom activation is dropped while a
 /// slide scroll is in flight, UI-402).
-fn activate(st: &mut LightboxState, control: ControlId, how: Activation) {
+fn activate(st: &mut LightboxState, control: ControlId, how: Activation, tx: &mut Tx) {
     if matches!(control, ControlId::ZoomIn | ControlId::ZoomOut) && st.view().nav_locked {
         return;
     }
     if let Some(action) = action_for(control, how) {
-        // ICR B-CHROME-2: queued for I-BIND's next `poll`, which applies it at the same clock.
-        st.pending_actions.push(action);
+        // ICR B-CHROME-2: applied now at the handler's clock (queued when there is no core).
+        st.dispatch(action, tx);
     }
 }
 
@@ -190,13 +190,13 @@ impl<'a, S: 'static> Button<'a, S> {
                     // Chromium focuses a button it is clicked on, without a ring (UI-208, S7).
                     tx.focus(press_key.clone(), false);
                 }
-                activate(press_lens(s), control, how);
+                activate(press_lens(s), control, how, tx);
             });
-            e = e.on_key(move |s: &mut S, ev: &KeyEvent, _tx: &mut Tx| {
+            e = e.on_key(move |s: &mut S, ev: &KeyEvent, tx: &mut Tx| {
                 // Return activates an HTML button at key-down and on every auto-repeat (UI-111);
                 // Rune's own press covers Space and assistive activation.
                 if ev.key == Key::Enter {
-                    activate(key_lens(s), control, Activation::Keyboard);
+                    activate(key_lens(s), control, Activation::Keyboard, tx);
                     true
                 } else {
                     false

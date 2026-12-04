@@ -35,23 +35,18 @@
 //! * LCK-001: the page scroll lock comes from the modal. During the one preparing frame it is
 //!   absent; see ICR B-OVERLAY-4 (the core's morph input guard must own the page there).
 //!
-//! # ICRs (docs/icr/B-OVERLAY.md)
+//! # ICRs (docs/icr/B-OVERLAY.md), applied by I-BIND
 //!
-//! * **B-OVERLAY-1** `Lb` exposes no `Live` handles: the root crossfade factor (MOR-050/051) and
-//!   the skin opacities are bound as static `.opacity(..)` values and must become
-//!   `live_opacity` channels owned by I-BIND.
-//! * **B-OVERLAY-2** `Content::label` names the dialog in ramka, but the dialog element is the
-//!   Layer and there is no frozen channel for one part to hand a label to another.
-//! * **B-OVERLAY-3** the `OverlayInput` forwarding seam below (Rune events → core `Input`s) has
-//!   no frozen `LightboxState` method yet; the impl is inert.
-//! * **B-OVERLAY-4** page wheel/touch swallowing during the `preparing` phase.
+//! * **B-OVERLAY-1** opacities are `live_opacity` channels from `Lb::lives()`.
+//! * **B-OVERLAY-2** `Content::label` reaches the dialog through `Lb::set_dialog_label`.
+//! * **B-OVERLAY-3** keys go to `LightboxState::{key_preview, key}`.
+//! * **B-OVERLAY-4** `LightboxState::page_wheel_guard` for the page viewport during `preparing`.
 
 use ramka_core::{Action, Activation, Dir};
-use rune::{Cx, Direction, Drag, El, KeyEvent, MagnifyEvent, Transition, Tx, WheelEvent, el};
+use rune::{Cx, Direction, El, KeyEvent, Transition, Tx, el};
 
 use crate::ctx::Lb;
 use crate::keys;
-use crate::state::LightboxState;
 
 pub struct Layer<'a, S: 'static> {
     pub(crate) lb: &'a Lb<'a, S>,
@@ -68,36 +63,6 @@ pub fn layer<'a, S: 'static>(lb: &'a Lb<'a, S>) -> Layer<'a, S> {
         children: Vec::new(),
     }
 }
-
-/// The Rune→core forwarding seam for the overlay's event handlers.
-///
-/// **ICR B-OVERLAY-3.** PLAN §3.4 puts one `on_drag`/`on_wheel`/`on_magnify` on Content and
-/// `on_key_preview`/`on_key` on the Layer, each turning the Rune event into DOM-shaped `Input`s
-/// through `crate::input::InputAdapter` (I-INPUT) and handing them to `LightboxCore::input`
-/// (I-BIND). The frozen `LightboxState` shell has no such methods yet, so this trait is the local
-/// workaround: parts call it, the implementation is inert, and the integrator replaces the calls
-/// with the I-BIND methods (`drag`, `wheel`, `magnify`, `key_preview`, `key`) when they land.
-/// Each method returns whether the event was consumed, matching `on_wheel`/`on_magnify`/`on_key`.
-pub(crate) trait OverlayInput {
-    /// One `Drag` callback (Down/Move/Up) → pointer (+ touch) inputs.
-    fn input_drag(&mut self, _d: &mut Drag, _tx: &mut Tx) {}
-    fn input_wheel(&mut self, _e: WheelEvent, _tx: &mut Tx) -> bool {
-        false
-    }
-    fn input_magnify(&mut self, _e: MagnifyEvent, _tx: &mut Tx) -> bool {
-        false
-    }
-    /// Capture-phase key. Tab routing stays Rune's (see the module notes); Escape, zoom keys, pan
-    /// keys and navigation keys go to C-KEYS `content_key_down`.
-    fn input_key_preview(&mut self, _e: &KeyEvent, _tx: &mut Tx) -> bool {
-        false
-    }
-    fn input_key(&mut self, _e: &KeyEvent, _tx: &mut Tx) -> bool {
-        false
-    }
-}
-
-impl OverlayInput for LightboxState {}
 
 fn direction(dir: Dir) -> Direction {
     match dir {
@@ -123,14 +88,9 @@ impl<'a, S: 'static> Layer<'a, S> {
         let lb = self.lb;
         let view = lb.view();
         let preparing = view.preparing;
-        // MOR-050/051: the layer carries the root crossfade factor; 1 when no morph runs.
-        // ICR B-OVERLAY-1: this must be a per-frame `live_opacity` channel, not a static
-        // per-build opacity. While `preparing` the overlay paints nothing and takes no hits.
-        let layer_opacity = if preparing {
-            0.0
-        } else {
-            view.morph.layer_opacity as f32
-        };
+        // MOR-050/051: the layer carries the root crossfade factor; 1 when no morph runs. The binding
+        // publishes it per frame (`Lives::layer_opacity`, 0 while preparing: no paint, no hits; ICR
+        // B-OVERLAY-1).
 
         let mut el_layer = el()
             .key(keys::layer())
@@ -144,9 +104,10 @@ impl<'a, S: 'static> Layer<'a, S> {
             .tab_index(-1)
             .instant_changes()
             .transition(Transition::none())
-            .opacity(layer_opacity);
-        if let Some(label) = &self.label {
-            el_layer = el_layer.label(label.clone());
+            .live_opacity(lb.lives().layer_opacity());
+        // ICR B-OVERLAY-2: an explicit Layer label wins; else the Content part's label names the dialog.
+        if let Some(label) = self.label.clone().or_else(|| lb.dialog_label()) {
+            el_layer = el_layer.label(label);
         }
         if preparing {
             // FOC-001 / UI-200: laid out but hidden from AT and unfocusable while preparing.
@@ -156,21 +117,23 @@ impl<'a, S: 'static> Layer<'a, S> {
         let lens = lb.lens();
         let preview = lens.clone();
         el_layer = el_layer.on_key_preview(move |s: &mut S, e: &KeyEvent, tx: &mut Tx| {
-            preview(s).input_key_preview(e, tx)
+            preview(s).key_preview(e, tx)
         });
         let key = lens.clone();
-        el_layer =
-            el_layer.on_key(move |s: &mut S, e: &KeyEvent, tx: &mut Tx| key(s).input_key(e, tx));
+        el_layer = el_layer.on_key(move |s: &mut S, e: &KeyEvent, tx: &mut Tx| key(s).key(e, tx));
 
         if !preparing {
             // Attach the modal at reveal (FOC-001). Escape's fallback route: ramka closes with
             // `focusVisible: true` (UI-101 step 4, UI-400); I-BIND drains the queued action on
             // the follow-up poll.
             let ladder = lens.clone();
-            el_layer = el_layer.modal_tx(false, move |s: &mut S, _tx: &mut Tx| {
-                ladder(s).pending_actions.push(Action::CloseButton {
-                    how: Activation::Keyboard,
-                });
+            el_layer = el_layer.modal_tx(false, move |s: &mut S, tx: &mut Tx| {
+                ladder(s).dispatch(
+                    Action::CloseButton {
+                        how: Activation::Keyboard,
+                    },
+                    tx,
+                );
             });
         }
 
@@ -203,6 +166,7 @@ impl<'a, S: 'static> Layer<'a, S> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::LightboxState;
     use crate::parts::content::content;
     use ramka_core::SkinView;
     use rune::{Env, Key, KeyEvent, Mods, Runtime};

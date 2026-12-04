@@ -52,11 +52,6 @@ impl<'a, S: 'static> Backdrop<'a, S> {
         let view = lb.view();
         // STY-025: `visibility: hidden` while preparing; opacity 0 is Rune's equivalent (no
         // paints, no hits) and `a11y_hidden` keeps it out of the tree as `visibility` would.
-        let opacity = if view.preparing {
-            0.0
-        } else {
-            view.skin.backdrop_opacity as f32
-        };
 
         let mut el_backdrop = el()
             .key(keys::backdrop())
@@ -64,16 +59,14 @@ impl<'a, S: 'static> Backdrop<'a, S> {
             .w_full()
             .h_full()
             .a11y_hidden()
-            .opacity(opacity);
+            .live_opacity(lb.lives().backdrop_opacity());
         if let Some(fill) = self.fill {
             el_backdrop = el_backdrop.fill(fill);
         }
 
         let lens = lb.lens();
-        el_backdrop = el_backdrop.on_background_press_tx(move |s: &mut S, _tx: &mut Tx| {
-            lens(s)
-                .pending_actions
-                .push(ramka_core::Action::BackdropClick);
+        el_backdrop = el_backdrop.on_background_press_tx(move |s: &mut S, tx: &mut Tx| {
+            lens(s).dispatch(ramka_core::Action::BackdropClick, tx);
         });
 
         if let Some(style) = self.style {

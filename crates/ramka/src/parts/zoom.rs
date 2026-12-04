@@ -22,7 +22,6 @@ use rune::{Cursor, Cx, El, Live};
 
 use crate::ctx::Lb;
 use crate::keys;
-use crate::parts::slides::{latched_offset, latched_scale};
 
 pub struct Zoom<'a, S: 'static> {
     pub(crate) lb: &'a Lb<'a, S>,
@@ -81,15 +80,11 @@ impl<'a, S: 'static> Zoom<'a, S> {
             self.lb.register_zoom_props(self.index, self.props);
         }
 
-        let scale = self
-            .live_scale
-            .unwrap_or_else(|| latched_scale(pose.zoom as f32));
-        let offset = self.live_offset.unwrap_or_else(|| {
-            latched_offset([
-                (pose.zoom * pose.offset_x) as f32,
-                (pose.zoom * pose.offset_y) as f32,
-            ])
-        });
+        // ICR B-SLIDES-1: the binding's persistent per-slide channels (`[z·ox, z·oy]`, S4).
+        let _ = pose;
+        let (live_scale, live_offset) = self.lb.lives().zoom(self.index);
+        let scale = self.live_scale.unwrap_or(live_scale);
+        let offset = self.live_offset.unwrap_or(live_offset);
 
         let mut wrapper = rune::el()
             .key(keys::zoom_wrapper(self.index))

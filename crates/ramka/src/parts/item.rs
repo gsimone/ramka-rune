@@ -26,7 +26,6 @@ use rune::{Cx, El, Live, Transition};
 
 use crate::ctx::Lb;
 use crate::keys;
-use crate::parts::slides::{latched_offset, latched_scale};
 
 pub struct Item<'a, S: 'static> {
     pub(crate) lb: &'a Lb<'a, S>,
@@ -131,13 +130,10 @@ impl<'a, S: 'static> Item<'a, S> {
         // `Measurements.items[]` reads this box for the item fallback host (`parts::media`).
         self.lb.measure(keys::item(self.index));
 
-        let pull = state.pull.unwrap_or_default();
-        let offset = self
-            .live_offset
-            .unwrap_or_else(|| latched_offset([pull.x as f32, pull.y as f32]));
-        let scale = self
-            .live_scale
-            .unwrap_or_else(|| latched_scale(pull.scale as f32));
+        // ICR B-SLIDES-1: the binding's persistent per-item pull channels.
+        let (live_offset, live_scale) = self.lb.lives().pull(self.index);
+        let offset = self.live_offset.unwrap_or(live_offset);
+        let scale = self.live_scale.unwrap_or(live_scale);
 
         let mut el = rune::el()
             .key(keys::item(self.index))

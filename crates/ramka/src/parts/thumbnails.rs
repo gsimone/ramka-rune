@@ -70,17 +70,22 @@ fn dir_of(dir: Dir) -> Direction {
     }
 }
 
-/// Queue a core `Action` for I-BIND to apply on its next poll. Parts run between frames and never touch
-/// the core directly; `LightboxState::pending_actions` is the crate-internal queue the shell documents
-/// for handler-produced actions.
-fn queue<S: 'static>(lens: &crate::ctx::Lens<S>, s: &mut S, action: Action) {
-    (lens)(s).pending_actions.push(action);
+/// Hand a core `Action` to the binding (applied at the handler's clock; queued without a core, ICR
+/// B-CHROME-2).
+fn queue<S: 'static>(lens: &crate::ctx::Lens<S>, s: &mut S, action: Action, tx: &mut Tx) {
+    (lens)(s).dispatch(action, tx);
 }
 
 /// Emit `Action::SelectThumb` (UI-500): the core routes it through the mounted strip (UI-005) and drops
 /// it while the carousel is locked (UI-003/UI-507); activating the active thumb is a no-op there.
-fn select<S: 'static>(lens: &crate::ctx::Lens<S>, s: &mut S, index: usize, how: Activation) {
-    queue(lens, s, Action::SelectThumb { index, how });
+fn select<S: 'static>(
+    lens: &crate::ctx::Lens<S>,
+    s: &mut S,
+    index: usize,
+    how: Activation,
+    tx: &mut Tx,
+) {
+    queue(lens, s, Action::SelectThumb { index, how }, tx);
 }
 
 /// The tablist's assistive-technology `Click` action: the target thumb's key names the index. A synthetic
@@ -91,13 +96,14 @@ fn a11y_click<S: 'static>(
     s: &mut S,
     key: &str,
     action: A11yAction,
+    tx: &mut Tx,
 ) -> bool {
     if action != A11yAction::Click {
         return false;
     }
     match keys::focus_target_of(Some(key)) {
         FocusTarget::Thumb(index) => {
-            select(lens, s, index, Activation::Pointer);
+            select(lens, s, index, Activation::Pointer, tx);
             true
         }
         _ => false,
@@ -225,12 +231,12 @@ impl<'a, S: 'static> ThumbnailStripTrack<'a, S> {
             .pl(strip.pad_start as f32)
             .pr(strip.pad_end as f32)
             // UI-503/504/512: one physical translateX; LTR negative, RTL positive.
-            .offset(strip.track_x as f32, 0.0)
+            .live_offset(self.lb.lives().strip_track())
             .pixel_snap(false)
             .dir(dir_of(view.dir))
             .on_a11y_action(
-                move |s: &mut S, key: &str, action: A11yAction, _tx: &mut Tx| {
-                    a11y_click(&lens, s, key, action)
+                move |s: &mut S, key: &str, action: A11yAction, tx: &mut Tx| {
+                    a11y_click(&lens, s, key, action, tx)
                 },
             )
             .children(self.children)
@@ -341,28 +347,29 @@ impl<'a, S: 'static> Thumbnail<'a, S> {
             .dir(dir_of(view.dir))
             // UI-500 + SPIKE S1: activation is "pointer up on the same thumb", never `on_press`
             // (a press handler would swallow touch drags and break UI-619 drag-through).
-            .on_drag(move |s: &mut S, d: &mut Drag, _tx: &mut Tx| {
+            .on_drag(move |s: &mut S, d: &mut Drag, tx: &mut Tx| {
+                // ICR B-THUMBS-2 (UI-619): the captured gesture goes on to the Content gesture surface, so
+                // a drag that starts on a thumb scrolls the slides; the click rule then runs on release.
+                pointer_lens(s).drag(d, tx);
                 if d.phase != Phase::Up || d.cancelled() {
                     return;
                 }
                 if inside(d.x, d.y, d.w, d.h) {
-                    select(&pointer_lens, s, index, Activation::Pointer);
+                    select(&pointer_lens, s, index, Activation::Pointer, tx);
                 }
             })
             // UI-500/UI-111: Enter and Space activate the focused tab.
-            .on_key(
-                move |s: &mut S, ev: &KeyEvent, _tx: &mut Tx| match &ev.key {
-                    Key::Enter => {
-                        select(&key_lens, s, index, Activation::Keyboard);
-                        true
-                    }
-                    Key::Text(text) if text == " " => {
-                        select(&key_lens, s, index, Activation::Keyboard);
-                        true
-                    }
-                    _ => false,
-                },
-            );
+            .on_key(move |s: &mut S, ev: &KeyEvent, tx: &mut Tx| match &ev.key {
+                Key::Enter => {
+                    select(&key_lens, s, index, Activation::Keyboard, tx);
+                    true
+                }
+                Key::Text(text) if text == " " => {
+                    select(&key_lens, s, index, Activation::Keyboard, tx);
+                    true
+                }
+                _ => false,
+            });
 
         if let Some(label) = self.label {
             thumb = thumb.label(label);
@@ -430,8 +437,8 @@ impl<'a, S: 'static> ThumbnailGroup<'a, S> {
             .focus_group()
             .dir(dir_of(view.dir))
             .on_a11y_action(
-                move |s: &mut S, key: &str, action: A11yAction, _tx: &mut Tx| {
-                    a11y_click(&lens, s, key, action)
+                move |s: &mut S, key: &str, action: A11yAction, tx: &mut Tx| {
+                    a11y_click(&lens, s, key, action, tx)
                 },
             )
             .children(self.children)
