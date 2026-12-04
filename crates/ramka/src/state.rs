@@ -85,7 +85,7 @@ pub struct LightboxState {
     sent_items: Option<Vec<ItemSpec>>,
     sent_triggers: Option<Vec<TriggerSpec>>,
     sent_env: Option<Environment>,
-    sent_measurements: Option<Measurements>,
+    pub(crate) sent_measurements: Option<Measurements>,
     /// The view with every Live-published field neutralised, as last returned to Rune.
     built: Option<ViewState>,
     /// The last view in which the overlay was mounted (the "old root" a close morph fades out, MOR-051).

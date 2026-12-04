@@ -408,7 +408,9 @@ fn at_h05_viewer_geometry_412() {
         "slide 1 stride",
     );
 
-    // UI-618: the counter is in the tree but visually hidden (1 px, 0 opacity).
+    // UI-618: the counter is in the tree but visually hidden (sr-only: 1 px, clipped). The port paints its
+    // glyphs transparent rather than `opacity: 0`, which Rune would drop from the accessibility tree
+    // (the live counter must still be announced, AT-A03).
     assert_eq!(h.counter(), (1, 14));
     assert_eq!(h.counter_text().as_deref(), Some("1 of 14"));
     let counter = h.element(ramka::keys::counter()).expect("counter mounted");
@@ -417,7 +419,11 @@ fn at_h05_viewer_geometry_412() {
         [1.0, 1.0],
         "sr-only box"
     );
-    assert_eq!(counter.opacity, 0.0, "sr-only is not painted");
+    assert_eq!(
+        counter.text_color.map(|c| c.a),
+        Some(0.0),
+        "sr-only is not painted"
+    );
 }
 
 /// AT-H06 — UI-610/630: with index 1 active (snug 1280), the neighbour cards peek 20 px either side of
@@ -1396,13 +1402,15 @@ fn at_h15_dark_mode() {
         (close.backdrop_blur - 40.0).abs() <= 1e-6,
         "glass backdrop blur"
     );
-    // Counter (sr-only at md) is dark-neutral-400.
-    let counter = h.element(ramka::keys::counter()).expect("counter");
+    // Counter: dark-neutral-400 (UI-618). It is sr-only here, so the element paints its glyphs
+    // transparent (AT-H05); the dark token is what a visible counter would use.
     assert_eq!(
-        counter.text_color,
-        Some(rune::color::hex("#a1a1a1").unwrap()),
+        ramka_demo::theme::tokens(true).counter_text,
+        rune::color::hex("#a1a1a1").unwrap(),
         "counter #a1a1a1"
     );
+    let counter = h.element(ramka::keys::counter()).expect("counter");
+    assert_eq!(counter.text_color.map(|c| c.a), Some(0.0), "sr-only");
 
     // The dark scheme also paints the +2 tile's glyph white over the same black/35 scrim.
     let scrim = h

@@ -812,7 +812,6 @@ fn at_t10_scroll_during_scrub() {
 // ---------------------------------------------------------------------------------------------------
 
 #[test]
-#[ignore = "PORT-BUG: padding is 592/592 on the first frame that shows the new 1000 px strip root (expected 464/464); it is only rewritten a frame later — the strip measure is assembled from the previous published pass (crates/ramka/src/state.rs:737-755 `assemble`, applied by `sync` at :600)"]
 fn at_t11_remeasure() {
     let mut h = home(Device::Desktop1280);
     h.open_at(0);

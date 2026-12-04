@@ -481,11 +481,14 @@ fn placard<'a>(
                         .font(TextStyle::new(11.0, 400.0).lh(13.75).features("'tnum' 1"))
                         .color(tokens.counter_text);
                     if counter_sr_only {
-                        // UI-618: present for AT, visually hidden (1 px, clipped, no space).
+                        // UI-618: present for AT, visually hidden the way ramka's `sr-only` is (1 px,
+                        // clipped, out of flow). Not `opacity: 0`: Rune drops fully transparent nodes
+                        // from the accessibility tree, and the counter is a live region; the glyphs
+                        // are painted transparent instead (CSS `clip: rect(0 0 0 0)` paints nothing).
                         el.absolute(0.0, 0.0)
                             .size(1.0, 1.0)
                             .clip_soft(0.0)
-                            .opacity(0.0)
+                            .color(rune::Color::TRANSPARENT)
                     } else {
                         el
                     }

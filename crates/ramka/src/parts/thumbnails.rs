@@ -210,9 +210,15 @@ impl<'a, S: 'static> ThumbnailStripTrack<'a, S> {
     /// Padding is inline-start/inline-end (logical); the transform is one physical translateX of
     /// `StripView.track_x` with pixel snapping off (RUNE-NOTES §8/§9).
     pub fn build(self, cx: &mut Cx<S>) -> El {
-        let _ = cx;
         let view = self.lb.view();
         let strip = view.strip;
+        // UI-502: ramka's ResizeObserver rewrites the padding before the resized frame paints. Core only
+        // sees the new sizes at the next poll, so while its strip measurement is stale the padding is
+        // `midline_padding` of the strip root's and end thumbs' current layout (these reads re-run the
+        // view in the commit that resized them); otherwise it is core's published value.
+        let (pad_start, pad_end) = self
+            .live_padding(cx)
+            .unwrap_or((strip.pad_start, strip.pad_end));
         // Let I-BIND measure the track origin so `ThumbBox.left` can be made track-relative.
         self.lb.measure(keys::strip_track());
         let lens = self.lb.lens();
@@ -228,8 +234,8 @@ impl<'a, S: 'static> ThumbnailStripTrack<'a, S> {
             .center_y()
             .gap(self.gap)
             // UI-502: midline padding, logical so RTL swaps its sides.
-            .pl(strip.pad_start as f32)
-            .pr(strip.pad_end as f32)
+            .pl(pad_start as f32)
+            .pr(pad_end as f32)
             // UI-503/504/512: one physical translateX; LTR negative, RTL positive.
             .live_offset(self.lb.lives().strip_track())
             .pixel_snap(false)
@@ -240,6 +246,28 @@ impl<'a, S: 'static> ThumbnailStripTrack<'a, S> {
                 },
             )
             .children(self.children)
+    }
+}
+
+impl<S: 'static> ThumbnailStripTrack<'_, S> {
+    /// `midline_padding` of the strip root's and the first/last thumbs' current layout widths.
+    fn live_padding(&self, cx: &mut Cx<S>) -> Option<(f64, f64)> {
+        let last = self.children.len().checked_sub(1)?;
+        let root = cx.layout_size(keys::strip_root())?;
+        let first = cx.layout_size(&keys::thumb(0))?;
+        let last = cx.layout_size(&keys::thumb(last)).unwrap_or(first);
+        let measured = self.lb.st.sent_measurements.as_ref()?.strip.as_ref()?;
+        let measured_last = measured.thumbs.last().map(|t| t.width);
+        let fresh = measured.root_client_width == f64::from(root[0])
+            && measured.thumbs.first().map(|t| t.width) == Some(f64::from(first[0]))
+            && measured_last == Some(f64::from(last[0]));
+        if fresh {
+            return None;
+        }
+        ramka_core::strip_geometry::midline_padding(
+            f64::from(root[0]),
+            &[f64::from(first[0]), f64::from(last[0])],
+        )
     }
 }
 

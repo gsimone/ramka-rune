@@ -933,8 +933,29 @@ impl H {
 
     /// Strip midline padding `(pad_start, pad_end)` (UI-501, AT-T01).
     pub fn strip_padding(&self) -> (f64, f64) {
-        let strip = self.view().strip;
-        (strip.pad_start, strip.pad_end)
+        // What the reference reads (`getComputedStyle(track).paddingInline*`): the padding the track is
+        // drawn with, from the presented track and end-thumb boxes; core's `StripView` when no thumbs.
+        let n = self.item_count();
+        let rects = n.checked_sub(1).and_then(|last| {
+            Some((
+                self.rect_opt(ramka::keys::strip_track())?,
+                self.rect_opt(&ramka::keys::thumb(0))?,
+                self.rect_opt(&ramka::keys::thumb(last))?,
+            ))
+        });
+        let Some((track, first, last)) = rects else {
+            let strip = self.view().strip;
+            return (strip.pad_start, strip.pad_end);
+        };
+        let right = |r: [f32; 4]| f64::from(r[0] + r[2]);
+        let left = |r: [f32; 4]| f64::from(r[0]);
+        let (start, end) = match self.dir() {
+            ramka::core::Dir::Ltr => (left(first) - left(track), right(track) - right(last)),
+            ramka::core::Dir::Rtl => (right(track) - right(first), left(last) - left(track)),
+        };
+        // Layout is in f32 points; the padding is a CSS length, so snap the float noise.
+        let snap = |v: f64| (v * 1000.0).round() / 1000.0;
+        (snap(start), snap(end))
     }
 
     /// A registered trigger's `expanded` flag (AT-A02).

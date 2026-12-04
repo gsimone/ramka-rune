@@ -241,7 +241,6 @@ fn at_a02_trigger_state() {
 /// **AT-A03 Live announcements** — Navigate 0 → 1: polite announcements "Seashells on the shore" and
 /// "2 of 14" (one each; atomic).
 #[test]
-#[ignore = "PORT-BUG: the sr-only counter is pruned from the a11y tree (opacity 0) — observed no status node, expected live-polite status \"2 of 14\" (demo/src/gallery/viewer.rs:488 .opacity(0.0); rune a11y/tree.rs:646 hides opacity<=0.01)"]
 fn at_a03_live_announcements() {
     let mut h = H::new(FixtureKind::Home, Device::Desktop1280);
     h.open_at(0);
