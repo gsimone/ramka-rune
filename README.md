@@ -22,7 +22,8 @@ What works:
   focus rings, caption placard, dark mode.
 - **Keyboard and focus**: ramka's Tab order and wrap, Escape, Enter/Space activation, focus restore.
 
-How close it is: `docs/FIDELITY-REPORT.md` has the per-scenario error table from the live comparator (the port
+How close it is (2026-12-04): the strict comparator gate passes 33 / 55 scenarios headless and 10 / 55 on the web
+lane (median of 3 deterministic runs, run-to-run spread median 0.9 px); `docs/FIDELITY-REPORT.md` has the per-scenario error table from the live comparator (the port
 driven with the same scripted input as the recordings of ramka.dev) and the pixel-similarity scores. Every known
 difference is listed in [`docs/DEVIATIONS.md`](docs/DEVIATIONS.md).
 
