@@ -675,7 +675,15 @@ pub fn skin_transitions() -> SkinTransitions {
     };
     SkinTransitions {
         content: Some(fade.clone()),
-        backdrop: Some(fade),
+        // The backdrop's `@starting-style { [data-open] { opacity: 0 } }` (open-close.css) loses the cascade
+        // to pull-progress.css's later `.lightbox-demo-backdrop[data-open] { opacity: calc(1 − p·0.6) }`
+        // (same specificity, imported after it by lightbox-demo/index.css), so its starting style is the
+        // resting value and it does not fade in. Live: reduced-motion open on ramka.dev shows the backdrop
+        // opaque on its first frame while Content fades (OPN-reduced-motion-open).
+        backdrop: Some(TransitionSpec {
+            starting_style: None,
+            ..fade
+        }),
         backdrop_target,
     }
 }
@@ -859,7 +867,14 @@ mod tests {
             starting_style: Some(0.0),
         };
         assert_eq!(declared.content, Some(fade.clone()));
-        assert_eq!(declared.backdrop, Some(fade.clone()));
+        // The backdrop's @starting-style loses the cascade (see `skin_transitions`): no fade-in.
+        assert_eq!(
+            declared.backdrop,
+            Some(TransitionSpec {
+                starting_style: None,
+                ..fade.clone()
+            })
+        );
 
         for (pull, want) in [(0.0, 1.0), (0.25, 0.85), (0.6, 0.64), (1.0, 0.4)] {
             assert!(

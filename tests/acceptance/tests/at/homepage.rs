@@ -577,9 +577,13 @@ fn at_h07_open_close_fades() {
     let at180 = fade_at(&open, 180.0);
     let at100 = fade_at(&open, 100.0);
     assert_scalar_near(at90.content, 0.826, 0.01, "content opacity at 90 ms");
-    assert_scalar_near(at90.backdrop, 0.826, 0.01, "backdrop opacity at 90 ms");
+    // The AT's backdrop curve is corrected: the backdrop's `@starting-style` loses the cascade to
+    // pull-progress.css's later `[data-open]` rule (lightbox-demo/index.css import order), so it is at
+    // its resting opacity from the first frame. Live (plain path = reduced motion on ramka.dev):
+    // `OPN-reduced-motion-open.jsonl` backdrop 1 on the first present frame while Content is 0, then 0.26.
+    assert_scalar_near(at90.backdrop, 1.0, 1e-9, "backdrop opacity at 90 ms");
     assert_scalar_near(at180.content, 0.972, 0.01, "content opacity at 180 ms");
-    assert_scalar_near(at180.backdrop, 0.972, 0.01, "backdrop opacity at 180 ms");
+    assert_scalar_near(at180.backdrop, 1.0, 1e-9, "backdrop opacity at 180 ms");
     assert_scalar_near(
         f64::from(at100.chrome),
         0.802,
