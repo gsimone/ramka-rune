@@ -357,10 +357,15 @@ fn ui_802_rtl_handle_overlay_buttons_go_to() {
     click(&mut rt, x, y);
     run(&mut rt, 1.0);
     assert_eq!(rt.state.lb.view().active_index, 3);
+    // RTL: slide k is k viewports to the left, so the track moves right by k·1280 (RTL-002).
+    let translate = rt.state.lb.view().slides.track_translate_x;
+    assert!((translate - 3.0 * 1280.0).abs() < 0.5, "{translate}");
     let (x, y) = rt.find("viewer/goto-5").unwrap();
     click(&mut rt, x, y);
     run(&mut rt, 1.0);
     assert_eq!(rt.state.lb.view().active_index, 5);
+    let translate = rt.state.lb.view().slides.track_translate_x;
+    assert!((translate - 5.0 * 1280.0).abs() < 0.5, "{translate}");
 }
 
 /// UI-710 (L-COMPARE `UI-710-layout-toggle`): the layout toggle crossfades for 250 ms — the outgoing frame's

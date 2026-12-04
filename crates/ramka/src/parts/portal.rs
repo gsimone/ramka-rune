@@ -157,7 +157,21 @@ impl<'a, S: 'static> Layer<'a, S> {
         // The flight paints above the modal (MOR-032) and only exists while a morph runs, so the
         // frozen I-FLIGHT stub is never built on a still view.
         if view.morph.flight.is_some() {
-            portal = portal.child(crate::flight::flight(lb, cx));
+            let flight = crate::flight::flight(lb, cx);
+            portal = portal.child(if self.dir == Some(Dir::Rtl) {
+                // RTL-006: morph geometry is physical viewport px (CM:236-261). Rune mirrors
+                // `absolute()` inside an RTL parent, so the flight sits in a full-size LTR host.
+                el().absolute(0.0, 0.0)
+                    .w_full()
+                    .h_full()
+                    .dir(Direction::Ltr)
+                    .a11y_hidden()
+                    .instant_changes()
+                    .transition(Transition::none())
+                    .child(flight)
+            } else {
+                flight
+            });
         }
         portal
     }

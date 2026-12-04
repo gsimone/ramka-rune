@@ -88,11 +88,21 @@ fn at_e30_rtl_mirrors_arrows() {
     assert_eq!(h.active_index(), 1);
     assert_eq!(h.direction(), NavDirection::Forward);
     assert_eq!(h.counter_text().as_deref(), Some("2 of 48"));
+    // Positions, not just indices: slide 1 lies to the left of slide 0 in RTL, so the scroll goes
+    // negative by one viewport and slide 1 is the one on the midline (RTL-002).
+    assert!(
+        (h.scroll_physical() + 1280.0).abs() < 0.5,
+        "ArrowLeft scrolls one viewport leftward: {}",
+        h.scroll_physical()
+    );
+    assert!(slide_centre_offset(&h, 1).abs() < 2.0, "slide 1 is centred");
 
     h.key_str("ArrowRight");
     assert_eq!(h.active_index(), 0);
     assert_eq!(h.direction(), NavDirection::Backward);
     assert_eq!(h.counter_text().as_deref(), Some("1 of 48"));
+    assert_eq!(h.scroll_physical(), 0.0, "back on the inline-start edge");
+    assert!(slide_centre_offset(&h, 0).abs() < 2.0, "slide 0 is centred");
 }
 
 /// AT-E31 RTL scroll goes negative — `:65-86`.
@@ -101,7 +111,6 @@ fn at_e30_rtl_mirrors_arrows() {
 /// ArrowLeft (index 2) smaller still and `|s2| = 2·|s1| ± 0.5` (−2560). Slide 0 sits at the inline-start
 /// (right) edge in both directions; advancing walks negative (RTL-002).
 #[test]
-#[ignore = "PORT-BUG: RTL slides never translate — scroll_physical stays 0 at index 1 (expected < 0, −1280); slide offsets are measured from the RTL-shifted track box (crates/ramka/src/state.rs:674)"]
 fn at_e31_rtl_scroll_goes_negative() {
     let mut h = open_rtl();
     assert_eq!(h.scroll_physical(), 0.0, "index 0 is the inline-start edge");
@@ -131,7 +140,6 @@ fn at_e31_rtl_scroll_goes_negative() {
 /// `scroll_physical === 0` exactly — the clamp has to land on the edge or slide 0 sits slightly
 /// off-centre forever (GES-110).
 #[test]
-#[ignore = "PORT-BUG: precondition fails — scroll_physical 0 after ArrowLeft ×2 (expected < 0); same RTL slide-offset double mirror (crates/ramka/src/state.rs:674)"]
 fn at_e32_rtl_home_returns_exactly_to_zero() {
     let mut h = open_rtl();
     h.key_str("ArrowLeft");
@@ -158,7 +166,6 @@ fn at_e32_rtl_home_returns_exactly_to_zero() {
 /// |centre(active item) − centre(Slides viewport)| < 2 px — the end-to-end invariant, independent of
 /// any scroll bookkeeping (GES-110, RTL-002).
 #[test]
-#[ignore = "PORT-BUG: active item sits −1280·k px off the midline (index 1 ⇒ −1280, expected < 2); RTL slide offsets double-mirrored (crates/ramka/src/state.rs:674)"]
 fn at_e33_rtl_active_slide_centred() {
     let mut h = open_rtl();
     for k in 1..=4 {
@@ -180,7 +187,6 @@ fn at_e33_rtl_active_slide_centred() {
 /// < 0.5. In RTL the track pulls the active thumb onto the midline by translating positively — the
 /// mirror of LTR (UI-504, UI-512, RTL-005).
 #[test]
-#[ignore = "PORT-BUG: track_x 3854 at index 0 (expected 0±0.5) and 3854 after ArrowLeft (expected +82); strip progress saturates on the broken RTL slide geometry (crates/ramka/src/state.rs:674)"]
 fn at_e34_rtl_strip_advances_in_index_order() {
     let mut h = open_rtl();
     assert!(
@@ -253,7 +259,6 @@ fn sample_flight(h: &mut H, phase: MorphPhase) -> (usize, f32) {
 /// trigger↔destination width difference) (`:217-218`). Pre-fix the snapshots anchored to the group's
 /// right edge under `rtl` while the transforms still assumed the left (RTL-006).
 #[test]
-#[ignore = "PORT-BUG: flight box mirrored — open frame 0 flight.left 769.19 for clip.left 256.40 (= 1280−left−width), worst 7679.9 px; the portal dir flips the flight host and the destination rect is off-screen (crates/ramka/src/parts/portal.rs:155)"]
 fn at_e35_rtl_open_morph_snapshot_anchored() {
     let mut h = H::new(FixtureKind::PhotosRtl, Device::Desktop1280);
     h.click(&ramka::keys::trigger(ramka::core::TriggerId(3)));
@@ -277,7 +282,6 @@ fn at_e35_rtl_open_morph_snapshot_anchored() {
 /// Setup: AT-E35's viewer open at item 3, Escape. Expected: throughout the closing morph the animated
 /// layer's box is anchored to the morph group's physical left/top, exactly as on open (RTL-006).
 #[test]
-#[ignore = "PORT-BUG: closing flight mirrored too — worst 7680.0 px between ramka/flight and morph.flight.clip (crates/ramka/src/parts/portal.rs:155)"]
 fn at_e36_rtl_close_morph_snapshot_anchored() {
     let mut h = H::new(FixtureKind::PhotosRtl, Device::Desktop1280);
     h.open_at(3);
@@ -400,7 +404,6 @@ fn at_e39_rtl_end_releases_zoom() {
 /// the active item's own index is 5, and `thumb[5].active` — the strip's mirrored geometry must not
 /// resolve the click by the mirrored index (UI-500, UI-512, RTL-005).
 #[test]
-#[ignore = "PORT-BUG: thumb 5 is drawn at x 4048 (off-window, track_x 3854) so the click never lands — active_index 0, expected 5 (crates/ramka/src/state.rs:674)"]
 fn at_e40_rtl_thumbnail_click_selects_its_own_index() {
     let mut h = open_rtl();
     let tab = ramka::keys::thumb(5);
@@ -438,7 +441,6 @@ fn at_e40_rtl_thumbnail_click_selects_its_own_index() {
 /// reference's "zero `[ramka]` console lines" clause is satisfied by construction; what it guards —
 /// the `dir` prop and the CSS direction agreeing — is asserted directly below.
 #[test]
-#[ignore = "PORT-BUG: goTo(3) sets index 3 but scroll_physical stays 0 (expected < 0); RTL slide offsets double-mirrored (crates/ramka/src/state.rs:674)"]
 fn at_e41_rtl_imperative_api_on_ltr_page() {
     // The RTL guide page is an LTR document (`rtl-demos.tsx` never sets a direction; `page.rs` mounts
     // the Hebrew open button in the page's own LTR flow). The harness exposes no page-direction

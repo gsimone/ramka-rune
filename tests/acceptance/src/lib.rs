@@ -776,9 +776,10 @@ impl H {
         self.view().direction
     }
 
-    /// `slides.scroll_physical`: the track translate, `0` at the inline-start edge (negative in RTL).
+    /// `slides.scroll_physical`: the physical `scrollLeft` the track translate stands for, `0` at the
+    /// inline-start edge, `+p` in LTR and negative in RTL (the track moves by `−scrollLeft`).
     pub fn scroll_physical(&self) -> f64 {
-        self.view().slides.track_translate_x
+        -self.view().slides.track_translate_x
     }
 
     /// `slides.inline_position`.

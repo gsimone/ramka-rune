@@ -669,9 +669,12 @@ impl LightboxState {
                 .filter_map(|k| {
                     let i = k.strip_prefix("ramka/slide-")?.parse::<usize>().ok()?;
                     let r = layout(k)?;
+                    // `slide.offsetLeft` (SG:26-39): from the scrollport's padding edge at scroll 0, not from
+                    // the track's own box (right-aligned in an RTL scrollport, so its left is −scrollWidth +
+                    // clientWidth there; core mirrors the offsets around the client width itself, DIR:54-61).
                     Some(SlideBox {
                         index: i,
-                        left: r.left - track.left,
+                        left: r.left - port.left,
                         width: r.width,
                     })
                 })

@@ -178,11 +178,19 @@ fn at_k04_vertical_arrows() {
     assert_eq!(rtl.dir(), Dir::Rtl);
     assert!(rtl.key_handled("ArrowDown"));
     assert_eq!(rtl.active_index(), 1, "RTL ArrowDown advances by index");
+    // And the track follows the index: slide 1 is one viewport to the left (scrollLeft −1280, RTL-002).
+    assert!(
+        (rtl.scroll_physical() + 1280.0).abs() < 0.5,
+        "RTL index 1 is at scrollLeft −1280, got {}",
+        rtl.scroll_physical()
+    );
     assert!(rtl.key_handled("ArrowUp"));
     assert_eq!(rtl.active_index(), 0, "RTL ArrowUp goes back by index");
+    assert_eq!(rtl.scroll_physical(), 0.0, "back on the inline-start edge");
     // Sanity: horizontal arrows *are* mirrored in RTL (UI-107/RTL-004), so ArrowLeft advances.
     assert!(rtl.key_handled("ArrowLeft"));
     assert_eq!(rtl.active_index(), 1);
+    assert!((rtl.scroll_physical() + 1280.0).abs() < 0.5);
 }
 
 /// AT-K05 — Stage scoping (`:980-1006`). Focus on a sidebar outside the Stage (inside Content): arrows
