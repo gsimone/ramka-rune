@@ -23,7 +23,10 @@ ramka.workspace = true
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen.workspace = true
-web-sys = { workspace = true, features = ["Window", "Storage"] }
+web-sys = { workspace = true, features = ["Window", "Storage", "Performance"] }
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

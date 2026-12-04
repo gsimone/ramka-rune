@@ -1,0 +1,381 @@
+//! L-COMPARE headless lane: replay a ramka.dev recording's scripted input (`tools/live/recordings/<id>.json`,
+//! `scenario.steps_expanded`) through Rune's in-process `Runtime` on a virtual 60 Hz clock and write the
+//! port's trace (`demo/src/trace.rs` schema) as JSONL.
+//!
+//! ```sh
+//! cargo run -p ramka-demo --example replay -- tools/live/recordings/GES-V6-pull-90.json out.jsonl
+//! ```
+//!
+//! Mapping of the CDP primitives (`tools/live/record.mjs`): `touch` → `rt.touch`, `mouse` → `pointer_*`,
+//! `wheel` → `wheel_event` with Rune signs (`−DOM delta`, `precise`, as Rune's web backend reports a
+//! `deltaMode 0` wheel), Ctrl+wheel → `magnify_event{wheel}` with Rune's web `−deltaY / 200` mapping, `key` →
+//! `rt.key`/`key_up`. `gesture`/`pinch` (CDP synthesized gestures) have no headless equivalent and are skipped
+//! (reported in the header record). Inputs are delivered at the first frame whose time is ≥ the step time.
+//!
+//! Setup: `open: i` clicks (mouse) or taps (touch) trigger `i` after scrolling it into view, then waits for
+//! the lightbox to settle; `scroll_page`/`wait*` are no-ops (the port's page is the gallery section only, so
+//! closed-page coordinates are remapped onto the same tile, see `remap`).
+
+use std::io::Write as _;
+
+use ramka::core::TriggerId;
+use ramka::keys;
+use ramka_demo::{DemoApp, FixtureKind, trace};
+use rune::{Env, Key, KeyEvent, MagnifyEvent, Mods, Runtime, TouchPhase, WheelEvent};
+use serde_json::Value;
+
+const DT: f64 = 1.0 / 60.0;
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let rec_path = args
+        .first()
+        .expect("usage: replay <recording.json> [out.jsonl]");
+    let out_path = args.get(1).cloned();
+    let rec: Value =
+        serde_json::from_str(&std::fs::read_to_string(rec_path).expect("read recording"))
+            .expect("parse recording");
+    let lines = replay(&rec);
+    let mut out: Box<dyn std::io::Write> = match out_path {
+        Some(p) => Box::new(std::fs::File::create(p).expect("create out")),
+        None => Box::new(std::io::stdout()),
+    };
+    for l in lines {
+        writeln!(out, "{l}").unwrap();
+    }
+}
+
+struct Lane {
+    rt: Runtime<DemoApp>,
+    clock: f64,
+}
+
+impl Lane {
+    fn frame(&mut self) {
+        self.rt.frame(DT);
+        self.clock += DT;
+    }
+    fn run(&mut self, secs: f64) {
+        for _ in 0..(secs / DT).round() as usize {
+            self.frame();
+        }
+    }
+    fn click(&mut self, x: f32, y: f32) {
+        self.rt.pointer_move(x, y);
+        self.rt.pointer_down(x, y);
+        self.frame();
+        self.rt.pointer_up(x, y);
+        self.frame();
+    }
+    fn tap(&mut self, x: f32, y: f32) {
+        self.rt.touch(1, TouchPhase::Started, x, y, self.clock);
+        self.frame();
+        self.rt.touch(1, TouchPhase::Ended, x, y, self.clock);
+        self.frame();
+    }
+}
+
+fn key_of(k: &str) -> Option<Key> {
+    Some(match k {
+        "ArrowRight" => Key::Right,
+        "ArrowLeft" => Key::Left,
+        "ArrowUp" => Key::Up,
+        "ArrowDown" => Key::Down,
+        "Enter" => Key::Enter,
+        "Escape" => Key::Escape,
+        "Tab" => Key::Tab,
+        "Home" => Key::Home,
+        "End" => Key::End,
+        " " | "Space" => Key::Text(" ".into()),
+        k if k.chars().count() == 1 => Key::Text(k.into()),
+        _ => return None,
+    })
+}
+
+fn key_event(k: &str) -> Option<KeyEvent> {
+    // "Shift+Tab"
+    let (shift, name) = match k.strip_prefix("Shift+") {
+        Some(rest) => (true, rest),
+        None => (false, k),
+    };
+    Some(KeyEvent {
+        key: key_of(name)?,
+        mods: Mods {
+            shift,
+            ..Mods::default()
+        },
+    })
+}
+
+fn f(v: &Value, k: &str) -> f32 {
+    v[k].as_f64().unwrap_or(0.0) as f32
+}
+
+/// The trigger rect (viewport coords) the port shows for tile `i`.
+fn trigger_rect(rt: &Runtime<DemoApp>, i: usize) -> Option<[f64; 4]> {
+    let m = rt.state.lb.measurements()?;
+    m.triggers
+        .iter()
+        .find(|t| t.id == TriggerId(i as u64))
+        .and_then(|t| t.morph_rect)
+        .map(|r| [r.left, r.top, r.width, r.height])
+}
+
+pub fn replay(rec: &Value) -> Vec<String> {
+    let sc = &rec["scenario"];
+    let vw = sc["viewport"][0].as_f64().unwrap() as f32;
+    let vh = sc["viewport"][1].as_f64().unwrap() as f32;
+    let touch = sc["input"].as_str() == Some("touch");
+    let dark = sc["color_scheme"].as_str() == Some("dark");
+    let mut rt = Runtime::new(
+        ramka_demo::init(FixtureKind::Home),
+        ramka_demo::view,
+        (vw, vh),
+        Env::new(dark, 1.0),
+    );
+    rt.poll = Some(ramka_demo::poll);
+    rt.on_key = Some(ramka_demo::app::on_key);
+    rt.check_live_only(false);
+    if sc["reduced_motion"].as_bool() == Some(true) {
+        rt.set_system_reduced_motion(true);
+    }
+    let mut lane = Lane { rt, clock: 0.0 };
+    lane.rt.frame(0.0);
+    lane.rt.frame(0.0);
+    lane.run(0.5);
+
+    let mut skipped = Vec::new();
+    // Closed-page coordinate remap: live tile → port tile (the port's page has no hero above the gallery).
+    let mut remap: Option<(usize, [f64; 4])> = None;
+    if let Some(r) = rec["pre"]["triggers"].as_array() {
+        // The tile the first pointer/touch lands on in the recording.
+        let first = sc["steps_expanded"].as_array().and_then(|s| {
+            s.iter().find_map(|st| {
+                let p = st.get("mouse").or_else(|| st.get("touch"))?;
+                Some((p["x"].as_f64()?, p["y"].as_f64()?))
+            })
+        });
+        if let Some((x, y)) = first {
+            for (i, t) in r.iter().enumerate() {
+                let Some(a) = t.as_array() else { continue };
+                let b: Vec<f64> = a.iter().filter_map(Value::as_f64).collect();
+                if b.len() == 4 && x >= b[0] && x <= b[0] + b[2] && y >= b[1] && y <= b[1] + b[3] {
+                    remap = Some((i, [b[0], b[1], b[2], b[3]]));
+                    break;
+                }
+            }
+        }
+    }
+
+    for s in sc["setup"].as_array().into_iter().flatten() {
+        if let Some(i) = s["open"].as_u64() {
+            open(&mut lane, i as usize, touch);
+        } else if let Some(k) = s["key"].as_str() {
+            if let Some(ev) = key_event(k) {
+                lane.rt.key(ev.clone());
+                lane.frame();
+                lane.rt.key_up(ev);
+                lane.frame();
+            }
+        } else if let Some(h) = s["hover"].as_array() {
+            let (x, y) = (h[0].as_f64().unwrap() as f32, h[1].as_f64().unwrap() as f32);
+            lane.rt.pointer_move(x, y);
+            lane.frame();
+        }
+    }
+    lane.run(0.3);
+    let park = sc["park_mouse"].as_array();
+    let (px, py) = park.map_or((2.0, 2.0), |p| {
+        (
+            p[0].as_f64().unwrap_or(2.0) as f32,
+            p[1].as_f64().unwrap_or(2.0) as f32,
+        )
+    });
+    if !touch {
+        lane.rt.pointer_move(px, py);
+    }
+    lane.run(0.2);
+
+    // Shift for closed-page steps: live tile rect → the port's rect of the same tile (same relative point).
+    let shift = remap.and_then(|(i, live)| {
+        if lane.rt.state.lb.view().mounted {
+            return None;
+        }
+        // Scroll the port's tile into view first if needed.
+        let port = trigger_rect(&lane.rt, i)?;
+        Some((i, live, port))
+    });
+    let map_xy = |x: f32, y: f32, mounted: bool| -> (f32, f32) {
+        match (shift, mounted) {
+            (Some((_, live, port)), false) => {
+                let u = (f64::from(x) - live[0]) / live[2];
+                let v = (f64::from(y) - live[1]) / live[3];
+                (
+                    (port[0] + u * port[2]) as f32,
+                    (port[1] + v * port[3]) as f32,
+                )
+            }
+            _ => (x, y),
+        }
+    };
+
+    trace::enable();
+    let t0 = lane.clock;
+    let duration = sc["duration_ms"].as_f64().unwrap_or(1500.0) / 1000.0;
+    let steps: Vec<Value> = sc["steps_expanded"].as_array().cloned().unwrap_or_default();
+    let mut next = 0;
+    let mut mods = Mods::default();
+    let mut presented_checks = Vec::new();
+    let mut header = serde_json::json!({
+        "lane": "headless",
+        "id": rec["id"],
+        "dt_ms": DT * 1000.0,
+        "remap": shift.map(|(i, live, port)| serde_json::json!({"trigger": i, "live": live, "port": port})),
+    });
+    let mut out = Vec::new();
+    while lane.clock - t0 <= duration + 1e-9 {
+        let t_ms = (lane.clock - t0) * 1000.0;
+        while next < steps.len() && steps[next]["t"].as_f64().unwrap_or(0.0) <= t_ms + 1e-6 {
+            let st = &steps[next];
+            next += 1;
+            let mounted = lane.rt.state.lb.view().mounted;
+            let at = lane.clock;
+            if let Some(tch) = st.get("touch") {
+                let (x, y) = map_xy(f(tch, "x"), f(tch, "y"), mounted);
+                let id = tch["id"].as_u64().unwrap_or(1);
+                let phase = match tch["phase"].as_str() {
+                    Some("start") => TouchPhase::Started,
+                    Some("move") => TouchPhase::Moved,
+                    Some("end") => TouchPhase::Ended,
+                    _ => TouchPhase::Cancelled,
+                };
+                lane.rt.touch(id, phase, x, y, at);
+            } else if let Some(m) = st.get("mouse") {
+                let (x, y) = map_xy(f(m, "x"), f(m, "y"), mounted);
+                match m["phase"].as_str() {
+                    Some("down") => lane.rt.pointer_down(x, y),
+                    Some("up") => lane.rt.pointer_up(x, y),
+                    _ => lane.rt.pointer_move(x, y),
+                }
+            } else if let Some(w) = st.get("wheel") {
+                let (x, y) = (f(w, "x"), f(w, "y"));
+                let (dx, dy) = (f(w, "dx"), f(w, "dy"));
+                let ctrl = w["ctrl"].as_bool() == Some(true);
+                let shift_key = w["shift"].as_bool() == Some(true);
+                if ctrl {
+                    // Rune web: Ctrl+wheel → `pinch_wheel(x, y, rune_dy)` → magnify `rune_dy / 200`.
+                    lane.rt
+                        .magnify_event(MagnifyEvent::new(-dy / 200.0).at(x, y).wheel(true));
+                } else {
+                    // Chrome swaps Shift+vertical into horizontal before the page sees it off macOS;
+                    // ramka.dev under CDP reports deltaY with shiftKey: Rune's wheel_delta swaps too.
+                    let (dx, dy) = if shift_key && dx == 0.0 {
+                        (dy, 0.0)
+                    } else {
+                        (dx, dy)
+                    };
+                    let mut ev = WheelEvent::new(-dx, -dy).at(x, y);
+                    ev.precise = true;
+                    ev.mods = Mods {
+                        shift: shift_key,
+                        ..Mods::default()
+                    };
+                    lane.rt.wheel_event(ev);
+                }
+            } else if let Some(k) = st.get("key") {
+                let name = k["key"].as_str().unwrap_or("");
+                if name == "Shift" {
+                    mods.shift = k["phase"].as_str() == Some("down");
+                    continue;
+                }
+                if let Some(mut ev) = key_event(name) {
+                    ev.mods.shift |= mods.shift;
+                    match k["phase"].as_str() {
+                        Some("up") => {
+                            lane.rt.key_up(ev);
+                        }
+                        Some("down") => lane.rt.key(ev),
+                        _ => {
+                            lane.rt.key(ev.clone());
+                            lane.rt.key_up(ev);
+                        }
+                    }
+                }
+            } else if let Some(h) = st.get("hover").and_then(Value::as_array) {
+                let (x, y) = (h[0].as_f64().unwrap() as f32, h[1].as_f64().unwrap() as f32);
+                lane.rt.pointer_move(x, y);
+            } else if st.get("gesture").is_some() || st.get("pinch").is_some() {
+                skipped.push(st.clone());
+            }
+        }
+        lane.frame();
+        // Validate trace's composed item rect against Rune's presented rect.
+        let v = lane.rt.state.lb.view();
+        if v.mounted
+            && let (Some(p), Some(c)) = (
+                lane.rt.presented(&keys::media(v.active_index)),
+                trace::active_media_rect(&lane.rt.state),
+            )
+        {
+            let d = [
+                f64::from(p.0[0]) - c.left,
+                f64::from(p.0[1]) - c.top,
+                f64::from(p.0[2]) - c.width,
+                f64::from(p.0[3]) - c.height,
+            ];
+            presented_checks.push(d.iter().fold(0.0f64, |a, b| a.max(b.abs())));
+        }
+        for l in trace::drain() {
+            out.push(stamp(&l, t0));
+        }
+    }
+    header["skipped_steps"] = Value::from(skipped.len());
+    header["item_rect_vs_presented_max_px"] =
+        Value::from(presented_checks.iter().fold(0.0f64, |a, b| a.max(*b)));
+    let mut all = vec![header.to_string()];
+    all.extend(out);
+    all
+}
+
+/// Add `t` (ms since the first input) from the record's `now`.
+fn stamp(line: &str, t0: f64) -> String {
+    let mut v: Value = serde_json::from_str(line).expect("trace json");
+    let now = v["now"].as_f64().unwrap_or(0.0);
+    v["t"] = Value::from(((now - t0 * 1000.0) * 100.0).round() / 100.0);
+    v.to_string()
+}
+
+fn open(lane: &mut Lane, i: usize, touch: bool) {
+    // Scroll the tile into view (instant), like Playwright's scrollIntoViewIfNeeded.
+    let vh = lane
+        .rt
+        .state
+        .lb
+        .measurements()
+        .map_or(720.0, |m| m.viewport.height);
+    if let Some(r) = trigger_rect(&lane.rt, i)
+        && (r[1] < 0.0 || r[1] + r[3] > vh)
+    {
+        let scroll = lane
+            .rt
+            .state
+            .lb
+            .measurements()
+            .map_or(0.0, |m| m.page_scroll.y);
+        let target = (scroll + r[1] + r[3] / 2.0 - vh / 2.0).max(0.0);
+        lane.rt.update(move |_, tx| {
+            tx.scroll_to_instant(keys::page(), 0.0, target as f32);
+        });
+        lane.run(0.2);
+    }
+    let (x, y) = lane
+        .rt
+        .find(&keys::trigger(TriggerId(i as u64)))
+        .expect("trigger on screen");
+    if touch {
+        lane.tap(x, y);
+    } else {
+        lane.click(x, y);
+    }
+    lane.run(1.5);
+}

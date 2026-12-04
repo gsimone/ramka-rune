@@ -113,6 +113,8 @@
       caption: caption ? caption.textContent : null,
       caption_opacity: opacity(caption && caption.parentElement),
       page_overflow: html.style.overflow || null,
+      // L-COMPARE: the active media's on-screen box (track scroll, zoom and pull transforms included).
+      item_rect: activeItem ? rect(q('[data-ramka-media]', activeItem)) : null,
     };
     if (tooltip) {
       const t = cs(tooltip);
@@ -261,6 +263,10 @@
     },
     snapshot,
     describe,
+    // L-COMPARE: every trigger's viewport rect (closed-page coordinate remap onto the port's tiles).
+    triggers() {
+      return qa('[data-ramka-trigger]').map(rect);
+    },
     geometry() {
       // Slides scroll geometry (GES-101/104): fractional slide boxes relative to the scroll origin,
       // the browser's snap offsets (centre alignment) and ramka's integer offsetLeft/offsetWidth.

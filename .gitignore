@@ -5,3 +5,4 @@ node_modules/
 .wt/
 .wt-*/
 .gate.log
+tools/live/report/runs/

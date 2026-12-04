@@ -305,7 +305,7 @@ async function record(browser, sc, rep) {
   page.on('response', (r) => { if (r.url().replace(/\/$/, '') === opt('url', 'https://ramka.dev')) resp.push({ status: r.status(), headers: r.headers() }); });
   await runSetup(page, cdp, sc);
   if (sc.settle_before !== false) await waitSettled(page);
-  const pre = await page.evaluate(() => window.__ramkaSampler.snapshot());
+  const pre = await page.evaluate(() => ({ ...window.__ramkaSampler.snapshot(), triggers: window.__ramkaSampler.triggers() }));
   const geometry = await page.evaluate(() => window.__ramkaSampler.geometry());
   const meta = await siteMeta(page);
   const frames = [];
@@ -745,7 +745,12 @@ async function main() {
   }
 }
 
-main().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+// Shared with the L-COMPARE runner (run-rune-web.mjs).
+export { loadScenarios, expand, validate, contextFor, makeDispatcher, sleep, VK };
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+  main().catch((e) => {
+    console.error(e);
+    process.exit(1);
+  });
+}

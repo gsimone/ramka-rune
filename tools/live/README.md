@@ -87,3 +87,37 @@ events, interval_ms, profile: flat|decay, ratio, ctrl}`, `tap {x, y, ms}`, `clic
    with a note of the device, iOS version and gesture; run `node record.mjs --fit` to analyse alongside the
    Chromium recordings.
 5. Timeline → record with "JavaScript & Events" and "Rendering Frames" when frame-exact latency is needed.
+
+## Comparator (L-COMPARE)
+
+```sh
+scripts/web.sh                                    # web build → target/web (wasm exports ramka_trace/ramka_probe)
+cd tools/live
+node run-rune-web.mjs --set                       # web lane: every scenario of compare-set.json → report/runs/<id>.web.jsonl
+node compare.mjs --all --headless                 # headless lane (cargo example `replay`) + compare both lanes
+open report/index.html                            # per-scenario table + live/port plots; report/summary.json
+```
+
+- **Scenario set:** `compare-set.json` (groups morph, navigation, wheel, touch, zoom, pull, keys). Extra scenarios for
+  the fidelity pass live in `scenarios/fidelity.json` (`FID-*`). Recordings carry two L-COMPARE fields added to
+  `sampler.js`: `item_rect` (the active `[data-ramka-media]` box, transforms included) and `pre.triggers` (every
+  tile's viewport rect).
+- **Port trace** (`demo/src/trace.rs`): one record per poll with the sampler's field names (`active_index`,
+  `scroll_left`, `item_rect`, `zoom` matrix, `pull`, opacities, `strip_track_x`, `flight` clip/radii/opacities,
+  `focus`…). Native: `trace::enable/drain` (headless replay, `demo/examples/replay.rs`); wasm: `ramka_trace_start()`,
+  `ramka_trace()`, `ramka_probe()`.
+- **Web lane** (`run-rune-web.mjs`): the Rune web build in the same Playwright Chromium (`--enable-unsafe-webgpu`),
+  same context emulation, same CDP input (`record.mjs`'s dispatcher, pipelined with planned timestamps). `t = 0` =
+  the first input event the page saw (sampler event log), port time = the trace's `performance.now()` stamp.
+- **Headless lane** (`cargo run -p ramka-demo --example replay -- <recording.json> <out.jsonl>`): Rune's in-process
+  `Runtime`, virtual 60 Hz clock, inputs delivered at the first frame ≥ their time. CDP `synthesizeScrollGesture`/
+  `synthesizePinchGesture` steps have no equivalent there and are skipped (web lane only).
+- **Closed-page remap:** the port's page is the gallery section only (no hero, DEVIATIONS UI-600), so a click/tap on a
+  tile while the lightbox is closed is remapped onto the port's rect of the same tile; morph flights are then compared
+  in endpoint-normalised form (progress between each side's own first/last flight rect × the live travel).
+- **Morph alignment:** when both sides fly, continuous channels are aligned on the first flight frame and the input →
+  first morph frame latency is reported separately (`morph start Δ`).
+- **Metrics:** per channel `max`/`rms` of |port − live| at the live frame times (port linearly interpolated), and
+  `±1f` = the same error allowing a one-frame time shift. Discrete channels (index, open, focus, disabled, hidden
+  tile) report per-change time offsets and mismatches. Tolerances (PLAN §7.4): 0.5 px (carousel 2 % of the stride),
+  opacity 0.01, discrete 16.7 ms.

@@ -89,6 +89,7 @@ pub fn view(s: &DemoApp, cx: &mut Cx<DemoApp>) -> El {
 pub fn poll(s: &mut DemoApp, now: f64, tx: &mut Tx) -> bool {
     let lb = s.lb.poll(now, tx);
     let skin = s.skin.poll(now, &s.lb, tx);
+    crate::trace::on_poll(s, now, tx);
     skin || lb
 }
 

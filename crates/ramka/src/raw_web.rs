@@ -5,6 +5,11 @@
 //! lightbox clock, GES-160/R3). Rune events stay the source of geometry and phases. Owner: **I-RAWINPUT**.
 //! Compiled only on `wasm32`.
 //!
+//! The listeners sit on `window` in the **capture** phase (filtered to the canvas): Rune's own canvas listeners
+//! handle pointer down/up synchronously, so a target-phase tap registered after them would still hold the
+//! *previous* event when Rune's drag handler reads it (found by L-COMPARE: a stale `pointerup` timestamp made
+//! the pull snap-back start seconds in the past and finish on its first frame).
+//!
 //! Time mapping: each `poll` anchors `(performance.now(), now_ms)`; a DOM `timeStamp` maps to
 //! `now_ms_anchor + (timeStamp − perf_anchor)`, clamped to `≤ now_ms` (the same rule as `InputClock`).
 //!
@@ -66,13 +71,20 @@ fn kind_of(pointer_type: &str) -> PointerKind {
 pub fn install() -> Option<Rc<RefCell<RawTap>>> {
     let document = web_sys::window()?.document()?;
     let canvas = document.query_selector("canvas[data-rune-canvas]").ok()??;
+    let window = web_sys::window()?;
     let tap = Rc::new(RefCell::new(RawTap::default()));
     let opts = web_sys::AddEventListenerOptions::new();
     opts.set_passive(true);
+    opts.set_capture(true);
+    let canvas: web_sys::EventTarget = canvas.into();
     for name in ["pointerdown", "pointermove", "pointerup", "pointercancel"] {
         let tap = tap.clone();
+        let target = canvas.clone();
         let cb =
             Closure::<dyn FnMut(web_sys::PointerEvent)>::new(move |e: web_sys::PointerEvent| {
+                if e.target().as_ref() != Some(&target) {
+                    return;
+                }
                 let ev = RawEvent {
                     kind: kind_of(&e.pointer_type()),
                     id: e.pointer_id(),
@@ -85,7 +97,7 @@ pub fn install() -> Option<Rc<RefCell<RawTap>>> {
                     _ => t.up = Some(ev),
                 }
             });
-        canvas
+        window
             .add_event_listener_with_callback_and_add_event_listener_options(
                 name,
                 cb.as_ref().unchecked_ref(),
@@ -97,10 +109,13 @@ pub fn install() -> Option<Rc<RefCell<RawTap>>> {
     }
     {
         let tap = tap.clone();
+        let target = canvas.clone();
         let cb = Closure::<dyn FnMut(web_sys::WheelEvent)>::new(move |e: web_sys::WheelEvent| {
-            tap.borrow_mut().wheel = Some(e.time_stamp());
+            if e.target().as_ref() == Some(&target) {
+                tap.borrow_mut().wheel = Some(e.time_stamp());
+            }
         });
-        canvas
+        window
             .add_event_listener_with_callback_and_add_event_listener_options(
                 "wheel",
                 cb.as_ref().unchecked_ref(),
