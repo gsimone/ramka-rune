@@ -25,6 +25,8 @@ use rune::{Env, Key, KeyEvent, MagnifyEvent, Mods, Runtime, TouchPhase, WheelEve
 use serde_json::Value;
 
 const DT: f64 = 1.0 / 60.0;
+/// How far past a frame's vsync time its callbacks still see new input (ms).
+const FRAME_CALLBACK_SLACK_MS: f64 = 3.0;
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -251,7 +253,19 @@ pub fn replay(rec: &Value) -> Vec<String> {
     let mut out = Vec::new();
     while lane.clock - t0 <= duration + 1e-9 {
         let t_ms = (lane.clock - t0) * 1000.0;
-        while next < steps.len() && steps[next]["t"].as_f64().unwrap_or(0.0) <= t_ms + 1e-6 {
+        // Key steps up to a few ms past this frame's time: Chrome runs a frame's callbacks a few ms after its
+        // vsync time, so a key event that lands just after it still shows in it (pointer/wheel steps keep their
+        // exact times: the core's time-based models read them).
+        let slack = |st: &Value| {
+            if st.get("key").is_some() {
+                FRAME_CALLBACK_SLACK_MS
+            } else {
+                1e-6
+            }
+        };
+        while next < steps.len()
+            && steps[next]["t"].as_f64().unwrap_or(0.0) <= t_ms + slack(&steps[next])
+        {
             let st = &steps[next];
             next += 1;
             let mounted = lane.rt.state.lb.view().mounted;
