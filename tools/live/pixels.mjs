@@ -19,7 +19,7 @@ import { contextFor, sleep } from './record.mjs';
 import { serve, launchGpu, bootPort, waitPortSettled } from './run-rune-web.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const OUT = path.join(HERE, 'report', 'pixels');
+const OUT_DEFAULT = path.join(HERE, 'report', 'pixels');
 const argv = process.argv.slice(2);
 const opt = (n, d) => {
   const i = argv.indexOf('--' + n);
@@ -28,7 +28,9 @@ const opt = (n, d) => {
 const STATES = ['home', 'open', 'zoomed', 'pull', 'tooltip', 'focus'];
 const VPS = [[1280, 720], [412, 839]];
 const SCHEMES = ['light', 'dark'];
-const DPR = 2;
+// --dpr n (default 2), --web <dir> (default target/web), --out <dir> (default report/pixels).
+const DPR = Number(opt('dpr', '2'));
+const OUT = path.resolve(opt('out', OUT_DEFAULT));
 
 const probe = (page) => page.evaluate(async () => JSON.parse((await import('/app.js')).ramka_probe()));
 
@@ -219,7 +221,7 @@ async function score(page, a, b, regions, sidePath) {
 
 async function main() {
   fs.mkdirSync(OUT, { recursive: true });
-  const webDir = path.join(HERE, '..', '..', 'target', 'web');
+  const webDir = path.resolve(opt('web', path.join(HERE, '..', '..', 'target', 'web')));
   const server = await serve(webDir);
   const base = 'http://127.0.0.1:' + server.address().port;
   const browser = await launchGpu();

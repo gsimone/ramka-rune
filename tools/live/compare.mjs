@@ -471,7 +471,10 @@ function liveSpread(list) {
     const rec = JSON.parse(fs.readFileSync(rf, 'utf8'));
     const reps = fs.readdirSync(dir).filter((f) => f.startsWith(id + '.') && /\.\d+\.json$/.test(f) && f.slice(id.length + 1).match(/^\d+\.json$/));
     if (!reps.length) continue;
-    const sums = reps.map((f) => compareOne(rec, liveAsPort(JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))), 'live').summary);
+    // The promoted reference (--promote) is one of the repeats: it is not its own spread.
+    const others = reps.filter((f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')).recorded_at !== rec.recorded_at);
+    if (!others.length) continue;
+    const sums = others.map((f) => compareOne(rec, liveAsPort(JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))), 'live').summary);
     const max = (k) => Math.max(...sums.map((s) => s[k] ?? 0));
     out[id] = { n: sums.length, px_1f: max('px_max_1f'), opacity_1f: max('opacity_max_1f'), discrete_ms: max('discrete_ms'), discrete_mismatch: max('discrete_mismatch'), runs: sums.map((s) => ({ px_1f: s.px_max_1f, opacity_1f: s.opacity_max_1f, discrete_ms: s.discrete_ms, mismatch: s.discrete_mismatch })) };
     console.log(`${id.padEnd(32)} live×${sums.length} px±1f ${sums.map((s) => f2(s.px_max_1f)).join(' ')} | op±1f ${sums.map((s) => f2(s.opacity_max_1f)).join(' ')} | disc ${sums.map((s) => f2(s.discrete_ms) + '/' + s.discrete_mismatch).join(' ')}`);
@@ -494,8 +497,36 @@ function spreadGate(s, ls) {
   return { px_tol: px, op_tol: op, ms_tol: ms, pass: s.px_max_1f <= px && s.opacity_max_1f <= op && s.discrete_ms <= ms + 0.01 && s.discrete_mismatch <= ls.discrete_mismatch };
 }
 
+/**
+ * --promote: make the calibrated, phase-locked repeat that agrees best with the other repeats the scenario's
+ * reference (the first recordings were made in one 24-minute run without the per-scenario clock calibration;
+ * their input stamps can sit tens of ms away from the arrival). The old reference moves to recordings/legacy/.
+ */
+function promote(list) {
+  const dir = path.join(REC_DIR, 'repeats');
+  const legacy = path.join(REC_DIR, 'legacy');
+  fs.mkdirSync(legacy, { recursive: true });
+  const score = (s) => s.px_max_1f / s.px_tol + s.opacity_max_1f * 50 + s.discrete_mismatch * 10;
+  for (const id of list) {
+    const reps = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.slice(id.length + 1).match(/^\d+\.json$/) && f.startsWith(id + '.')) : [];
+    if (reps.length < 2) continue;
+    const recs = reps.map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')));
+    const cost = recs.map((a, i) => Math.max(...recs.map((b, j) => (i === j ? 0 : score(compareOne(a, liveAsPort(b), 'live').summary)))));
+    const best = cost.indexOf(Math.min(...cost));
+    const ref = path.join(REC_DIR, id + '.json');
+    if (fs.existsSync(ref) && !fs.existsSync(path.join(legacy, id + '.json'))) {
+      fs.renameSync(ref, path.join(legacy, id + '.json'));
+      if (fs.existsSync(ref + 'l')) fs.renameSync(ref + 'l', path.join(legacy, id + '.jsonl'));
+    }
+    fs.writeFileSync(ref, JSON.stringify(recs[best]));
+    fs.writeFileSync(ref + 'l', recs[best].frames.map((f) => JSON.stringify(f)).join('\n') + '\n');
+    console.log(id.padEnd(32), 'reference ←', reps[best], 'costs', cost.map((c) => c.toFixed(2)).join(' '));
+  }
+}
+
 async function main() {
   const list = ids();
+  if (flag('promote')) return promote(list);
   if (flag('live-spread')) {
     fs.mkdirSync(path.dirname(SPREAD_FILE), { recursive: true });
     fs.writeFileSync(SPREAD_FILE, JSON.stringify(liveSpread(list), null, 1));
