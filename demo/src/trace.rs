@@ -240,7 +240,8 @@ fn flight_json(f: &FlightFrame, out: &mut Obj) {
     out.raw("flight", &o.done());
 }
 
-fn focus_name(key: Option<&str>) -> String {
+/// The sampler's name for a focused key (`body` when nothing is focused).
+pub fn focus_name(key: Option<&str>) -> String {
     let Some(k) = key else {
         return "body".into();
     };

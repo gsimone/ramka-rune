@@ -376,8 +376,11 @@ pub fn replay(rec: &Value) -> Vec<String> {
             ];
             presented_checks.push(d.iter().fold(0.0f64, |a, b| a.max(b.abs())));
         }
+        // The frame Rune presents carries the focus its handlers moved this frame; the poll that wrote the
+        // record still read the previous one (a Tab landed one frame late in the trace, not on screen).
+        let presented = trace::focus_name(lane.rt.presented_focus_key());
         for l in trace::drain() {
-            out.push(stamp(&l, t0));
+            out.push(stamp_focus(&stamp(&l, t0), &presented));
         }
     }
     header["skipped_steps"] = Value::from(skipped.len());
@@ -406,6 +409,14 @@ fn live_frame_phase(rec: &Value) -> f64 {
 }
 
 /// Add `t` (ms since the first input) from the record's `now`.
+fn stamp_focus(line: &str, presented: &str) -> String {
+    let mut v: Value = serde_json::from_str(line).expect("trace json");
+    if v["focus"].as_str().is_some_and(|f| f != "body") {
+        v["focus"] = Value::from(presented);
+    }
+    v.to_string()
+}
+
 fn stamp(line: &str, t0: f64) -> String {
     let mut v: Value = serde_json::from_str(line).expect("trace json");
     let now = v["now"].as_f64().unwrap_or(0.0);

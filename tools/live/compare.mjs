@@ -400,9 +400,14 @@ function summarise(res, rec) {
   // Discrete offsets after removing the measured latency.
   let msa = 0;
   for (const d of Object.values(res.discrete)) for (const p of d.pairs) if (p.dt != null) msa = Math.max(msa, Math.abs(p.dt - (res.latency_ms ?? 0)));
-  const pass = px1 <= pxTol && op1 <= TOL.opacity && zs <= 0.01 && ms <= TOL.ms + 0.01 && missing === 0;
+  // "One frame" = one of the recording's own frame intervals (16.6–16.8 ms under headless Chromium) plus the
+  // 0.1 ms rounding of the recorded rAF times; a discrete change one frame off on both clocks measures 16.73.
+  const rafs = rec.frames.map((f) => f.raf).filter((v) => v != null);
+  const gaps = rafs.slice(1).map((v, i) => v - rafs[i]).filter((d) => d > 8 && d < 25).sort((a, b) => a - b);
+  const frameTol = (gaps.length ? gaps[gaps.length >> 1] : TOL.ms) + 0.1;
+  const pass = px1 <= pxTol && op1 <= TOL.opacity && zs <= 0.01 && ms <= frameTol && missing === 0;
   const shape = pxa <= pxTol && opa <= TOL.opacity && missing === 0;
-  return { px_max: px, px_max_1f: px1, opacity_max: op, opacity_max_1f: op1, zoom_scale_1f: zs, discrete_ms: ms, discrete_mismatch: missing, px_tol: pxTol, morph_start_ms: morph, latency_ms: res.latency_ms ?? 0, px_aligned: pxa, opacity_aligned: opa, discrete_ms_aligned: msa, pass, shape_pass: shape };
+  return { frame_tol_ms: frameTol, px_max: px, px_max_1f: px1, opacity_max: op, opacity_max_1f: op1, zoom_scale_1f: zs, discrete_ms: ms, discrete_mismatch: missing, px_tol: pxTol, morph_start_ms: morph, latency_ms: res.latency_ms ?? 0, px_aligned: pxa, opacity_aligned: opa, discrete_ms_aligned: msa, pass, shape_pass: shape };
 }
 
 /** Median and spread (max − min) of the per-run summaries of repeated port runs. */
@@ -493,8 +498,8 @@ function spreadGate(s, ls) {
   if (!ls) return null;
   const px = Math.max(s.px_tol, ls.px_1f);
   const op = Math.max(TOL.opacity, ls.opacity_1f);
-  const ms = Math.max(TOL.ms, ls.discrete_ms);
-  return { px_tol: px, op_tol: op, ms_tol: ms, pass: s.px_max_1f <= px && s.opacity_max_1f <= op && s.discrete_ms <= ms + 0.01 && s.discrete_mismatch <= ls.discrete_mismatch };
+  const ms = Math.max(s.frame_tol_ms, ls.discrete_ms + 0.1);
+  return { px_tol: px, op_tol: op, ms_tol: ms, pass: s.px_max_1f <= px && s.opacity_max_1f <= op && s.discrete_ms <= ms && s.discrete_mismatch <= ls.discrete_mismatch };
 }
 
 /**
