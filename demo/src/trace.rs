@@ -53,15 +53,25 @@ pub fn probe() -> String {
 
 /// Called by `app::poll` after the lightbox and the skin polled: append this frame's record when enabled and
 /// refresh the probe.
-pub fn on_poll(s: &DemoApp, now_s: f64, tx: &Tx) {
-    BUF.with(|b| {
+pub fn on_poll(s: &DemoApp, now_s: f64, tx: &mut Tx) {
+    let on = BUF.with(|b| {
         let mut b = b.borrow_mut();
         if b.on {
             let rec = trace_record(s, now_s * 1000.0, tx);
             b.lines.push(rec);
         }
         b.probe = probe_json(s);
+        b.on
     });
+    // Web: keep polling every frame while tracing (no visual change claimed), so the trace also sees changes
+    // Rune would not poll for (a focus return after the close ghost). Headless runs poll every `frame(dt)`
+    // already; an extra wake there would add polls inside a frame and change the frame-stepped physics.
+    #[cfg(target_arch = "wasm32")]
+    if on {
+        tx.wake_after(std::time::Duration::ZERO);
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    let _ = (on, &tx);
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -236,13 +246,17 @@ fn focus_name(key: Option<&str>) -> String {
 /// One JSONL trace record for the current frame. `now_ms` = lightbox clock.
 pub fn trace_record(s: &DemoApp, now_ms: f64, tx: &Tx) -> String {
     let v = s.lb.view();
+    let ghost = s.lb.is_closing_ghost();
     let mut o = Obj::new();
     o.num("now", now_ms);
     o.opt("perf", perf_now());
-    o.bool("present", v.mounted);
-    o.bool("open", v.mounted && v.open);
+    // The close ghost (MOR-051) is the port's stand-in for the frozen old root: the core has unmounted the
+    // overlay, as ramka.dev removes Content at the close commit.
+    o.bool("present", v.mounted && !ghost);
+    o.bool("ghost", ghost);
+    o.bool("open", v.mounted && v.open && !ghost);
     let i = v.active_index;
-    o.opt("active_index", v.mounted.then_some(i as f64));
+    o.opt("active_index", (v.mounted && !ghost).then_some(i as f64));
     o.opt("scroll_left", v.mounted.then_some(v.slides.inline_position));
     o.opt("track_x", v.mounted.then_some(v.slides.track_translate_x));
     let item = v.items.iter().find(|it| it.index == i);
@@ -280,6 +294,13 @@ pub fn trace_record(s: &DemoApp, now_ms: f64, tx: &Tx) -> String {
         mounted.then_some(v.skin.backdrop_opacity),
     );
     o.num("layer_opacity", v.morph.layer_opacity);
+    // UI-710: the layout toggle's root crossfade (new frame opacity; 1 outside the 250 ms window).
+    o.num(
+        "layout_xfade",
+        s.skin
+            .layout_crossfade()
+            .map_or(1.0, |cf| f64::from(cf.new_opacity)),
+    );
     let md = s.lb.measurements().is_some_and(|m| m.viewport.width >= MD);
     o.opt(
         "chrome_opacity",
@@ -293,7 +314,11 @@ pub fn trace_record(s: &DemoApp, now_ms: f64, tx: &Tx) -> String {
     // times the dock's, as the sampler's chain opacity reads it.
     o.opt(
         "strip_opacity",
-        mounted.then(|| f64::from(s.skin.strip_opacity() * s.skin.bottom_chrome().opacity)),
+        mounted.then(|| {
+            f64::from(
+                s.skin.strip_opacity() * s.skin.bottom_chrome().opacity * s.skin.dock_opacity(),
+            )
+        }),
     );
     o.opt("strip_track_x", v.mounted.then_some(v.strip.track_x));
     o.opt(
@@ -332,11 +357,15 @@ pub fn trace_record(s: &DemoApp, now_ms: f64, tx: &Tx) -> String {
     let hidden = v.triggers.iter().position(|t| t.opacity < 1.0);
     o.opt("trigger_hidden", hidden.map(|h| h as f64));
     o.opt("trigger_opacity", hidden.map(|h| v.triggers[h].opacity));
-    o.str("focus", Some(&focus_name(tx.focused())));
-    o.bool(
-        "focus_visible",
-        tx.focused().is_some() && tx.focus_visible(),
-    );
+    // While the ghost shows, Rune's focus still sits on the ghost's Content; the core has unmounted the
+    // overlay, so keys reach nothing: the equivalent of ramka.dev's `body` focus between commit and return.
+    let focus = if ghost {
+        "body".to_string()
+    } else {
+        focus_name(tx.focused())
+    };
+    o.bool("focus_visible", focus != "body" && tx.focus_visible());
+    o.str("focus", Some(&focus));
     if let Some(m) = s.lb.measurements() {
         o.num("page_scroll_y", m.page_scroll.y);
     }

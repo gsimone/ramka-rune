@@ -48,7 +48,7 @@ use rune::{Align, Color, Cx, El, Pixels, TextStyle};
 
 use crate::app::DemoApp;
 use crate::fixtures::{BackdropKind, Thumbnails};
-use crate::gallery::skin::{ChromeVisibility, ItemDim, SlidesLayout};
+use crate::gallery::skin::{ChromeVisibility, GhostMedia, ItemDim, SlidesLayout};
 use crate::photos::PHOTOS;
 use crate::theme::{self, Tokens};
 
@@ -564,6 +564,73 @@ fn rtl_goto_row(tokens: Tokens) -> El {
     row
 }
 
+/// UI-710: the media boxes of the frame on screen now, for the layout toggle's outgoing crossfade frame
+/// (content-relative rects = layout box + track translate; the toggle is hidden while zoomed or pulling, so no
+/// zoom/pull transform applies). Opacity is the item's UI-624 dim at this instant.
+pub fn ghost_frame(s: &DemoApp) -> Vec<GhostMedia> {
+    let view = s.lb.view();
+    let pass = s.lb.published_pass();
+    let layout = |key: &str| {
+        pass.layouts
+            .iter()
+            .find(|(k, _)| k == key)
+            .and_then(|(_, r)| *r)
+    };
+    let origin = layout(keys::content()).unwrap_or([0.0; 4]);
+    let md = origin[2] >= BREAKPOINT_MD;
+    let snug = s.skin.slides_layout() == SlidesLayout::Snug;
+    let dim = (snug && md).then(|| s.skin.neighbour_dim());
+    let track = view.slides.track_translate_x as f32;
+    view.items
+        .iter()
+        .filter(|it| it.visible)
+        .filter_map(|it| {
+            let r = layout(&keys::media(it.index))?;
+            let opacity = match (it.active, dim) {
+                (false, Some(d)) => d.opacity * d.filter_opacity,
+                _ => 1.0,
+            };
+            let rect = [r[0] - origin[0] + track, r[1] - origin[1], r[2], r[3]];
+            (rect[0] + rect[2] > 0.0 && rect[0] < origin[2]).then_some(GhostMedia {
+                index: it.index,
+                rect,
+                opacity,
+                radius: if md { MEDIA_RADIUS_MD } else { 0.0 },
+            })
+        })
+        .collect()
+}
+
+/// UI-710: the outgoing frame of the layout crossfade, re-rendered from [`ghost_frame`].
+fn layout_ghost(s: &DemoApp, ghost: &[GhostMedia]) -> El {
+    let mut el = rune::el()
+        .key("demo/layout-ghost")
+        .absolute(0.0, 0.0)
+        .w_full()
+        .h_full()
+        .a11y_hidden();
+    for g in ghost {
+        let Some(pixels) = pixels_at(s, g.index) else {
+            continue;
+        };
+        el = el.child(
+            rune::el()
+                .absolute(g.rect[0], g.rect[1])
+                .w(g.rect[2])
+                .h(g.rect[3])
+                .clip_rounded(g.radius)
+                .opacity(g.opacity)
+                .child(
+                    rune::el()
+                        .w_full()
+                        .h_full()
+                        .pixels_fit(&pixels, rune::SurfaceFit::Fill),
+                ),
+        );
+    }
+    el
+}
+
 /// The viewer (`Lightbox.Portal` ⊃ Backdrop + Content{top chrome, Slides, placard, dock}). Called only
 /// while `LightboxState::is_mounted()` (`gallery::gallery`).
 pub fn viewer<'a>(s: &DemoApp, lb: &'a Lb<'a, DemoApp>, cx: &mut Cx<DemoApp>) -> El {
@@ -679,7 +746,9 @@ pub fn viewer<'a>(s: &DemoApp, lb: &'a Lb<'a, DemoApp>, cx: &mut Cx<DemoApp>) ->
     let mut placard_strip: Option<El> = None;
     match (strip, strip_docked) {
         (Some(strip), true) => {
-            dock_el = Some(dock(strip, zoomed, safe[2], bottom_vis));
+            let mut vis = bottom_vis;
+            vis.opacity *= s.skin.dock_opacity();
+            dock_el = Some(dock(strip, zoomed, safe[2], vis));
         }
         (Some(strip), false) => placard_strip = Some(strip),
         (None, _) => {}
@@ -706,7 +775,26 @@ pub fn viewer<'a>(s: &DemoApp, lb: &'a Lb<'a, DemoApp>, cx: &mut Cx<DemoApp>) ->
     if s.fixture.kind == crate::fixtures::FixtureKind::RtlHandle {
         content = content.child(rtl_goto_row(tokens));
     }
-    content = content.child(slides);
+    // UI-710: the layout toggle's 250 ms crossfade, the browser's default root View Transition (`0.25s ease`,
+    // `mix-blend-mode: plus-lighter`): the new slides fade in over the outgoing frame's media boxes, additively
+    // (`dissolve`). The wrapper is always present so the slides never reparent.
+    let crossfade = s.skin.layout_crossfade();
+    let mut layout_stage = rune::el()
+        .key("demo/layout-stage")
+        .absolute(0.0, 0.0)
+        .w_full()
+        .h_full()
+        .dissolve()
+        .paint_order(if zoomed { 10 } else { 0 });
+    match crossfade {
+        Some(cf) => {
+            layout_stage = layout_stage
+                .child(slides.opacity(cf.new_opacity))
+                .child(layout_ghost(s, s.skin.layout_ghost()).opacity(cf.old_opacity));
+        }
+        None => layout_stage = layout_stage.child(slides),
+    }
+    content = content.child(layout_stage);
     if let Some(dock) = dock_el {
         content = content.child(dock);
     }

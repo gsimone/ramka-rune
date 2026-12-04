@@ -1,126 +1,725 @@
 [
-  {
-    "id": "FID-dblclick-zoom-out-desk",
-    "covers": ["GES-V8", "GES-750"],
-    "description": "double click media at (700, 300) → 2x, then double click again at 1200 ms → 1x",
-    "viewport": [1280, 720], "dpr": 2, "input": "mouse",
-    "setup": [{ "open": 0 }, { "wait": "settled" }],
-    "steps": [
-      { "t": 0, "click": { "x": 700, "y": 300, "ms": 40 } },
-      { "t": 150, "mouse": { "phase": "move", "x": 700, "y": 300 } },
-      { "t": 151, "mouse": { "phase": "down", "x": 700, "y": 300, "click_count": 2 } },
-      { "t": 190, "mouse": { "phase": "up", "x": 700, "y": 300, "click_count": 2 } },
-      { "t": 1200, "click": { "x": 640, "y": 360, "ms": 40 } },
-      { "t": 1350, "mouse": { "phase": "move", "x": 640, "y": 360 } },
-      { "t": 1351, "mouse": { "phase": "down", "x": 640, "y": 360, "click_count": 2 } },
-      { "t": 1390, "mouse": { "phase": "up", "x": 640, "y": 360, "click_count": 2 } }
-    ],
-    "duration_ms": 2600
-  },
-  {
-    "id": "FID-pan-coast-desk",
-    "covers": ["GES-700", "GES-710"],
-    "description": "double click centre → 2x, then a fast mouse drag (−120, −40 in 80 ms) and release: pan with coast",
-    "viewport": [1280, 720], "dpr": 2, "input": "mouse",
-    "setup": [{ "open": 0 }, { "wait": "settled" }],
-    "steps": [
-      { "t": 0, "click": { "x": 640, "y": 330, "ms": 40 } },
-      { "t": 150, "mouse": { "phase": "move", "x": 640, "y": 330 } },
-      { "t": 151, "mouse": { "phase": "down", "x": 640, "y": 330, "click_count": 2 } },
-      { "t": 190, "mouse": { "phase": "up", "x": 640, "y": 330, "click_count": 2 } },
-      { "t": 900, "mouse": { "phase": "move", "x": 640, "y": 330 } },
-      { "t": 901, "mouse": { "phase": "down", "x": 640, "y": 330 } },
-      { "t": 917, "mouse": { "phase": "move", "x": 616, "y": 322 } },
-      { "t": 933, "mouse": { "phase": "move", "x": 592, "y": 314 } },
-      { "t": 949, "mouse": { "phase": "move", "x": 568, "y": 306 } },
-      { "t": 965, "mouse": { "phase": "move", "x": 544, "y": 298 } },
-      { "t": 981, "mouse": { "phase": "move", "x": 520, "y": 290 } },
-      { "t": 982, "mouse": { "phase": "up", "x": 520, "y": 290 } }
-    ],
-    "duration_ms": 2400
-  },
-  {
-    "id": "FID-pan-coast-pixel",
-    "covers": ["GES-700", "GES-710"],
-    "description": "Pixel 7 double tap centre → 2x, then a one-finger flick (−100, −30 in 64 ms): pan with coast",
-    "device": "Pixel 7", "viewport": [412, 839], "dpr": 2.625, "mobile": true, "input": "touch",
-    "setup": [{ "open": 0 }, { "wait": "settled" }],
-    "steps": [
-      { "t": 0, "tap": { "x": 206, "y": 380, "ms": 40 } },
-      { "t": 150, "tap": { "x": 206, "y": 380, "ms": 40 } },
-      { "t": 900, "swipe": { "x": 206, "y": 380, "dx": -100, "dy": -30, "ms": 64, "frame_ms": 8 } }
-    ],
-    "duration_ms": 2400
-  },
-  {
-    "id": "FID-zoom-buttons-desk",
-    "covers": ["GES-750", "UI-400"],
-    "description": "click Zoom in twice (400 ms apart), then Zoom out",
-    "viewport": [1280, 720], "dpr": 2, "input": "mouse",
-    "setup": [{ "open": 0 }, { "wait": "settled" }],
-    "steps": [
-      { "t": 0, "click": { "x": 1205, "y": 30, "ms": 50 } },
-      { "t": 500, "click": { "x": 1205, "y": 30, "ms": 50 } },
-      { "t": 1000, "click": { "x": 1169, "y": 30, "ms": 50 } }
-    ],
-    "park_mouse": [1205, 300],
-    "duration_ms": 2000
-  },
-  {
-    "id": "FID-wheel-edge-start-desk",
-    "covers": ["GES-152", "GES-156"],
-    "description": "one wheel notch deltaX=-100 at index 0 (start edge)",
-    "viewport": [1280, 720], "dpr": 2, "input": "mouse",
-    "setup": [{ "open": 0 }, { "wait": "settled" }],
-    "steps": [{ "t": 0, "wheel": { "x": 640, "y": 330, "dx": -100, "dy": 0 } }],
-    "duration_ms": 1200
-  },
-  {
-    "id": "FID-wheel-edge-end-desk",
-    "covers": ["GES-152", "GES-156"],
-    "description": "one wheel notch deltaX=100 at the last index 13 (end edge; tile 11 is the \"+2\" tile, then ArrowRight x2)",
-    "viewport": [1280, 720], "dpr": 2, "input": "mouse",
-    "setup": [{ "open": 11 }, { "wait": "settled" }, { "key": "ArrowRight" }, { "key": "ArrowRight" }, { "wait": "settled" }],
-    "steps": [{ "t": 0, "wheel": { "x": 640, "y": 330, "dx": 100, "dy": 0 } }],
-    "duration_ms": 1200
-  },
-  {
-    "id": "FID-trackpad-back-desk",
-    "covers": ["GES-154"],
-    "description": "trackpad-like pixel stream backwards: −300 px over 20 events (16 ms), decaying tail",
-    "viewport": [1280, 720], "dpr": 2, "input": "mouse",
-    "setup": [{ "open": 5 }, { "wait": "settled" }],
-    "steps": [{ "t": 0, "wheel_seq": { "x": 640, "y": 330, "dx": -300, "events": 20, "interval_ms": 16, "profile": "decay", "ratio": 0.85 } }],
-    "duration_ms": 1600
-  },
-  {
-    "id": "FID-thumb-click-desk",
-    "covers": ["UI-500", "UI-005"],
-    "description": "click thumbnail 4 at index 0: carousel jump + strip glide",
-    "viewport": [1280, 720], "dpr": 2, "input": "mouse",
-    "setup": [{ "open": 0 }, { "wait": "settled" }],
-    "steps": [{ "t": 0, "click": { "x": 968, "y": 663, "ms": 50 } }],
-    "park_mouse": [640, 300],
-    "duration_ms": 1500
-  },
-  {
-    "id": "FID-escape-pixel",
-    "covers": ["CLS-001", "MOR-051"],
-    "description": "Pixel 7 viewport, open tile 0, Escape: close morph",
-    "device": "Pixel 7", "viewport": [412, 839], "dpr": 2.625, "mobile": true, "input": "touch",
-    "animations": true,
-    "setup": [{ "open": 0 }, { "wait": "settled" }],
-    "steps": [{ "t": 0, "key": { "key": "Escape", "phase": "press" } }],
-    "duration_ms": 1400
-  },
-  {
-    "id": "FID-close-button-desk",
-    "covers": ["CLS-001", "MOR-051"],
-    "description": "open tile 3, click Close: close morph back to the tile",
-    "viewport": [1280, 720], "dpr": 2, "input": "mouse",
-    "animations": true,
-    "setup": [{ "open": 3 }, { "wait": "settled" }],
-    "steps": [{ "t": 0, "click": { "x": 1250, "y": 30, "ms": 50 } }],
-    "duration_ms": 1400
-  }
+ {
+  "id": "FID-dblclick-zoom-out-desk",
+  "covers": [
+   "GES-V8",
+   "GES-750"
+  ],
+  "description": "double click media at (700, 300) → 2x, then double click again at 1200 ms → 1x",
+  "viewport": [
+   1280,
+   720
+  ],
+  "dpr": 2,
+  "input": "mouse",
+  "setup": [
+   {
+    "open": 0
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "click": {
+     "x": 700,
+     "y": 300,
+     "ms": 40
+    }
+   },
+   {
+    "t": 150,
+    "mouse": {
+     "phase": "move",
+     "x": 700,
+     "y": 300
+    }
+   },
+   {
+    "t": 151,
+    "mouse": {
+     "phase": "down",
+     "x": 700,
+     "y": 300,
+     "click_count": 2
+    }
+   },
+   {
+    "t": 190,
+    "mouse": {
+     "phase": "up",
+     "x": 700,
+     "y": 300,
+     "click_count": 2
+    }
+   },
+   {
+    "t": 1200,
+    "click": {
+     "x": 640,
+     "y": 360,
+     "ms": 40
+    }
+   },
+   {
+    "t": 1350,
+    "mouse": {
+     "phase": "move",
+     "x": 640,
+     "y": 360
+    }
+   },
+   {
+    "t": 1351,
+    "mouse": {
+     "phase": "down",
+     "x": 640,
+     "y": 360,
+     "click_count": 2
+    }
+   },
+   {
+    "t": 1390,
+    "mouse": {
+     "phase": "up",
+     "x": 640,
+     "y": 360,
+     "click_count": 2
+    }
+   }
+  ],
+  "duration_ms": 2600
+ },
+ {
+  "id": "FID-pan-coast-desk",
+  "covers": [
+   "GES-700",
+   "GES-710"
+  ],
+  "description": "double click centre → 2x, then a fast mouse drag (−120, −40 in 80 ms) and release: pan with coast",
+  "viewport": [
+   1280,
+   720
+  ],
+  "dpr": 2,
+  "input": "mouse",
+  "setup": [
+   {
+    "open": 0
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "click": {
+     "x": 640,
+     "y": 330,
+     "ms": 40
+    }
+   },
+   {
+    "t": 150,
+    "mouse": {
+     "phase": "move",
+     "x": 640,
+     "y": 330
+    }
+   },
+   {
+    "t": 151,
+    "mouse": {
+     "phase": "down",
+     "x": 640,
+     "y": 330,
+     "click_count": 2
+    }
+   },
+   {
+    "t": 190,
+    "mouse": {
+     "phase": "up",
+     "x": 640,
+     "y": 330,
+     "click_count": 2
+    }
+   },
+   {
+    "t": 900,
+    "mouse": {
+     "phase": "move",
+     "x": 640,
+     "y": 330
+    }
+   },
+   {
+    "t": 901,
+    "mouse": {
+     "phase": "down",
+     "x": 640,
+     "y": 330
+    }
+   },
+   {
+    "t": 917,
+    "mouse": {
+     "phase": "move",
+     "x": 616,
+     "y": 322
+    }
+   },
+   {
+    "t": 933,
+    "mouse": {
+     "phase": "move",
+     "x": 592,
+     "y": 314
+    }
+   },
+   {
+    "t": 949,
+    "mouse": {
+     "phase": "move",
+     "x": 568,
+     "y": 306
+    }
+   },
+   {
+    "t": 965,
+    "mouse": {
+     "phase": "move",
+     "x": 544,
+     "y": 298
+    }
+   },
+   {
+    "t": 981,
+    "mouse": {
+     "phase": "move",
+     "x": 520,
+     "y": 290
+    }
+   },
+   {
+    "t": 982,
+    "mouse": {
+     "phase": "up",
+     "x": 520,
+     "y": 290
+    }
+   }
+  ],
+  "duration_ms": 2400
+ },
+ {
+  "id": "FID-pan-coast-pixel",
+  "covers": [
+   "GES-700",
+   "GES-710"
+  ],
+  "description": "Pixel 7 double tap centre → 2x, then a one-finger flick (−100, −30 in 64 ms): pan with coast",
+  "device": "Pixel 7",
+  "viewport": [
+   412,
+   839
+  ],
+  "dpr": 2.625,
+  "mobile": true,
+  "input": "touch",
+  "setup": [
+   {
+    "open": 0
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "tap": {
+     "x": 206,
+     "y": 380,
+     "ms": 40
+    }
+   },
+   {
+    "t": 150,
+    "tap": {
+     "x": 206,
+     "y": 380,
+     "ms": 40
+    }
+   },
+   {
+    "t": 900,
+    "swipe": {
+     "x": 206,
+     "y": 380,
+     "dx": -100,
+     "dy": -30,
+     "ms": 64,
+     "frame_ms": 8
+    }
+   }
+  ],
+  "duration_ms": 2400
+ },
+ {
+  "id": "FID-zoom-buttons-desk",
+  "covers": [
+   "GES-750",
+   "UI-400"
+  ],
+  "description": "click Zoom in twice (400 ms apart), then Zoom out",
+  "viewport": [
+   1280,
+   720
+  ],
+  "dpr": 2,
+  "input": "mouse",
+  "setup": [
+   {
+    "open": 0
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "click": {
+     "x": 1205,
+     "y": 30,
+     "ms": 50
+    }
+   },
+   {
+    "t": 500,
+    "click": {
+     "x": 1205,
+     "y": 30,
+     "ms": 50
+    }
+   },
+   {
+    "t": 1000,
+    "click": {
+     "x": 1169,
+     "y": 30,
+     "ms": 50
+    }
+   }
+  ],
+  "park_mouse": [
+   1205,
+   300
+  ],
+  "duration_ms": 2000
+ },
+ {
+  "id": "FID-wheel-edge-start-desk",
+  "covers": [
+   "GES-152",
+   "GES-156"
+  ],
+  "description": "one wheel notch deltaX=-100 at index 0 (start edge)",
+  "viewport": [
+   1280,
+   720
+  ],
+  "dpr": 2,
+  "input": "mouse",
+  "setup": [
+   {
+    "open": 0
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "wheel": {
+     "x": 640,
+     "y": 330,
+     "dx": -100,
+     "dy": 0
+    }
+   }
+  ],
+  "duration_ms": 1200
+ },
+ {
+  "id": "FID-wheel-edge-end-desk",
+  "covers": [
+   "GES-152",
+   "GES-156"
+  ],
+  "description": "one wheel notch deltaX=100 at the last index 13 (end edge; tile 11 is the \"+2\" tile, then ArrowRight x2)",
+  "viewport": [
+   1280,
+   720
+  ],
+  "dpr": 2,
+  "input": "mouse",
+  "setup": [
+   {
+    "open": 11
+   },
+   {
+    "wait": "settled"
+   },
+   {
+    "key": "ArrowRight"
+   },
+   {
+    "key": "ArrowRight"
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "wheel": {
+     "x": 640,
+     "y": 330,
+     "dx": 100,
+     "dy": 0
+    }
+   }
+  ],
+  "duration_ms": 1200
+ },
+ {
+  "id": "FID-trackpad-back-desk",
+  "covers": [
+   "GES-154"
+  ],
+  "description": "trackpad-like pixel stream backwards: −300 px over 20 events (16 ms), decaying tail",
+  "viewport": [
+   1280,
+   720
+  ],
+  "dpr": 2,
+  "input": "mouse",
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "wheel_seq": {
+     "x": 640,
+     "y": 330,
+     "dx": -300,
+     "events": 20,
+     "interval_ms": 16,
+     "profile": "decay",
+     "ratio": 0.85
+    }
+   }
+  ],
+  "duration_ms": 1600
+ },
+ {
+  "id": "FID-thumb-click-desk",
+  "covers": [
+   "UI-500",
+   "UI-005"
+  ],
+  "description": "click thumbnail 4 at index 0: carousel jump + strip glide",
+  "viewport": [
+   1280,
+   720
+  ],
+  "dpr": 2,
+  "input": "mouse",
+  "setup": [
+   {
+    "open": 0
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "click": {
+     "x": 968,
+     "y": 663,
+     "ms": 50
+    }
+   }
+  ],
+  "park_mouse": [
+   640,
+   300
+  ],
+  "duration_ms": 1500
+ },
+ {
+  "id": "FID-escape-pixel",
+  "covers": [
+   "CLS-001",
+   "MOR-051"
+  ],
+  "description": "Pixel 7 viewport, open tile 0, Escape: close morph",
+  "device": "Pixel 7",
+  "viewport": [
+   412,
+   839
+  ],
+  "dpr": 2.625,
+  "mobile": true,
+  "input": "touch",
+  "animations": true,
+  "setup": [
+   {
+    "open": 0
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "key": {
+     "key": "Escape",
+     "phase": "press"
+    }
+   }
+  ],
+  "duration_ms": 1400
+ },
+ {
+  "id": "FID-close-button-desk",
+  "covers": [
+   "CLS-001",
+   "MOR-051"
+  ],
+  "description": "open tile 3, click Close: close morph back to the tile",
+  "viewport": [
+   1280,
+   720
+  ],
+  "dpr": 2,
+  "input": "mouse",
+  "animations": true,
+  "setup": [
+   {
+    "open": 3
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "click": {
+     "x": 1250,
+     "y": 30,
+     "ms": 50
+    }
+   }
+  ],
+  "duration_ms": 1400
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "MOR-open-tap-narrow",
+  "covers": [
+   "OPN-026",
+   "MOR-010"
+  ],
+  "description": "desktop-UA touch variant of MOR-open-tap-pixel (Pixel 7 emulation sends an Android UA, which takes ramka’s Android-Blink morph path; the reference engine is desktop Chrome): Pixel 7 tap tile 0",
+  "viewport": [
+   412,
+   839
+  ],
+  "dpr": 2.625,
+  "mobile": false,
+  "input": "touch",
+  "animations": true,
+  "setup": [
+   {
+    "scroll_page": 560
+   },
+   {
+    "wait_ms": 300
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "tap": {
+     "x": 60,
+     "y": 100
+    }
+   }
+  ],
+  "duration_ms": 1400
+ },
+ {
+  "id": "FID-escape-narrow",
+  "covers": [
+   "CLS-001",
+   "MOR-051"
+  ],
+  "description": "desktop-UA touch variant of FID-escape-pixel (Pixel 7 emulation sends an Android UA, which takes ramka’s Android-Blink morph path; the reference engine is desktop Chrome): Pixel 7 viewport, open tile 0, Escape: close morph",
+  "viewport": [
+   412,
+   839
+  ],
+  "dpr": 2.625,
+  "mobile": false,
+  "input": "touch",
+  "animations": true,
+  "setup": [
+   {
+    "open": 0
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "key": {
+     "key": "Escape",
+     "phase": "press"
+    }
+   }
+  ],
+  "duration_ms": 1400
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "GES-V6-pull-110-narrow",
+  "covers": [
+   "GES-V6",
+   "GES-805"
+  ],
+  "description": "desktop-UA touch variant of GES-V6-pull-110 (Pixel 7 emulation sends an Android UA, which takes ramka’s Android-Blink morph path; the reference engine is desktop Chrome): Pixel 7 slow vertical drag 110 px, hold, release: dismiss",
+  "viewport": [
+   412,
+   839
+  ],
+  "dpr": 2.625,
+  "mobile": false,
+  "input": "touch",
+  "animations": true,
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 200,
+     "y": 300,
+     "dx": 0,
+     "dy": 110,
+     "ms": 600,
+     "frame_ms": 8,
+     "hold_ms": 200
+    }
+   }
+  ],
+  "duration_ms": 1500
+ },
+ {
+  "sample": [
+   "active_index",
+   "slides_inline",
+   "zoom",
+   "pull",
+   "backdrop_opacity",
+   "content_opacity",
+   "morph_group",
+   "strip_track_x",
+   "focus",
+   "chrome_opacity"
+  ],
+  "id": "GES-V6-flick-30-narrow",
+  "covers": [
+   "GES-V6",
+   "GES-805"
+  ],
+  "description": "desktop-UA touch variant of GES-V6-flick-30 (Pixel 7 emulation sends an Android UA, which takes ramka’s Android-Blink morph path; the reference engine is desktop Chrome): Pixel 7 30 px vertical flick in 48 ms: dismiss by velocity",
+  "viewport": [
+   412,
+   839
+  ],
+  "dpr": 2.625,
+  "mobile": false,
+  "input": "touch",
+  "animations": true,
+  "setup": [
+   {
+    "open": 5
+   },
+   {
+    "wait": "settled"
+   }
+  ],
+  "steps": [
+   {
+    "t": 0,
+    "swipe": {
+     "x": 200,
+     "y": 300,
+     "dx": 0,
+     "dy": 30,
+     "ms": 48,
+     "frame_ms": 8
+    }
+   }
+  ],
+  "duration_ms": 1500
+ }
 ]

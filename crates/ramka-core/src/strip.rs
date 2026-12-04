@@ -63,8 +63,11 @@ struct Scrub {
     from_x: f64,
     /// `inlineTrackTranslateX(travels[index] ?? 0, dir)` — the mirrored destination.
     to_x: f64,
-    /// Lightbox-clock time of `scrubAnim.play()` (the input timestamp; `currentTime = 0` at that instant).
-    start: Ms,
+    /// WAAPI start time: `None` while the animation is *pending* (created in an event handler, its start time is
+    /// resolved at the next animation frame, so the first rendered frame shows `currentTime = 0`, L-COMPARE
+    /// `FID-thumb-click-desk`/`UI-110-key-repeat`: ramka.dev holds the from value for one frame after the click),
+    /// then that frame's time.
+    start: Option<Ms>,
 }
 
 /// Headless scroll-linked thumbnail-strip controller (L/lightbox-thumbnail-strip.tsx).
@@ -195,7 +198,12 @@ impl Strip {
         let Some(scrub) = self.scrub else {
             return;
         };
-        let elapsed = now - scrub.start;
+        let Some(start) = scrub.start else {
+            // Still pending: the animation shows its first keyframe.
+            self.track_x = scrub.from_x;
+            return;
+        };
+        let elapsed = now - start;
         if elapsed >= SCRUB_DURATION_MS {
             self.finish_scrub(c);
             return;
@@ -314,7 +322,7 @@ impl Strip {
             self.scrub = Some(Scrub {
                 from_x,
                 to_x,
-                start: fc.now,
+                start: None,
             });
             self.scrubbing = true;
         }
@@ -330,6 +338,12 @@ impl Strip {
         // one), so the pending mirror is only needed inside the dispatch that produced it.
         self.committed = None;
         self.rebase_dir(c);
+        if let Some(scrub) = &mut self.scrub
+            && scrub.start.is_none()
+        {
+            // The pending animation becomes ready at this frame.
+            scrub.start = Some(fc.now);
+        }
         if self.scrub.is_some() {
             self.sample_scrub(fc.now, c);
         }

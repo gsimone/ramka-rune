@@ -1,9 +1,71 @@
 {
-  "morph": ["MOR-open-click-0", "MOR-open-tap-pixel", "MOR-close-escape-0", "FID-escape-pixel", "FID-close-button-desk", "EMU-006-close-far", "OPN-reduced-motion-open", "CLS-003-reduced-motion-close"],
-  "navigation": ["UI-006-arrow-right", "FID-thumb-click-desk", "UI-110-key-repeat"],
-  "wheel": ["GES-156-wheel-notch-40", "GES-156-wheel-notch-100", "GES-156-wheel-notch-100-back", "GES-156-wheel-notch-250", "GES-156-wheel-notch-600", "GES-156-wheel-3notches", "UI-711-wheel-1000", "GES-154-trackpad-stream", "GES-154-trackpad-stream-small", "GES-154-trackpad-long", "FID-trackpad-back-desk", "FID-wheel-edge-start-desk", "FID-wheel-edge-end-desk", "GES-154-synth-mouse-gesture"],
-  "touch": ["GES-V1-swipe", "GES-V4b-flick-300-pixel", "GES-V4b-flick-800-pixel", "GES-V4b-flick-2000-pixel", "GES-V4b-flick-4000-pixel", "GES-V4b-flick-800-desk", "GES-V4a-drag-0.4-pixel", "GES-V4a-drag-0.6-pixel", "GES-V4c-reverse-pixel", "GES-152-edge-pixel", "GES-155-interrupt-pixel"],
-  "zoom": ["GES-V8-double-click-desk", "FID-dblclick-zoom-out-desk", "GES-V8-double-tap-pixel", "GES-V8-ctrl-wheel-pinch", "FID-pan-coast-desk", "FID-pan-coast-pixel", "GES-V8-plus-keys", "FID-zoom-buttons-desk", "AT-F09-zoom-in-disable-focus"],
-  "pull": ["GES-V6-pull-90", "GES-V6-pull-110", "GES-V6-flick-30", "UI-700-pull-release-100", "UI-700-pull-reverse-midflight", "GES-850-wheel-pull", "GES-850-wheel-pull-dismiss"],
-  "keys": ["UI-202-tab-order", "UI-208-escape-ring", "UI-710-layout-toggle"]
+ "morph": [
+  "MOR-open-click-0",
+  "MOR-open-tap-narrow",
+  "MOR-close-escape-0",
+  "FID-escape-narrow",
+  "FID-close-button-desk",
+  "EMU-006-close-far",
+  "OPN-reduced-motion-open",
+  "CLS-003-reduced-motion-close"
+ ],
+ "navigation": [
+  "UI-006-arrow-right",
+  "FID-thumb-click-desk",
+  "UI-110-key-repeat"
+ ],
+ "wheel": [
+  "GES-156-wheel-notch-40",
+  "GES-156-wheel-notch-100",
+  "GES-156-wheel-notch-100-back",
+  "GES-156-wheel-notch-250",
+  "GES-156-wheel-notch-600",
+  "GES-156-wheel-3notches",
+  "UI-711-wheel-1000",
+  "GES-154-trackpad-stream",
+  "GES-154-trackpad-stream-small",
+  "GES-154-trackpad-long",
+  "FID-trackpad-back-desk",
+  "FID-wheel-edge-start-desk",
+  "FID-wheel-edge-end-desk",
+  "GES-154-synth-mouse-gesture"
+ ],
+ "touch": [
+  "GES-V1-swipe",
+  "GES-V4b-flick-300-pixel",
+  "GES-V4b-flick-800-pixel",
+  "GES-V4b-flick-2000-pixel",
+  "GES-V4b-flick-4000-pixel",
+  "GES-V4b-flick-800-desk",
+  "GES-V4a-drag-0.4-pixel",
+  "GES-V4a-drag-0.6-pixel",
+  "GES-V4c-reverse-pixel",
+  "GES-152-edge-pixel",
+  "GES-155-interrupt-pixel"
+ ],
+ "zoom": [
+  "GES-V8-double-click-desk",
+  "FID-dblclick-zoom-out-desk",
+  "GES-V8-double-tap-pixel",
+  "GES-V8-ctrl-wheel-pinch",
+  "FID-pan-coast-desk",
+  "FID-pan-coast-pixel",
+  "GES-V8-plus-keys",
+  "FID-zoom-buttons-desk",
+  "AT-F09-zoom-in-disable-focus"
+ ],
+ "pull": [
+  "GES-V6-pull-90",
+  "GES-V6-pull-110-narrow",
+  "GES-V6-flick-30-narrow",
+  "UI-700-pull-release-100",
+  "UI-700-pull-reverse-midflight",
+  "GES-850-wheel-pull",
+  "GES-850-wheel-pull-dismiss"
+ ],
+ "keys": [
+  "UI-202-tab-order",
+  "UI-208-escape-ring",
+  "UI-710-layout-toggle"
+ ]
 }

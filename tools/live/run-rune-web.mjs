@@ -145,7 +145,7 @@ export function remapSteps(steps, liveTriggers, portTriggers) {
   return { steps: out, remap: { trigger: i, live: L, port: P } };
 }
 
-async function runOne(browser, base, id) {
+async function runOne(browser, base, id, rep = null) {
   const rec = JSON.parse(fs.readFileSync(path.join(REC_DIR, id + '.json'), 'utf8'));
   const sc = { ...rec.scenario };
   if (opt('dpr')) sc.dpr = Number(opt('dpr'));
@@ -179,7 +179,18 @@ async function runOne(browser, base, id) {
   const t0 = performance.now();
   const epoch0 = performance.timeOrigin + t0;
   const dispatch = makeDispatcher(page, cdp, (t) => (epoch0 + t) / 1000);
-  for (const st of steps) {
+  // A wheel over a point implies the cursor is there (a real mouse/trackpad moves first), but CDP's mouseWheel
+  // does not move Rune's pointer, which Rune uses for the pinch-wheel anchor and the wheel hit test. Move the
+  // mouse to the wheel position first (ramka.dev ignores the move: wheels carry clientX/Y).
+  let mouseAt = touch ? null : [sc.park_mouse?.[0] ?? 2, sc.park_mouse?.[1] ?? 2];
+  for (const st0 of steps) {
+    const st = st0;
+    if (st.mouse) mouseAt = [st.mouse.x ?? mouseAt?.[0], st.mouse.y ?? mouseAt?.[1]];
+    if (st.hover) mouseAt = st.hover;
+    if (st.wheel && (!mouseAt || mouseAt[0] !== st.wheel.x || mouseAt[1] !== st.wheel.y)) {
+      mouseAt = [st.wheel.x, st.wheel.y];
+      await dispatch({ t: st.t, mouse: { phase: 'move', x: st.wheel.x, y: st.wheel.y } });
+    }
     while (performance.now() - t0 < st.t) {
       if (st.t - (performance.now() - t0) > 3) await sleep(1);
     }
@@ -204,7 +215,7 @@ async function runOne(browser, base, id) {
   const frames = [...byPerf.values()].map((r) => ({ ...r, t: origin == null ? null : Math.round((r.perf - origin) * 100) / 100 }));
   const header = { lane: 'web', id, dpr: sc.dpr, remap, origin_perf: origin, events: events.filter((e) => INPUT.test(e.type)).map((e) => ({ ...e, t: origin == null ? e.t : Math.round((e.t - origin) * 100) / 100 })), console_errors: logs.slice(0, 5) };
   fs.mkdirSync(RUN_DIR, { recursive: true });
-  fs.writeFileSync(path.join(RUN_DIR, id + '.web.jsonl'), [JSON.stringify(header), ...frames.map((f) => JSON.stringify(f))].join('\n') + '\n');
+  fs.writeFileSync(path.join(RUN_DIR, id + (rep == null ? '.web.jsonl' : `.web.r${rep}.jsonl`)), [JSON.stringify(header), ...frames.map((f) => JSON.stringify(f))].join('\n') + '\n');
   return { frames: frames.length, origin };
 }
 
@@ -227,13 +238,17 @@ async function main() {
   const base = 'http://127.0.0.1:' + server.address().port;
   const browser = await launchGpu();
   try {
+    const repeat = Number(opt('repeat', '0'));
     for (const id of ids) {
-      const t = Date.now();
-      try {
-        const r = await runOne(browser, base, id);
-        console.log(id, (Date.now() - t) + 'ms', 'frames', r.frames, r.origin == null ? 'NO INPUT SEEN' : '');
-      } catch (e) {
-        console.error(id, 'FAILED', e.message);
+      for (const f of fs.existsSync(RUN_DIR) ? fs.readdirSync(RUN_DIR) : []) if (f.startsWith(id + '.web.r')) fs.rmSync(path.join(RUN_DIR, f));
+      for (let k = 0; k < Math.max(1, repeat); k++) {
+        const t = Date.now();
+        try {
+          const r = await runOne(browser, base, id, repeat ? k : null);
+          console.log(id, repeat ? `#${k}` : '', (Date.now() - t) + 'ms', 'frames', r.frames, r.origin == null ? 'NO INPUT SEEN' : '');
+        } catch (e) {
+          console.error(id, 'FAILED', e.message);
+        }
       }
     }
   } finally {

@@ -241,10 +241,24 @@ pub struct LayoutCrossfade {
     pub new_opacity: f32,
 }
 
-/// The active crossfade's start time.
+/// One media box of the frame the layout toggle replaced (UI-710's "old" root snapshot): where it was drawn, at
+/// what opacity, and with which corner radius. Rune has no viewport snapshot, so the viewer re-renders these
+/// boxes as the outgoing frame of the crossfade (the rest of the old frame — backdrop, chrome, placard, strip —
+/// is identical in both layouts, so its plus-lighter crossfade is invisible).
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GhostMedia {
+    pub index: usize,
+    /// Content-relative `[x, y, w, h]`.
+    pub rect: [f32; 4],
+    pub opacity: f32,
+    pub radius: f32,
+}
+
+/// The active crossfade's start time and the outgoing frame.
+#[derive(Clone, Debug, PartialEq)]
 struct Crossfade {
     start_ms: Ms,
+    ghost: Vec<GhostMedia>,
 }
 
 /// The hideable chrome's target for one frame (UI-621…623).
@@ -278,6 +292,10 @@ pub struct Skin {
     strip: Transition,
     /// Inactive snug neighbour opacity (UI-624).
     neighbour: Transition,
+    /// UI-710: the strip dock's own mount fade. The layout toggle remounts ramka.dev's Slides subtree, so the
+    /// dock (`lightbox-demo-chrome-hide` + `@starting-style`) and the strip (`data-positioned`) fade in again
+    /// (L-COMPARE `UI-710-layout-toggle`: strip chain opacity 0 → 1 over 200 ms after the click).
+    dock_mount: Transition,
     /// `--lightbox-pull-progress` at the last poll (0 when unset).
     pull_progress: f64,
     /// `--lightbox-zoom-progress` at the last poll (0 when unset).
@@ -299,6 +317,7 @@ impl Default for Skin {
             bottom_visibility: VisibilityTransition::new(true),
             strip: Transition::new(0.0),
             neighbour: Transition::new(1.0),
+            dock_mount: Transition::new(1.0),
             pull_progress: 0.0,
             zoom_progress: 0.0,
             sample: Sample::rest(),
@@ -401,6 +420,11 @@ impl Skin {
         self.strip.value(self.now_ms) as f32
     }
 
+    /// UI-710: the strip dock's remount fade (1 at rest).
+    pub fn dock_opacity(&self) -> f32 {
+        self.dock_mount.value(self.now_ms) as f32
+    }
+
     /// UI-624: an inactive snug neighbour's dim at the last poll. Apply only in the snug `md` layout;
     /// [`Self::item_dim`] is the per-item form.
     pub fn neighbour_dim(&self) -> ItemDim {
@@ -423,13 +447,26 @@ impl Skin {
 
     /// UI-710: the running layout crossfade's two opacities, `None` outside the 250 ms window.
     pub fn layout_crossfade(&self) -> Option<LayoutCrossfade> {
-        self.crossfade.map(|cf| self.crossfade_at(cf, self.now_ms))
+        self.crossfade
+            .as_ref()
+            .map(|cf| self.crossfade_at(cf.start_ms, self.now_ms))
+    }
+
+    /// UI-710: the outgoing frame's media boxes while the crossfade runs (empty otherwise).
+    pub fn layout_ghost(&self) -> &[GhostMedia] {
+        self.crossfade.as_ref().map_or(&[], |cf| &cf.ghost)
     }
 
     /// UI-616/710: flip snug ⇄ bleed, persist it and present the swap as the browser's default
     /// full-viewport crossfade (instant under reduced motion). The keyed track rebuild is the viewer's; the
     /// commit is made instant so it carries no geometry animation (the toggle is hidden while zoomed).
-    pub fn toggle_layout(&mut self, prefs: &mut Prefs, reduced_motion: bool, tx: &mut Tx) {
+    pub fn toggle_layout(
+        &mut self,
+        prefs: &mut Prefs,
+        reduced_motion: bool,
+        ghost: Vec<GhostMedia>,
+        tx: &mut Tx,
+    ) {
         let next = match prefs.slides_layout {
             SlidesLayout::Snug => SlidesLayout::Bleed,
             SlidesLayout::Bleed => SlidesLayout::Snug,
@@ -444,8 +481,13 @@ impl Skin {
         } else {
             Some(Crossfade {
                 start_ms: tx.clock() * 1000.0,
+                ghost,
             })
         };
+        // The remounted dock and strip fade in again (UI-620/701; the demo CSS has no reduced-motion override).
+        let now = tx.clock() * 1000.0;
+        self.dock_mount = Transition::mount(1.0, &chrome_mount(), now);
+        self.strip = Transition::new(0.0);
         if self.crossfade.is_some() {
             tx.wake_after(std::time::Duration::ZERO);
         }
@@ -506,7 +548,7 @@ impl Skin {
         self.neighbour
             .set_target(neighbour_target, neighbour_spec.as_ref(), now);
 
-        if let Some(cf) = self.crossfade
+        if let Some(cf) = &self.crossfade
             && now >= cf.start_ms + LAYOUT_CROSSFADE_MS
         {
             self.crossfade = None;
@@ -544,8 +586,8 @@ impl Skin {
         }
     }
 
-    fn crossfade_at(&self, cf: Crossfade, now: Ms) -> LayoutCrossfade {
-        let p = clamp((now - cf.start_ms) / LAYOUT_CROSSFADE_MS, 0.0, 1.0);
+    fn crossfade_at(&self, start_ms: Ms, now: Ms) -> LayoutCrossfade {
+        let p = clamp((now - start_ms) / LAYOUT_CROSSFADE_MS, 0.0, 1.0);
         let e = EASE.eval(p);
         LayoutCrossfade {
             old_opacity: (1.0 - e) as f32,
@@ -557,11 +599,13 @@ impl Skin {
     fn animating(&self, now: Ms) -> bool {
         let crossfading = self
             .crossfade
+            .as_ref()
             .is_some_and(|cf| now < cf.start_ms + LAYOUT_CROSSFADE_MS);
         crossfading
             || self.top.is_running(now)
             || self.bottom.is_running(now)
             || self.strip.is_running(now)
+            || self.dock_mount.is_running(now)
             || self.neighbour.is_running(now)
     }
 
@@ -571,6 +615,7 @@ impl Skin {
         self.bottom.on_frame(now);
         self.strip.on_frame(now);
         self.neighbour.on_frame(now);
+        self.dock_mount.on_frame(now);
     }
 
     fn sample_values(&self) -> Sample {
@@ -582,11 +627,14 @@ impl Skin {
             top_visible: self.top_visibility.visible(now),
             bottom: self.bottom.value(now) as f32,
             bottom_visible: self.bottom_visibility.visible(now),
-            strip: self.strip.value(now) as f32,
+            strip: (self.strip.value(now) * self.dock_mount.value(now)) as f32,
             neighbour: neighbour as f32,
             filter_opacity: (1.0 - m) as f32,
             blur: (NEIGHBOUR_BLUR_PX * m) as f32,
-            crossfade: self.crossfade.map(|cf| self.crossfade_at(cf, now)),
+            crossfade: self
+                .crossfade
+                .as_ref()
+                .map(|cf| self.crossfade_at(cf.start_ms, now)),
         }
     }
 
@@ -1061,7 +1109,7 @@ mod tests {
         poll(&mut skin, 0.0, &view);
         assert_eq!(prefs.slides_layout, SlidesLayout::Snug, "default snug");
 
-        skin.toggle_layout(&mut prefs, false, &mut Tx::default());
+        skin.toggle_layout(&mut prefs, false, Vec::new(), &mut Tx::default());
         assert_eq!(skin.slides_layout(), SlidesLayout::Bleed);
         assert_eq!(prefs.slides_layout.as_str(), "bleed");
         let start = skin.layout_crossfade().expect("crossfade starts");
@@ -1076,13 +1124,13 @@ mod tests {
         poll(&mut skin, 250.0, &view);
         assert_eq!(skin.layout_crossfade(), None, "250 ms");
 
-        skin.toggle_layout(&mut prefs, false, &mut Tx::default());
+        skin.toggle_layout(&mut prefs, false, Vec::new(), &mut Tx::default());
         assert_eq!(skin.slides_layout(), SlidesLayout::Snug);
         assert_eq!(prefs.slides_layout.as_str(), "snug");
 
         let mut reduced = Skin::default();
         let mut reduced_prefs = Prefs::default();
-        reduced.toggle_layout(&mut reduced_prefs, true, &mut Tx::default());
+        reduced.toggle_layout(&mut reduced_prefs, true, Vec::new(), &mut Tx::default());
         assert_eq!(
             reduced.layout_crossfade(),
             None,

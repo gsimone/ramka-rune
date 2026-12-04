@@ -1,0 +1,26 @@
+{
+  "GES-V8-ctrl-wheel-pinch": {
+    "content_px": true,
+    "note": "ramka's trackpad-pinch branch drives the visual scale to ~1.3e5 before snapping back (LIVE-MEASUREMENTS §5): screen-px errors at that scale are divided by the live zoom (content px), and the zoom scale error is relative."
+  },
+  "GES-154-trackpad-stream": {
+    "until_ms": 360,
+    "note": "CDP pixel wheel stream without phases: Chrome under CDP never ends the scroll gesture (no scrollend, no snap — the carousel rests between snaps), which real trackpads (phased + momentum) never do. Compared while the stream drives the scroll (until the last event + 3 frames); the port snaps at the end of the stream as Chrome does for phased trackpad input (GES-154)."
+  },
+  "GES-154-trackpad-stream-small": {
+    "until_ms": 230,
+    "note": "CDP phase-less pixel stream: no snap on ramka.dev under CDP (see GES-154-trackpad-stream). Compared until the last event + 3 frames."
+  },
+  "GES-154-trackpad-long": {
+    "until_ms": 680,
+    "note": "CDP phase-less pixel stream: no snap on ramka.dev under CDP (see GES-154-trackpad-stream). Compared until the last event + 3 frames."
+  },
+  "FID-trackpad-back-desk": {
+    "until_ms": 360,
+    "note": "CDP phase-less pixel stream: no snap on ramka.dev under CDP (see GES-154-trackpad-stream). Compared until the last event + 3 frames."
+  },
+  "UI-710-layout-toggle": {
+    "layout_xfade": true,
+    "note": "Compares the root crossfade's new-frame opacity (ramka.dev ::view-transition-new(root), port: layout crossfade)."
+  }
+}

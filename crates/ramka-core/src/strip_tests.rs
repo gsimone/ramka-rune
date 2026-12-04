@@ -241,6 +241,8 @@ fn ui_512_dir_flip_mid_scrub_cancels_and_replaces_the_track() {
         fc(0.0),
     );
     let ltr = ctx(&geo, Dir::Ltr, 400.0, 4);
+    // WAAPI pending start: the scrub becomes ready at the first frame after the click (here at the click time).
+    s.on_frame(fc(0.0), &ltr);
     s.on_frame(fc(100.0), &ltr);
     let mid = s.view().track_x;
     assert!(mid < -100.0 && mid > -192.0, "LTR mid-scrub x = {mid}");
@@ -271,6 +273,7 @@ fn ui_512_dir_flip_mid_scrub_cancels_and_replaces_the_track() {
     let back = ctx(&geo, Dir::Rtl, 200.0, 4);
     s.select_index(0, NavSource::Thumbnail, &back, fc(500.0));
     assert!(s.wants_frame());
+    s.on_frame(fc(500.0), &ctx(&geo, Dir::Rtl, 0.0, 0));
     s.on_frame(fc(950.0), &ctx(&geo, Dir::Rtl, 0.0, 0));
     assert!(!s.view().scrubbing);
     assert!(!s.wants_frame());
@@ -326,6 +329,9 @@ fn at_t03_click_scrub_curve() {
 
     // The commit lands in this dispatch: the slides are already cut to o[5].
     let target = HOME_OFFSETS[5];
+    // WAAPI pending start: the scrub becomes ready at the first frame after the click (here at the click time).
+    s.on_frame(fc(0.0), &ctx(&geo, Dir::Ltr, target, 5));
+    close(s.view().track_x, 0.0, 1e-12);
     let cases = [
         (45.0, -164.45),
         (112.5, -313.59),
@@ -365,6 +371,8 @@ fn at_t07_interrupted_scrub_starts_from_the_live_x() {
         fc(0.0),
     );
     let c = ctx(&geo, Dir::Ltr, HOME_OFFSETS[5], 5);
+    // WAAPI pending start: the scrub becomes ready at the first frame after the click (here at the click time).
+    s.on_frame(fc(0.0), &c);
     s.on_frame(fc(100.0), &c);
     close(s.view().track_x, -294.24, 0.01);
 
@@ -383,6 +391,8 @@ fn at_t07_interrupted_scrub_starts_from_the_live_x() {
 
     // Fresh 450 ms curve from the live x to −164 (travels[2] = 164).
     let c2 = ctx(&geo, Dir::Ltr, HOME_OFFSETS[2], 2);
+    // WAAPI pending start: the scrub becomes ready at the first frame after the click (here at the click time).
+    s.on_frame(fc(100.0), &c2);
     s.on_frame(fc(212.5), &c2);
     close(
         s.view().track_x,
@@ -491,6 +501,8 @@ fn ui_505_remeasure_is_suspended_then_applied_at_release() {
         fc(0.0),
     );
     let during = ctx(&geo, Dir::Ltr, 400.0, 4);
+    // WAAPI pending start: the scrub becomes ready at the first frame after the click (here at the click time).
+    s.on_frame(fc(0.0), &during);
     s.on_frame(fc(100.0), &during);
     let mid = s.view();
 
@@ -766,4 +778,25 @@ fn ui_514_unmount_mid_scrub_leaves_no_residue() {
     s.on_frame(fc(32.0), &c);
     s.select_index(5, NavSource::Thumbnail, &c, fc(40.0));
     assert!(!s.wants_frame());
+}
+
+/// L-COMPARE (`FID-thumb-click-desk`, `UI-110-key-repeat` on ramka.dev): `track.animate()` from a click is
+/// pending until the next animation frame, which renders the scrub's first keyframe; the curve runs from that
+/// frame's time.
+#[test]
+fn scrub_holds_its_from_value_on_the_first_frame_after_the_click() {
+    let geo = home_geometry();
+    let mut s = Strip::new(true);
+    s.measure(&home_thumbs(), &ctx(&geo, Dir::Ltr, 0.0, 0));
+    s.select_index(
+        4,
+        NavSource::Thumbnail,
+        &ctx(&geo, Dir::Ltr, 0.0, 0),
+        fc(50.0),
+    );
+    let c = ctx(&geo, Dir::Ltr, HOME_OFFSETS[4], 4);
+    s.on_frame(fc(66.8), &c);
+    close(s.view().track_x, 0.0, 1e-12);
+    s.on_frame(fc(66.8 + 45.0), &c);
+    close(s.view().track_x, -164.45 * 328.0 / 410.0, 0.5);
 }

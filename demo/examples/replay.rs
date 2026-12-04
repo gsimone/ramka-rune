@@ -121,20 +121,30 @@ fn trigger_rect(rt: &Runtime<DemoApp>, i: usize) -> Option<[f64; 4]> {
         .map(|r| [r.left, r.top, r.width, r.height])
 }
 
+fn init_home() -> DemoApp {
+    ramka_demo::init(FixtureKind::Home)
+}
+
 pub fn replay(rec: &Value) -> Vec<String> {
     let sc = &rec["scenario"];
     let vw = sc["viewport"][0].as_f64().unwrap() as f32;
     let vh = sc["viewport"][1].as_f64().unwrap() as f32;
     let touch = sc["input"].as_str() == Some("touch");
     let dark = sc["color_scheme"].as_str() == Some("dark");
-    let mut rt = Runtime::new(
-        ramka_demo::init(FixtureKind::Home),
-        ramka_demo::view,
-        (vw, vh),
-        Env::new(dark, 1.0),
-    );
-    rt.poll = Some(ramka_demo::poll);
-    rt.on_key = Some(ramka_demo::app::on_key);
+    // The app's own spec (setup loads the photos, so slide widths, triggers and flights see real images).
+    let spec = rune::AppSpec {
+        setup: Some(ramka_demo::app::setup),
+        poll: Some(ramka_demo::poll),
+        on_key: Some(ramka_demo::app::on_key),
+        ..rune::AppSpec::new("ramka", (vw, vh), init_home, ramka_demo::view)
+    };
+    let mut rt = rune::App::new(spec)
+        .tab_visits_controls(true)
+        .modifier_keys()
+        .headless_runtime((vw, vh), Env::new(dark, 1.0));
+    for image in &rt.state.images.photos {
+        let _ = image.wait();
+    }
     rt.check_live_only(false);
     if sc["reduced_motion"].as_bool() == Some(true) {
         rt.set_system_reduced_motion(true);

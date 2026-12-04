@@ -38,6 +38,7 @@ const FRAME = 1000 / 60;
 export const TOL = { px: 0.5, carousel_frac: 0.02, opacity: 0.01, ms: FRAME };
 
 const SET = JSON.parse(fs.readFileSync(path.join(HERE, 'compare-set.json'), 'utf8'));
+const NOTES = JSON.parse(fs.readFileSync(path.join(HERE, 'compare-notes.json'), 'utf8'));
 const groupOf = (id) => Object.keys(SET).find((g) => SET[g].includes(id)) ?? 'other';
 
 function ids() {
@@ -114,18 +115,22 @@ const PORT = {
   flight_rect: (f) => (f.flight ? f.flight.clip : null),
   flight_radius: (f) => (f.flight ? f.flight.radii_h[0] : null),
   trigger_opacity: (f) => (f.trigger_hidden == null ? 1 : f.trigger_opacity),
+  // UI-710 only (compare-notes `layout_xfade`): the root View Transition's new-frame opacity.
+  layout_xfade: (f) => (f.morph && f.morph['root-new'] != null && !f.morph['lightbox-morph'] ? f.morph['root-new'] : 1),
 };
 // trigger_opacity is the opacity of the first hidden tile: only comparable while both sides hide the same one.
 const SAME_TRIGGER = (lf, pf) => (lf.trigger_hidden ?? null) === (pf.trigger_hidden ?? null);
 const UNIT = {
   scroll_left: 'px', item_rect: 'px', zoom_scale: 'x', zoom_tx: 'px', strip_track_x: 'px', flight_rect: 'px', flight_radius: 'px',
   backdrop_opacity: 'opacity', content_opacity: 'opacity', chrome_opacity: 'opacity', placard_opacity: 'opacity',
-  strip_opacity: 'opacity', pull_progress: 'opacity', zoom_progress: 'opacity', trigger_opacity: 'opacity',
+  strip_opacity: 'opacity', pull_progress: 'opacity', zoom_progress: 'opacity', trigger_opacity: 'opacity', layout_xfade: 'opacity',
 };
+// The sampler names unlabelled controls by tag + aria-label; map them onto the port's control names.
+const focusName = (v) => (v && /^button\[Switch to .* layout\]$/.test(v) ? 'layout-toggle' : v);
 const DISCRETE = {
   active_index: (f) => (f.present ? f.active_index : null),
   open: (f) => !!(f.present && f.open),
-  focus: (f) => f.focus,
+  focus: (f) => focusName(f.focus),
   zoom_in_disabled: (f) => (f.present ? !!f.zoom_in_disabled : null),
   trigger_hidden: (f) => f.trigger_hidden ?? null,
 };
@@ -184,17 +189,24 @@ function flightNormalised(live, port) {
   const ends = (arr, fn) => [fn(arr[0]), fn(arr[arr.length - 1])];
   const [l0, l1] = ends(lf, morphRect);
   const [p0, p1] = ends(pf, (f) => f.flight.clip);
-  const norm = (r, a, b) => r.map((v, i) => (Math.abs(b[i] - a[i]) < 1 ? 0 : (v - a[i]) / (b[i] - a[i])));
-  const span = l1.map((v, i) => Math.abs(v - l0[i]));
-  const ps = sampler(pf.map((f) => ({ t: f.t, r: norm(f.flight.clip, p0, p1) })), (f) => f.r);
+  // Per component: both sides travel → progress error × the live travel; neither travels → raw px error;
+  // only one travels (the two pages put the tile elsewhere, UI-600) → not comparable, skipped.
+  const lspan = l1.map((v, i) => v - l0[i]);
+  const pspan = p1.map((v, i) => v - p0[i]);
+  const mode = lspan.map((ls, i) => (Math.abs(ls) >= 1 && Math.abs(pspan[i]) >= 1 ? 'norm' : Math.abs(ls) < 1 && Math.abs(pspan[i]) < 1 ? 'raw' : 'skip'));
+  const ps = sampler(pf, (f) => f.flight.clip);
   let max = 0;
   let sq = 0;
   let n = 0;
   for (const f of lf) {
     const pr = ps(f.t);
     if (!pr) continue;
-    const lr = norm(morphRect(f), l0, l1);
-    const e = Math.max(...lr.map((v, i) => Math.abs(v - pr[i]) * span[i]));
+    const lr = morphRect(f);
+    let e = 0;
+    for (let i = 0; i < 4; i++) {
+      if (mode[i] === 'norm') e = Math.max(e, Math.abs((lr[i] - l0[i]) / lspan[i] - (pr[i] - p0[i]) / pspan[i]) * Math.abs(lspan[i]));
+      else if (mode[i] === 'raw') e = Math.max(e, Math.abs(lr[i] - pr[i]));
+    }
     max = Math.max(max, e);
     sq += e * e;
     n++;
@@ -202,44 +214,40 @@ function flightNormalised(live, port) {
   return {
     n, max, rms: n ? Math.sqrt(sq / n) : 0,
     start_ms: pf[0].t - lf[0].t, end_ms: pf[pf.length - 1].t - lf[lf.length - 1].t,
-    live_from: l0, live_to: l1, port_from: p0, port_to: p1,
+    live_from: l0, live_to: l1, port_from: p0, port_to: p1, components: mode,
   };
 }
 
-export function compareOne(rec, portRaw, lane) {
-  const dur = rec.scenario.duration_ms;
-  const live = rec.frames.filter((f) => f.t != null);
-  const header = portRaw[0] && portRaw[0].lane ? portRaw.shift() : {};
-  // Morph scenarios: align on the first flight frame of each side. The latency from the input to the
-  // first morph frame is reported separately (`morph_start_ms`): on ramka.dev it includes the main-thread
-  // stall of React's commit + image decode (no rAF runs), which is machine-dependent.
-  const lf0 = live.find((f) => morphRect(f));
-  const pf0 = portRaw.find((f) => f.flight && f.t != null);
-  const shift = lf0 && pf0 ? pf0.t - lf0.t : 0;
-  const port = shift ? portRaw.map((f) => ({ ...f, t: f.t == null ? null : f.t - shift })) : portRaw;
-  const res = { id: rec.id, lane, group: groupOf(rec.id), header, channels: {}, discrete: {}, morph_start_ms: lf0 && pf0 ? shift : null };
+/** Per-channel errors of the port sampled at `t + shift` against the live frames in [0, until]. */
+function channelErrors(live, port, until, note, shift) {
+  const out = {};
   for (const ch of Object.keys(LIVE)) {
-    const ps = sampler(port, PORT[ch]);
+    if (ch === 'layout_xfade' && !note.layout_xfade) continue;
+    const ps0 = sampler(port, PORT[ch]);
+    const ps = (t) => ps0(t + shift);
     let max = 0;
     let max1f = 0;
     let sq = 0;
     let n = 0;
     let worst = null;
     for (const f of live) {
-      if (f.t < 0 || f.t > dur) continue;
+      if (f.t < 0 || f.t > until) continue;
       const lv = asArr(LIVE[ch](f));
       if (!lv) continue;
       if (ch === 'trigger_opacity') {
-        const pf = nearest(port, f.t);
+        const pf = nearest(port, f.t + shift);
         if (!pf || !SAME_TRIGGER(f, pf)) continue;
       }
       const pv = ps(f.t);
-      const e = err(lv, pv);
-      if (e == null) continue;
+      // Optional per-scenario scaling (compare-notes.json): content px / relative zoom at extreme zoom.
+      const k = note.content_px && f.zoom ? (UNIT[ch] === 'px' || UNIT[ch] === 'x' ? Math.max(1, f.zoom[0]) : 1) : 1;
+      const e0 = err(lv, pv);
+      if (e0 == null) continue;
+      const e = e0 / k;
       let e1 = e;
       for (const dt of [-FRAME, -FRAME / 2, FRAME / 2, FRAME]) {
         const x = err(lv, ps(f.t + dt));
-        if (x != null) e1 = Math.min(e1, x);
+        if (x != null) e1 = Math.min(e1, x / k);
       }
       if (e > max) worst = { t: f.t, live: lv, port: pv };
       max = Math.max(max, e);
@@ -247,7 +255,70 @@ export function compareOne(rec, portRaw, lane) {
       sq += e * e;
       n++;
     }
-    if (n) res.channels[ch] = { unit: UNIT[ch], n, max, rms: Math.sqrt(sq / n), max1f, worst };
+    if (n) out[ch] = { unit: UNIT[ch], n, max, rms: Math.sqrt(sq / n), max1f, worst };
+  }
+  return out;
+}
+
+export function compareOne(rec, portIn, lane) {
+  const dur = rec.scenario.duration_ms;
+  // Both sides are stamped with their frame time: ramka.dev's rAF timestamp (`raf`, the time CSS/WAAPI
+  // animations are sampled at) and the port's lightbox clock `now` (web: mapped onto performance.now() with
+  // the run's median poll offset), instead of the time the sampler/poll happened to run.
+  const live = rec.frames.filter((f) => f.t != null).map((f) => (f.raf != null ? { ...f, t: f.raf } : f));
+  const header = portIn[0] && portIn[0].lane ? portIn.shift() : {};
+  let portRaw = portIn;
+  if (header.lane === 'web' && header.origin_perf != null) {
+    const offs = portIn.filter((f) => f.perf != null && f.now != null).map((f) => f.perf - f.now).sort((a, b) => a - b);
+    if (offs.length) {
+      const off = offs[offs.length >> 1];
+      portRaw = portIn.map((f) => ({ ...f, t: Math.round((f.now + off - header.origin_perf) * 100) / 100 }));
+    }
+  }
+  // Morph scenarios: align on the first flight frame of each side. The latency from the input to the
+  // first morph frame is reported separately (`morph_start_ms`): on ramka.dev it includes the main-thread
+  // stall of React's commit + image decode (no rAF runs), which is machine-dependent.
+  // Anchor = the last frame still at the flight's start rect (ramka.dev holds p = 0 over the VT capture frame).
+  const anchor = (arr, rectOf) => {
+    const fl = arr.filter((f) => f.t != null && rectOf(f));
+    if (!fl.length) return null;
+    const r0 = rectOf(fl[0]);
+    let a = fl[0];
+    for (const f of fl) {
+      if (err(rectOf(f), r0) > 0.5) break;
+      a = f;
+    }
+    return a;
+  };
+  const lf0 = anchor(live, morphRect);
+  const pf0 = anchor(portRaw, (f) => f.flight && f.flight.clip);
+  const shift = lf0 && pf0 ? pf0.t - lf0.t : 0;
+  const port = shift ? portRaw.map((f) => ({ ...f, t: f.t == null ? null : f.t - shift })) : portRaw;
+  const note = NOTES[rec.id] ?? {};
+  const res = { id: rec.id, lane, group: groupOf(rec.id), header, channels: {}, discrete: {}, morph_start_ms: lf0 && pf0 ? shift : null, note: note.note ?? null };
+  const until = note.until_ms ?? dur;
+  res.channels = channelErrors(live, port, until, note, 0);
+  // Latency-aligned shape error: the constant time shift (±66 ms) that minimises the channel errors. ramka.dev
+  // often renders a discrete start (WAAPI start, React commit) 1–3 frames later than the port because its main
+  // thread is busy; the shift is reported as `latency_ms` and the shape error at that shift separately.
+  if (!res.morph_start_ms) {
+    const score = (chs) => Object.values(chs).reduce((a, c) => a + c.max / (c.unit === 'px' ? 1 : 0.02), 0);
+    let best = 0;
+    let bestScore = score(res.channels);
+    for (let sh = -66; sh <= 66; sh += 2) {
+      const sc = score(channelErrors(live, port, until, note, sh));
+      if (sc < bestScore - 1e-9) {
+        bestScore = sc;
+        best = sh;
+      }
+    }
+    res.latency_ms = -best;
+    res.aligned = best ? channelErrors(live, port, until, note, best) : res.channels;
+  } else {
+    // Morph scenarios are already aligned on the flight; instant cuts before it (an index jump) keep the
+    // one-frame allowance.
+    res.latency_ms = res.morph_start_ms;
+    res.aligned = Object.fromEntries(Object.entries(res.channels).map(([k, c]) => [k, { ...c, max: c.max1f }]));
   }
   // The flight rect is only meaningful raw when both sides fly between the same rects.
   const fn = flightNormalised(live, port);
@@ -286,6 +357,13 @@ function summarise(res, rec) {
   let op = 0;
   let op1 = 0;
   let zs = 0;
+  let pxa = 0;
+  let opa = 0;
+  for (const [k, c] of Object.entries(res.aligned ?? {})) {
+    if (c.unit === 'px' && k !== 'flight_radius') pxa = Math.max(pxa, c.max);
+    else if (c.unit === 'opacity') opa = Math.max(opa, c.max);
+  }
+  if (res.channels.flight_rect?.normalised) pxa = Math.max(pxa, res.channels.flight_rect.max);
   for (const [k, c] of Object.entries(res.channels)) {
     if (c.unit === 'px' && k !== 'flight_radius') {
       px = Math.max(px, c.max);
@@ -304,8 +382,12 @@ function summarise(res, rec) {
   const stride = rec.geometry?.slides?.[1] ? rec.geometry.slides[1].left - rec.geometry.slides[0].left : null;
   const pxTol = Math.max(TOL.px, stride ? stride * TOL.carousel_frac : 0);
   const morph = res.morph_start_ms;
+  // Discrete offsets after removing the measured latency.
+  let msa = 0;
+  for (const d of Object.values(res.discrete)) for (const p of d.pairs) if (p.dt != null) msa = Math.max(msa, Math.abs(p.dt - (res.latency_ms ?? 0)));
   const pass = px1 <= pxTol && op1 <= TOL.opacity && zs <= 0.01 && ms <= TOL.ms + 0.01 && missing === 0;
-  return { px_max: px, px_max_1f: px1, opacity_max: op, opacity_max_1f: op1, zoom_scale_1f: zs, discrete_ms: ms, discrete_mismatch: missing, px_tol: pxTol, morph_start_ms: morph, pass };
+  const shape = pxa <= pxTol && opa <= TOL.opacity && missing === 0;
+  return { px_max: px, px_max_1f: px1, opacity_max: op, opacity_max_1f: op1, zoom_scale_1f: zs, discrete_ms: ms, discrete_mismatch: missing, px_tol: pxTol, morph_start_ms: morph, latency_ms: res.latency_ms ?? 0, px_aligned: pxa, opacity_aligned: opa, discrete_ms_aligned: msa, pass, shape_pass: shape };
 }
 
 // ── report ────────────────────────────────────────────────────────────────────────────────────
@@ -333,16 +415,16 @@ function svgPlot(rec, port, ch, w = 360, h = 120) {
 function html(results, plots) {
   const rows = results.map((r) => {
     const s = r.summary;
-    return `<tr class="${s.pass ? 'ok' : 'bad'}"><td>${r.group}</td><td><a href="#${r.id}-${r.lane}">${r.id}</a></td><td>${r.lane}</td><td>${f2(s.px_max)}</td><td>${f2(s.px_max_1f)}</td><td>${f2(s.px_tol)}</td><td>${f2(s.opacity_max)}</td><td>${f2(s.opacity_max_1f)}</td><td>${f2(s.discrete_ms)}</td><td>${s.discrete_mismatch}</td><td>${f2(s.morph_start_ms)}</td><td>${s.pass ? 'pass' : 'FAIL'}</td></tr>`;
+    return `<tr class="${s.pass ? 'ok' : 'bad'}"><td>${r.group}</td><td><a href="#${r.id}-${r.lane}">${r.id}</a></td><td>${r.lane}</td><td>${f2(s.px_max)}</td><td>${f2(s.px_max_1f)}</td><td>${f2(s.px_tol)}</td><td>${f2(s.opacity_max)}</td><td>${f2(s.opacity_max_1f)}</td><td>${f2(s.discrete_ms)}</td><td>${s.discrete_mismatch}</td><td>${f2(s.latency_ms)}</td><td>${f2(s.px_aligned)}</td><td>${f2(s.opacity_aligned)}</td><td>${s.pass ? 'pass' : s.shape_pass ? 'shape ok' : 'FAIL'}</td></tr>`;
   });
   const details = results.map((r) => {
     const chs = Object.entries(r.channels).map(([k, c]) => `<tr><td>${k}${c.normalised ? ' (normalised)' : ''}</td><td>${c.unit}</td><td>${c.n}</td><td>${f2(c.max)}</td><td>${f2(c.rms)}</td><td>${f2(c.max1f)}</td><td>${c.worst ? `t=${f2(c.worst.t)} live=${JSON.stringify(c.worst.live)} port=${JSON.stringify(c.worst.port && c.worst.port.map((v) => +v.toFixed(2)))}` : ''}</td></tr>`).join('');
     const ds = Object.entries(r.discrete).map(([k, d]) => `<tr><td>${k}</td><td colspan="6">${d.pairs.map((p) => `${JSON.stringify(p.v)}: live ${f2(p.live)} / port ${f2(p.port)}`).join('; ')}${d.extra > 0 ? ` (+${d.extra} extra port changes: ${JSON.stringify(d.port)})` : ''}</td></tr>`).join('');
-    return `<h3 id="${r.id}-${r.lane}">${r.id} — ${r.lane}</h3><p>${plots[r.id + r.lane] ?? ''}</p><table>${chs}${ds}</table>`;
+    return `<h3 id="${r.id}-${r.lane}">${r.id} — ${r.lane}</h3>${r.note ? `<p><i>${r.note}</i></p>` : ""}<p>${plots[r.id + r.lane] ?? ''}</p><table>${chs}${ds}</table>`;
   });
   return `<!doctype html><meta charset="utf-8"><title>ramka-rune L-COMPARE</title><style>body{font:13px system-ui;margin:24px}table{border-collapse:collapse}td,th{border:1px solid #ddd;padding:2px 6px}tr.bad td:last-child{color:#c00;font-weight:600}tr.ok td:last-child{color:#080}</style>
 <h1>L-COMPARE: port vs ramka.dev</h1><p>Generated ${new Date().toISOString()}. Red = ramka.dev (recording), blue = port. Errors: |port − live| at the live frame times; "±1f" allows a one-frame time shift. Tolerances: ${TOL.px} px (carousel: 2 % of the slide stride), opacity ${TOL.opacity}, discrete ${TOL.ms.toFixed(1)} ms.</p>
-<table><tr><th>group</th><th>scenario</th><th>lane</th><th>px max</th><th>px ±1f</th><th>px tol</th><th>opacity max</th><th>opacity ±1f</th><th>discrete ms</th><th>discrete mismatches</th><th>morph start Δ ms</th><th></th></tr>${rows.join('')}</table>${details.join('')}`;
+<table><tr><th>group</th><th>scenario</th><th>lane</th><th>px max</th><th>px ±1f</th><th>px tol</th><th>opacity max</th><th>opacity ±1f</th><th>discrete ms</th><th>discrete mismatches</th><th>latency ms</th><th>px (latency-aligned)</th><th>opacity (aligned)</th><th></th></tr>${rows.join('')}</table>${details.join('')}`;
 }
 
 async function main() {
@@ -360,15 +442,22 @@ async function main() {
     }
     const rec = JSON.parse(fs.readFileSync(rf, 'utf8'));
     for (const lane of lanes) {
+      // Repeated web runs (`run-rune-web.mjs --repeat n`): compare each and keep the median by shape error.
+      const reps = fs.readdirSync(RUN_DIR).filter((f) => f.startsWith(`${id}.${lane}.r`) && f.endsWith('.jsonl')).map((f) => path.join(RUN_DIR, f));
       const pf = path.join(RUN_DIR, `${id}.${lane}.jsonl`);
-      if (!fs.existsSync(pf)) continue;
-      const port = readJsonl(pf);
-      const r = compareOne(rec, port, lane);
+      const files = reps.length ? reps : fs.existsSync(pf) ? [pf] : [];
+      if (!files.length) continue;
+      const runs = files.map((f) => {
+        const port = readJsonl(f);
+        return { port, r: compareOne(rec, port, lane) };
+      }).sort((a, b) => a.r.summary.px_aligned / a.r.summary.px_tol + a.r.summary.opacity_aligned * 50 - (b.r.summary.px_aligned / b.r.summary.px_tol + b.r.summary.opacity_aligned * 50));
+      const { r } = runs[(runs.length - 1) >> 1];
+      r.repeats = runs.length;
       results.push(r);
       const main = { morph: ['flight_rect', 'backdrop_opacity'], pull: ['item_rect', 'chrome_opacity'], zoom: ['zoom_scale', 'zoom_tx'], keys: ['strip_track_x'] }[r.group] ?? ['scroll_left', 'strip_track_x'];
       plots[id + lane] = main.map((ch) => svgPlot(rec, r.aligned, ch)).join(' ');
       const s = r.summary;
-      console.log(`${id.padEnd(34)} ${lane.padEnd(8)} px ${f2(s.px_max).padStart(7)} (±1f ${f2(s.px_max_1f).padStart(7)}, tol ${f2(s.px_tol)})  op ${f2(s.opacity_max)} (±1f ${f2(s.opacity_max_1f)})  disc ${f2(s.discrete_ms)} ms/${s.discrete_mismatch}${s.morph_start_ms != null ? ` morphΔ ${f2(s.morph_start_ms)}` : ''}  ${s.pass ? 'pass' : 'FAIL'}`);
+      console.log(`${id.padEnd(32)} ${lane.padEnd(8)} px ${f2(s.px_max).padStart(7)} ±1f ${f2(s.px_max_1f).padStart(6)} | lat ${f2(s.latency_ms).padStart(6)} px ${f2(s.px_aligned).padStart(6)} op ${f2(s.opacity_aligned).padStart(5)} disc ${f2(s.discrete_ms_aligned).padStart(5)}/${s.discrete_mismatch} tol ${f2(s.px_tol)} ${s.pass ? 'PASS' : s.shape_pass ? 'shape-ok' : 'FAIL'}`);
     }
   }
   fs.mkdirSync(OUT, { recursive: true });

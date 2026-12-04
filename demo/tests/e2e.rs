@@ -360,3 +360,34 @@ fn ui_802_rtl_handle_overlay_buttons_go_to() {
     run(&mut rt, 1.0);
     assert_eq!(rt.state.lb.view().active_index, 5);
 }
+
+/// UI-710 (L-COMPARE `UI-710-layout-toggle`): the layout toggle crossfades for 250 ms — the outgoing frame's
+/// media boxes (`demo/layout-ghost`) fade out over the new layout — and the remounted strip dock fades in again.
+#[test]
+fn ui_710_layout_toggle_crossfades_the_old_frame() {
+    let mut rt = rt(1280.0, 720.0);
+    open(&mut rt, 0);
+    let (x, y) = rt
+        .find(&keys::control(ControlId::LayoutToggle))
+        .expect("layout toggle");
+    click(&mut rt, x, y);
+    rt.frame(DT);
+    let ghost = rt
+        .presented("demo/layout-ghost")
+        .expect("ghost frame during the crossfade");
+    assert!(
+        ghost.1 > 0.05 && ghost.1 < 0.999,
+        "old frame fading: {}",
+        ghost.1
+    );
+    assert!(
+        rt.state.skin.dock_opacity() < 0.5,
+        "the dock re-fades from 0"
+    );
+    run(&mut rt, 0.4);
+    assert!(
+        rt.presented("demo/layout-ghost").is_none_or(|g| g.1 < 1e-3),
+        "crossfade over after 250 ms"
+    );
+    assert!((rt.state.skin.dock_opacity() - 1.0).abs() < 1e-6);
+}
