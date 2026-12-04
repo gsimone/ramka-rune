@@ -502,3 +502,16 @@ fn at_f10_pointer_focus_on_controls() {
         "UI-002: the arrow reports source = thumbnail: {events:?}"
     );
 }
+
+/// UI-200 (L-COMPARE fidelity finding): a mouse press on the photo moves focus to Content, the nearest
+/// focusable ancestor of the press, as Chrome does for the `tabIndex=-1` dialog element — not to the
+/// modal layer. No ring either way.
+#[test]
+fn ui_200_mouse_press_on_the_media_focuses_content() {
+    let mut h = H::new(FixtureKind::Home, Device::Desktop1280);
+    h.open_at(0);
+    h.key_str("Tab");
+    assert_ne!(h.focus_key().as_deref(), Some(keys::content()));
+    h.click(&keys::media(0));
+    assert_eq!(h.focus_key().as_deref(), Some(keys::content()));
+}

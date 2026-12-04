@@ -26,7 +26,7 @@
 //!   to `LightboxState::{drag, wheel, magnify}`.
 
 use ramka_core::ContentView;
-use rune::{Cx, Drag, El, MagnifyEvent, Tx, WheelEvent, el};
+use rune::{Cx, Drag, El, KeyEvent, MagnifyEvent, Tx, WheelEvent, el};
 
 use crate::ctx::Lb;
 use crate::keys;
@@ -113,6 +113,10 @@ impl<'a, S: 'static> Content<'a, S> {
             .h_full()
             .on_drag(move |s: &mut S, d: &mut Drag, tx: &mut Tx| drag(s).drag(d, tx))
             .touch_drags_at_once();
+        // UI-200: a mouse press on the media focuses Content, the nearest focusable ancestor, as in the
+        // browser. Rune focuses the nearest ancestor that owns its keyboard (`on_key`), which would be the
+        // dialog layer, so Content declares a pass-through key handler (the layer's still handles the keys).
+        let el_content = el_content.on_key(|_: &mut S, _: &KeyEvent, _: &mut Tx| false);
         let mut el_content = el_content.child(el_scrim);
 
         for child in self.children {
