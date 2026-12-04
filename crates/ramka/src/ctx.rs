@@ -92,6 +92,8 @@ pub struct PassRegistry {
     pub trigger_geometry: Vec<TriggerGeometry>,
     /// Document `scroll-padding` (UI-627), set by the page.
     pub page_scroll_padding: Insets,
+    /// The slides scrollport is the dialog's only Tab stop (`Slides::only_tab_stop`, AT-F05).
+    pub only_tab_stop: bool,
 }
 
 /// The build-pass handle every part takes (`&'a Lb<'a, S>`).

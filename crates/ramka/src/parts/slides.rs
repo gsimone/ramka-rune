@@ -42,6 +42,7 @@ pub struct Slides<'a, S: 'static> {
     label: Option<String>,
     role_description: Option<String>,
     tab_stop: bool,
+    only_tab_stop: bool,
 }
 
 pub fn slides<'a, S: 'static>(lb: &'a Lb<'a, S>) -> Slides<'a, S> {
@@ -54,6 +55,7 @@ pub fn slides<'a, S: 'static>(lb: &'a Lb<'a, S>) -> Slides<'a, S> {
         label: None,
         role_description: None,
         tab_stop: false,
+        only_tab_stop: false,
     }
 }
 
@@ -79,6 +81,15 @@ impl<'a, S: 'static> Slides<'a, S> {
     /// still focuses what it did before. The stop is [`keys::slides_focus`].
     pub fn tab_stop(mut self, on: bool) -> Self {
         self.tab_stop = on;
+        self
+    }
+    /// The consumer's word that the [`Slides::tab_stop`] scroller is the dialog's *only* Tab stop (every
+    /// control and the strip hidden, e.g. zoomed on a phone). ramka's focus guards then decide Tab
+    /// (`L/lightbox-content.tsx:325-339`): the scroller is never in their `tabbables` (tabIndex −1), so Tab past
+    /// it and Shift+Tab land on Content (`tabbables[0] ?? Content`): ramka.dev alternates scroller ↔ Content
+    /// (AT-F05, `tools/live/probe-f04.mjs key --412`).
+    pub fn only_tab_stop(mut self, on: bool) -> Self {
+        self.only_tab_stop = on;
         self
     }
     /// Bind the track translate to a persistent channel (I-BIND `Lives`; ICR B-SLIDES-1).
@@ -146,6 +157,9 @@ impl<'a, S: 'static> Slides<'a, S> {
             .min_h(0.0)
             .clip_soft(0.0)
             .role("group");
+        if self.tab_stop && self.only_tab_stop {
+            self.lb.st.pass.borrow_mut().only_tab_stop = true;
+        }
         if self.tab_stop {
             // A focusable Rune element is a primary pointer target, which would take every press and
             // drag from Content's gesture surface, so the Tab stop is a 1 px proxy (Rune skips zero-size

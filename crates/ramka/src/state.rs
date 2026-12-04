@@ -677,6 +677,31 @@ impl LightboxState {
         false
     }
 
+    /// ramka's focus guards for Tab inside Content where they differ from Rune's modal wrap: with the slides
+    /// scroller the only Tab stop (`Slides::only_tab_stop`), Tab from Content focuses the scroller and Tab past
+    /// it, like Shift+Tab, lands on Content (`tabbables[0] ?? Content`; AT-F05 live: scroller, Content,
+    /// scroller, … then Content ×3). True when it moved focus.
+    pub fn tab_guard(&mut self, e: &KeyEvent, tx: &mut Tx) -> bool {
+        if e.key != rune::Key::Tab || e.mods.ctrl || e.mods.alt || e.mods.cmd || e.mods.logo {
+            return false;
+        }
+        if !self.published.borrow().only_tab_stop {
+            return false;
+        }
+        let focused = tx.focused().map(str::to_owned);
+        let on_content = focused.as_deref() == Some(keys::content());
+        let on_slides = focused.as_deref() == Some(keys::slides_focus());
+        if !(on_content || on_slides) {
+            return false;
+        }
+        if !e.mods.shift && on_content {
+            tx.focus(keys::slides_focus(), true);
+        } else {
+            tx.focus(keys::content(), true);
+        }
+        true
+    }
+
     /// `AppSpec::on_key` forwarding (ICR W0-SPIKES-2): physical Control (`Key::Modifier`) → `KeyDown/KeyUp
     /// (Control)` (GES-630). Requires `App::modifier_keys()`.
     pub fn on_app_key(&mut self, e: &KeyEvent, tx: &mut Tx) -> bool {

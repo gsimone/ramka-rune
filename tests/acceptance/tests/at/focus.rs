@@ -191,11 +191,6 @@ fn at_f04_tab_cycle_zoomed_desktop() {
 /// AT-F05: with every control and the strip hidden there is nothing to tab to, so focus stays on
 /// Content (UI-202, UI-204, UI-622).
 #[test]
-#[ignore = "PORT-BUG: Tab cycle is [slides, slides, …] (Rune's modal trap wraps to the only stop), live is \
-            [slides, Content, slides, Content, slides] then Shift+Tab [Content ×3]: ramka's focus guards \
-            (lightbox-content.tsx:325-339) send Tab past the last stop to tabbables[0] ?? Content and Shift+Tab \
-            to the last tabbable ?? Content, and the keyboard-focusable scroller is never in `tabbables` \
-            (tabIndex −1); the port has no guard emulation (DEVIATIONS UI-202)"]
 fn at_f05_no_tabbables() {
     let mut h = H::new(FixtureKind::Home, MOBILE);
     h.open_at(0);

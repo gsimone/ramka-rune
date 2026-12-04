@@ -800,6 +800,8 @@ pub fn viewer<'a>(s: &DemoApp, lb: &'a Lb<'a, DemoApp>, cx: &mut Cx<DemoApp>) ->
     let slides = parts::slides(lb)
         .gap(geometry.gap)
         .tab_stop(show_strip && zoomed && !strip_tabbable)
+        // Zoomed on a phone the top row is hidden too: the scroller is the only stop (AT-F05).
+        .only_tab_stop(!top_vis.visible)
         .label("Full-size images")
         .role_description("carousel")
         .slide(move |index, item_view| slider.slide(index, item_view))

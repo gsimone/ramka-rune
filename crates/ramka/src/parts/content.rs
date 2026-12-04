@@ -116,7 +116,10 @@ impl<'a, S: 'static> Content<'a, S> {
         // UI-200: a mouse press on the media focuses Content, the nearest focusable ancestor, as in the
         // browser. Rune focuses the nearest ancestor that owns its keyboard (`on_key`), which would be the
         // dialog layer, so Content declares a pass-through key handler (the layer's still handles the keys).
-        let el_content = el_content.on_key(|_: &mut S, _: &KeyEvent, _: &mut Tx| false);
+        // It also owns Tab where ramka's focus guards differ from Rune's modal wrap (AT-F05).
+        let tab = lens.clone();
+        let el_content =
+            el_content.on_key(move |s: &mut S, e: &KeyEvent, tx: &mut Tx| tab(s).tab_guard(e, tx));
         let mut el_content = el_content.child(el_scrim);
 
         for child in self.children {
