@@ -72,7 +72,7 @@ pub fn view(s: &DemoApp, cx: &mut Cx<DemoApp>) -> El {
     if s.lb.is_mounted() {
         root = root.child(crate::gallery::gallery(s, &lb, cx));
     }
-    lb.finish();
+    lb.finish(cx);
     root
 }
 

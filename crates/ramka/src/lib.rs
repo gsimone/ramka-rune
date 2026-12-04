@@ -15,7 +15,7 @@
 //!     let lb = ramka::Lb::begin(&s.lb, |s: &mut App| &mut s.lb, cx);
 //!     let page = /* … ramka::parts::trigger(&lb, id, item).build(cx) … */;
 //!     let layer = ramka::parts::layer(&lb).child(/* content… */).build(cx);
-//!     lb.finish();
+//!     lb.finish(cx);
 //!     rune::col().key("root").w_full().h_full().child(page).child(layer)
 //! }
 //! ```

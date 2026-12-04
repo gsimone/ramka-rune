@@ -313,7 +313,7 @@ mod tests {
             )
             .child(rune::el().key("tile-body").size(200.0, 120.0))
             .build(cx);
-        lb.finish();
+        lb.finish(cx);
         // The dialog surface the trigger points at (only `aria-controls` resolution needs it here).
         let dialog = rune::el().key(crate::keys::content()).size(20.0, 20.0);
         rune::col()
@@ -593,7 +593,7 @@ mod tests {
                 .decor(decor)
                 .child(rune::el().size(200.0, 120.0))
                 .build(cx);
-            lb.finish();
+            lb.finish(cx);
             rune::col().key("page").w_full().h_full().child(el)
         }
 
@@ -640,7 +640,7 @@ mod tests {
                 })
                 .child(rune::el().size(200.0, 120.0))
                 .build(cx);
-            lb.finish();
+            lb.finish(cx);
             rune::col().key("page").w_full().h_full().child(el)
         }
 

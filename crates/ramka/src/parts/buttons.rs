@@ -256,7 +256,7 @@ mod tests {
                 e.size(60.0, 40.0)
             })
             .build(cx);
-        lb.finish();
+        lb.finish(cx);
         el().key("root").size(200.0, 100.0).child(e)
     }
 
@@ -612,7 +612,7 @@ mod tests {
             let lb = Lb::begin(&s.lb, |s: &mut IconApp| &mut s.lb, cx);
             let icon = el().key("icon").size(18.0, 18.0);
             let e = super::close(&lb).label("Close").child(icon).build(cx);
-            lb.finish();
+            lb.finish(cx);
             el().key("root").size(200.0, 100.0).child(e)
         }
         let mut rt = Runtime::new(

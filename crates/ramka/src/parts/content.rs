@@ -148,7 +148,7 @@ mod tests {
         let lb = Lb::begin(&s.lb, |s: &mut App| &mut s.lb, cx);
         let content = content(&lb).label("Viewer").build(cx);
         let layer = layer(&lb).label("Viewer").child(content).build(cx);
-        lb.finish();
+        lb.finish(cx);
         el().key("root").w_full().h_full().child(layer)
     }
 
@@ -160,7 +160,7 @@ mod tests {
             .size(200.0, 200.0);
         let content = content(&lb).label("Viewer").child(slides).build(cx);
         let layer = layer(&lb).label("Viewer").child(content).build(cx);
-        lb.finish();
+        lb.finish(cx);
         el().key("root").w_full().h_full().child(layer)
     }
 

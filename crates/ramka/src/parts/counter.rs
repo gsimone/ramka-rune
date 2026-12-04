@@ -82,7 +82,7 @@ mod tests {
     fn view(s: &App, cx: &mut Cx<App>) -> El {
         let lb = Lb::begin(&s.lb, |s: &mut App| &mut s.lb, cx);
         let e = super::counter(&lb).build(cx);
-        lb.finish();
+        lb.finish(cx);
         el().key("root").size(200.0, 60.0).child(e)
     }
 
@@ -147,7 +147,7 @@ mod tests {
             let e = super::counter(&lb)
                 .format(|c, n| format!("{c} of {n}"))
                 .build(cx);
-            lb.finish();
+            lb.finish(cx);
             el().key("root").size(200.0, 60.0).child(e)
         }
         let mut rt = Runtime::new(
@@ -208,7 +208,7 @@ mod tests {
         fn styled_view(s: &Styled, cx: &mut Cx<Styled>) -> El {
             let lb = Lb::begin(&s.lb, |s: &mut Styled| &mut s.lb, cx);
             let e = super::counter(&lb).style(|e| e.size(40.0, 14.0)).build(cx);
-            lb.finish();
+            lb.finish(cx);
             el().key("root").size(200.0, 60.0).child(e)
         }
         let mut rt = Runtime::new(

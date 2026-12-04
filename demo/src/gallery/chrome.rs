@@ -478,7 +478,7 @@ mod tests {
     fn view(s: &DemoApp, cx: &mut Cx<DemoApp>) -> El {
         let lb = Lb::begin(&s.lb, |s: &mut DemoApp| &mut s.lb, cx);
         let chrome = top_chrome(s, &lb, cx);
-        lb.finish();
+        lb.finish(cx);
         el().key("root").w_full().h_full().child(chrome)
     }
 
@@ -555,7 +555,7 @@ mod tests {
     fn view_rtl(s: &DemoApp, cx: &mut Cx<DemoApp>) -> El {
         let lb = Lb::begin(&s.lb, |s: &mut DemoApp| &mut s.lb, cx);
         let chrome = top_chrome(s, &lb, cx);
-        lb.finish();
+        lb.finish(cx);
         el().key("root")
             .w_full()
             .h_full()

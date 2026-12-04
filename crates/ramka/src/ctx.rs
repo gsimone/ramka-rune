@@ -238,7 +238,25 @@ impl<'a, S: 'static> Lb<'a, S> {
     }
 
     /// Publish this pass (call once at the end of `view`).
-    pub fn finish(self) {
+    ///
+    /// Keys first asked for in this pass (a part that just mounted, e.g. the prepared overlay) are read here
+    /// with `cx.layout`: the read makes Rune re-run the view in the same commit once they are laid out
+    /// (SPIKES S6), so the next `poll` already measures them (OPN-020's prepare/decide needs the overlay's
+    /// geometry one frame after the click, not two).
+    pub fn finish(self, cx: &Cx<S>) {
+        {
+            let mut pass = self.st.pass.borrow_mut();
+            let fresh: Vec<String> = pass
+                .measure_keys
+                .iter()
+                .filter(|k| !pass.layouts.iter().any(|(l, _)| l == *k))
+                .cloned()
+                .collect();
+            for k in fresh {
+                let r = cx.layout(&k);
+                pass.layouts.push((k, r));
+            }
+        }
         let pass = std::mem::take(&mut *self.st.pass.borrow_mut());
         *self.st.published.borrow_mut() = pass;
     }

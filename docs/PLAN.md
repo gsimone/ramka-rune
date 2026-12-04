@@ -1160,6 +1160,19 @@ D-VIEWER-3 → D-FIXTURES.
   pointers 2/3 (S2). `InputAdapter::on_key` returns `None` for modifier keys (`on_app_key` owns Control).
 - `clock.rs`: `InputClock` per S3 (anchor = `Instant::now()` at each poll).
 
+### 9.12 I-FLIGHT (integrator)
+- `flight.rs`: `ramka/flight` = clip box at `FlightFrame.clip` with `corners`/`clip_corners` (circular
+  `√(h·v)` per corner), children `ramka/flight-old`/`-new` at `FlightImage.rect` (clip-relative) and opacity;
+  trigger endpoints draw the registered image `object-fit: cover` plus the decor at `content_scale`; item
+  endpoints draw the media image (cover) or the placeholder. Rebuilt every frame while a flight runs, under
+  `instant_changes()` + `Transition::none()` (S5).
+- Shared-file changes needed to make the morph decide on a measured overlay: `Lb::finish(self, cx: &Cx<S>)`
+  (ctx.rs; was `finish(self)`) reads keys first registered in the pass with `cx.layout`, so Rune re-runs the view
+  in the same commit and the next poll measures them; `parts::item` computes ITM-002 visibility from
+  `active_index`/`preload` for items the core has not registered yet (the overlay's mount pass), so the destination
+  media exists in that first build; `LightboxState::poll` holds the core frame for the Rune frame in which the
+  overlay mounted until its layout is measured (once per mount).
+
 ---
 
 ## Appendix A — Spec id → package

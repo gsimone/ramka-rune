@@ -115,7 +115,7 @@ mod tests {
     fn view(s: &App, cx: &mut Cx<App>) -> El {
         let lb = Lb::begin(&s.lb, |s: &mut App| &mut s.lb, cx);
         let e = super::caption(&lb).fallback("X").build(cx);
-        lb.finish();
+        lb.finish(cx);
         el().key("root").size(400.0, 40.0).child(e)
     }
 
@@ -237,7 +237,7 @@ mod tests {
             let e = super::caption(&lb)
                 .style(|e| e.size(388.0, 16.25))
                 .build(cx);
-            lb.finish();
+            lb.finish(cx);
             el().key("root").size(400.0, 40.0).child(e)
         }
         let mut rt = Runtime::new(

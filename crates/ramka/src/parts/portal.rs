@@ -231,7 +231,7 @@ mod tests {
         let (a, b) = buttons();
         let content = content(&lb).label("Viewer").child(a).child(b).build(cx);
         let layer = layer(&lb).label("Viewer").child(content).build(cx);
-        lb.finish();
+        lb.finish(cx);
         el().key("root").w_full().h_full().child(layer)
     }
 
@@ -259,7 +259,7 @@ mod tests {
                 });
         let content = content(&lb).child(probe).build(cx);
         let layer = layer(&lb).dir(Dir::Rtl).child(content).build(cx);
-        lb.finish();
+        lb.finish(cx);
         el().key("root").w_full().h_full().child(layer)
     }
 

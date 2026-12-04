@@ -182,7 +182,7 @@ pub(crate) mod testkit {
     fn view(s: &Test, cx: &mut Cx<Test>) -> El {
         let lb = Lb::begin(&s.lb, |s: &mut Test| &mut s.lb, cx);
         let el = (s.build)(&lb, cx);
-        lb.finish();
+        lb.finish(cx);
         // The binding's `ramka/layer` carries `.instant_changes()` (RUNE-NOTES §7.6, SPIKES S5/S7): every
         // commit lands at once, so `presented` equals layout here too.
         el.instant_changes()

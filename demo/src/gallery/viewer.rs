@@ -760,7 +760,7 @@ mod tests {
     fn view_fn(s: &DemoApp, cx: &mut Cx<DemoApp>) -> El {
         let lb = Lb::begin(&s.lb, |s: &mut DemoApp| &mut s.lb, cx);
         let viewer = viewer(s, &lb, cx);
-        lb.finish();
+        lb.finish(cx);
         rune::el().key("root").w_full().h_full().child(viewer)
     }
 

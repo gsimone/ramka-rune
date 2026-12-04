@@ -100,7 +100,7 @@ mod tests {
         let lb = Lb::begin(&s.lb, |s: &mut App| &mut s.lb, cx);
         let backdrop = backdrop(&lb).fill(Color::BLACK).build(cx);
         let layer = layer(&lb).label("Viewer").child(backdrop).build(cx);
-        lb.finish();
+        lb.finish(cx);
         el().key("root").w_full().h_full().child(layer)
     }
 

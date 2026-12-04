@@ -94,14 +94,32 @@ impl<'a, S: 'static> Item<'a, S> {
     }
 
     fn view(&self) -> ItemView {
-        self.lb
-            .view()
-            .items
-            .get(self.index)
+        let view = self.lb.view();
+        view.items
+            .iter()
+            .find(|item| item.index == self.index)
             .cloned()
-            .unwrap_or_else(|| ItemView {
-                index: self.index,
-                ..ItemView::default()
+            .unwrap_or_else(|| {
+                // Not registered yet (the pass that mounts the overlay): ramka renders an Item in the same
+                // React commit that mounts it, from `activeIndex` and `preload` alone (ITM-002), so the part
+                // applies the same rule instead of waiting a frame for the registry.
+                let cfg = self.lb.state().config();
+                let distance = ramka_core::media::item_distance(
+                    self.index,
+                    view.active_index,
+                    view.item_count,
+                    cfg.root.loop_,
+                );
+                let visible =
+                    view.mounted && ramka_core::media::item_visible(distance, cfg.preload as f64);
+                let active = visible && self.index == view.active_index;
+                ItemView {
+                    index: self.index,
+                    visible,
+                    active,
+                    inert: !active,
+                    ..ItemView::default()
+                }
             })
     }
 

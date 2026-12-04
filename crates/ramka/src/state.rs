@@ -66,6 +66,8 @@ pub struct LightboxState {
     framed_at: Option<f64>,
     /// Lightbox time (ms) of the last poll.
     now_ms: f64,
+    /// Clock (s) of the Rune frame in which the core frame waited for the freshly mounted overlay's layout.
+    mount_waited: Option<f64>,
     sent_items: Option<Vec<ItemSpec>>,
     sent_triggers: Option<Vec<TriggerSpec>>,
     sent_env: Option<Environment>,
@@ -93,6 +95,7 @@ impl LightboxState {
             deferred_at: None,
             framed_at: None,
             now_ms: 0.0,
+            mount_waited: None,
             sent_items: None,
             sent_triggers: None,
             sent_env: None,
@@ -135,9 +138,26 @@ impl LightboxState {
         }
         // Input-before-rAF (PLAN §3.2, SPIKES S3): defer the frame to the follow-up round once per clock.
         let defer = tx.input_waiting() && self.deferred_at != Some(now_s);
+        // The overlay was mounted by this frame's input and has not been built/laid out yet: ramka decides
+        // the open (OPN-020…024) on the laid-out prepared overlay, so the core frame waits for the build that
+        // measures it (next frame; DEVIATIONS OPN-020).
+        let mounted = self.view().mounted;
+        let unmeasured = mounted
+            && self.mount_waited.is_none_or(|at| at == now_s)
+            && self
+                .sent_measurements
+                .as_ref()
+                .is_none_or(|m| m.content.is_none());
+        if !mounted {
+            self.mount_waited = None;
+        }
         if defer {
             self.deferred_at = Some(now_s);
             tx.request_poll();
+        } else if unmeasured {
+            // Once only: a lightbox without a Content part must not stall.
+            self.mount_waited = Some(now_s);
+            tx.wake_after(Duration::ZERO);
         } else if self.framed_at != Some(now_s) {
             self.framed_at = Some(now_s);
             let out = self.core.as_mut().map(|c| c.frame(now)).unwrap_or_default();
@@ -723,7 +743,7 @@ mod tests {
                 let c = content(&lb).label("Viewer").child(track).build(cx);
                 root = root.child(layer(&lb).child(c).build(cx));
             }
-            lb.finish();
+            lb.finish(cx);
             root
         }
 
@@ -785,6 +805,37 @@ mod tests {
             run(&mut rt, 1.5);
             assert!(!rt.state.lb.is_mounted());
             assert!(rt.find(keys::layer()).is_none());
+        }
+
+        #[test]
+        fn open_morph_flies_from_the_tile_to_the_media() {
+            let mut rt = rt();
+            rt.pointer_down(200.0, 175.0);
+            rt.pointer_up(200.0, 175.0);
+            let mut clips = Vec::new();
+            for _ in 0..90 {
+                rt.frame(1.0 / 120.0);
+                if let Some((r, _)) = rt.presented(keys::flight()) {
+                    clips.push(r);
+                }
+            }
+            assert!(clips.len() > 10, "{clips:?}");
+            let first = clips[0];
+            let last = *clips.last().unwrap();
+            // Starts near the tile [100, 100, 200, 150], ends near the media [0, 0, 800, 600].
+            assert!(
+                (first[0] - 100.0).abs() < 30.0 && (first[2] - 200.0).abs() < 60.0,
+                "{first:?}"
+            );
+            assert!(last[2] > 700.0, "{last:?}");
+            // Monotone growth in width.
+            assert!(
+                clips.windows(2).all(|w| w[1][2] >= w[0][2] - 0.01),
+                "{clips:?}"
+            );
+            run(&mut rt, 1.0);
+            assert!(rt.presented(keys::flight()).is_none());
+            assert!(rt.state.lb.view().open);
         }
 
         fn key(rt: &mut Runtime<App>, k: rune::Key) {

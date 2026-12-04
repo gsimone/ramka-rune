@@ -494,7 +494,7 @@ mod tests {
             group.build(cx)
         };
         let dir = dir_of(lb.view().dir);
-        lb.finish();
+        lb.finish(cx);
         col().size(W, H).dir(dir).child(inner)
     }
 
@@ -852,7 +852,7 @@ mod tests {
             })
             .child(thumbnail_strip_track(&lb).gap(0.0).child(thumb).build(cx))
             .build(cx);
-        lb.finish();
+        lb.finish(cx);
         el
     }
 
