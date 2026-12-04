@@ -765,6 +765,9 @@ fn at_k15_tablist_keys() {
     h.rt.update(|_, tx| tx.focus("ramka/thumb-0", false));
     h.frame();
     assert!(h.key_handled("Escape"));
+    // The close commits after Chrome's View Transition capture frame.
+    h.frame();
+    h.frame();
     assert!(!h.open(), "Escape from a thumb closes");
     h.settle_close();
     assert!(!h.present());

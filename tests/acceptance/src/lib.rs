@@ -68,6 +68,9 @@ pub const FRAME_MS: f64 = 1000.0 / 120.0;
 /// (`tools/live/e2e-touchdrag.mjs`, recordings/E2E-touchdrag.json, 5 runs) the page sees one move per frame
 /// (median gap 16.4 ms, 12–13 of the 14 moves delivered). An 8 ms cadence doubles the release velocity
 /// (2946 vs ~1400 px/s for AT-E24's 330 px swipe) and makes a fling skip a slide Chrome stops on.
+/// The longest a wheel takes to reach the scroll: its dispatch frame, two vsync frames of latency and the
+/// one more frame of a wheel dispatched while the carousel scrolls (the scroller steps once per 60 Hz vsync).
+pub const WHEEL_WAIT_MS: f64 = 4.0 * 1000.0 / 60.0 + 1.0;
 pub const TOUCH_MOVE_MS: f64 = 1000.0 / 60.0;
 
 /// Device profiles (H-02).
@@ -578,9 +581,31 @@ impl H {
 
     /// A mouse-wheel event at `at` with DOM signs (`dx`/`dy` as `page.mouse.wheel`), then a frame.
     /// `ctrl` sets the DOM `ctrlKey` (the zoom engine's ctrl+wheel path, AT-E13).
+    /// A precise wheel, then the frames until Chrome shows it: ramka's non-passive listener makes it a
+    /// rAF-aligned main-thread event whose scroll lands two frames after its dispatch frame (LIVE-MEASUREMENTS
+    /// §1.7; at most [`WHEEL_WAIT_MS`]), plus one frame for a scroll-derived index commit (GES-120).
     pub fn wheel(&mut self, at: [f32; 2], dx: f32, dy: f32, ctrl: bool) {
         self.wheel_only(at, dx, dy, ctrl);
+        if dx == 0.0 || ctrl {
+            // Pull and pinch wheels are handled by ramka's own listeners in their dispatch frame.
+            self.frame();
+            return;
+        }
+        self.wait_wheel_scroll();
         self.frame();
+    }
+
+    /// Frames until the slides jump (the wheel reached the scroll, not a snap tail), at most [`WHEEL_WAIT_MS`].
+    pub fn wait_wheel_scroll(&mut self) {
+        let p0 = self.slides_inline();
+        let mut waited = 0.0;
+        while waited < WHEEL_WAIT_MS {
+            self.frame();
+            waited += FRAME_MS;
+            if (self.slides_inline() - p0).abs() > 0.5 {
+                break;
+            }
+        }
     }
 
     /// [`H::wheel`] without the trailing frame (scenario replay's event pump drives frames).
@@ -989,7 +1014,8 @@ impl H {
         let rect = self.rect(ramka::keys::slides());
         let at = [rect[0] + rect[2] / 2.0, rect[1] + rect[3] / 2.0];
         self.hover(at);
-        self.wheel(at, delta as f32, 0.0, false);
+        self.wheel_only(at, delta as f32, 0.0, false);
+        self.wait_wheel_scroll();
     }
 
     /// The input markers Rune has logged since the last [`H::take_events`] (`key …`, `page …` for a

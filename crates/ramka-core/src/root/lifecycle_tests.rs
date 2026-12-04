@@ -765,6 +765,14 @@ fn opn_020_morph_open_prepares_hidden_then_reveals_on_the_next_frame() {
     assert!(v.input_block.touch_pan, "guard held from the activation");
     assert!(!h.events().contains(&LightboxEvent::OpenChange(true)));
     h.frame();
+    let v = h.view();
+    assert!(
+        v.preparing && !v.open,
+        "the capture frame still shows the old state"
+    );
+    assert!(v.morph.flight.is_none());
+    assert!(!h.events().contains(&LightboxEvent::OpenChange(true)));
+    h.frame();
     let outs = h.take();
     assert!(has_event(&outs, &LightboxEvent::OpenChange(true)));
     assert!(outs.contains(&RootOut::MorphStarted));
@@ -788,6 +796,8 @@ fn opn_020_morph_open_prepares_hidden_then_reveals_on_the_next_frame() {
 fn opn_027_morph_open_finishes_at_t_ge_d_and_cleans_up() {
     let mut h = H::new(vt(), 3, &[0, 1, 2]);
     h.click(0);
+    h.frame();
+    // Chrome's capture frame: the old state is still on screen; the flight starts at the next frame.
     h.frame();
     h.take();
     h.frames(11);
@@ -851,6 +861,8 @@ fn mor_022_open_flight_starts_at_the_trigger_box() {
     h.item_measures[0].morph_target = Some(to);
     h.click(0);
     h.frame();
+    // Chrome's capture frame: the old state is still on screen; the flight starts at the next frame.
+    h.frame();
     let flight = h.view().morph.flight.expect("morph frame");
     assert_eq!(flight.clip, Rect::new(100.0, 200.0, 200.0, 150.0));
     let old = flight.old.unwrap();
@@ -893,6 +905,8 @@ fn mor_060_spring_preset_is_published_during_the_morph() {
         &[0],
     );
     h.click(0);
+    h.frame();
+    // Chrome's capture frame: the old state is still on screen; the flight starts at the next frame.
     h.frame();
     assert_eq!(h.view().morph.preset, MorphPreset::Spring);
     h.frames(28);
@@ -943,6 +957,11 @@ fn cls_010_morph_close_order_lock_and_focus() {
     assert!(v.mounted, "unmount happens inside the transition update");
     assert!(v.input_block.pointer);
     h.frame();
+    assert!(
+        h.view().mounted,
+        "the capture frame still shows the open overlay"
+    );
+    h.frame();
     let outs = h.take();
     assert!(has_event(&outs, &LightboxEvent::OpenChange(false)));
     assert!(outs.contains(&RootOut::Unmounted));
@@ -978,6 +997,8 @@ fn cls_010_close_flight_runs_from_the_item_to_the_trigger() {
     let mut h = H::new(vt(), 3, &[0, 1, 2]);
     h.open_settled(1);
     h.close(None);
+    h.frame();
+    // Chrome's capture frame: the old state is still on screen; the flight starts at the next frame.
     h.frame();
     let flight = h.view().morph.flight.expect("close morph");
     assert_eq!(flight.clip, Rect::new(240.0, 60.0, 800.0, 600.0));
@@ -1064,6 +1085,8 @@ fn opn_021_skips_the_decode_wait_when_await_image_decode_is_false() {
     h.item_measures[0].image = ImageState::Pending;
     h.click(0);
     h.frame();
+    // Chrome's capture frame: the old state is still on screen; the flight starts at the next frame.
+    h.frame();
     assert!(h.root.skip_fade(0));
     assert!(h.view().open);
 }
@@ -1079,6 +1102,8 @@ fn opn_021_awaits_the_destination_image_decode_by_default() {
     assert!(h.view().preparing && !h.view().open);
     assert_eq!(h.root.next_deadline(), Some(t0 + 200.0));
     h.item_measures[0].image = ImageState::Decoded;
+    h.frame();
+    // Chrome's capture frame: the old state is still on screen; the flight starts at the next frame.
     h.frame();
     assert!(h.root.skip_fade(0));
     assert!(h.events().contains(&LightboxEvent::OpenChange(true)));
@@ -1105,6 +1130,8 @@ fn opn_021_bounds_the_wait_by_the_numeric_timeout() {
     // The timeout bounded the wait; the transition is started and captures at the next frame.
     assert!(h.view().input_block.pointer);
     h.frame();
+    // Chrome's capture frame: the old state is still on screen; the flight starts at the next frame.
+    h.frame();
     assert!(h.root.skip_fade(0));
     assert!(h.view().open);
 }
@@ -1114,6 +1141,8 @@ fn opn_021_a_failed_destination_image_does_not_hold_the_open() {
     let mut h = H::new(vt(), 1, &[0]);
     h.item_measures[0].image = ImageState::Failed;
     h.click(0);
+    h.frame();
+    // Chrome's capture frame: the old state is still on screen; the flight starts at the next frame.
     h.frame();
     assert!(h.view().open);
 }
@@ -1127,6 +1156,8 @@ fn opn_024_zero_size_destination_falls_back_to_a_plain_crossfade() {
     let mut h = H::new(cfg, 1, &[0]);
     h.item_measures[0].morph_target = Some(Rect::new(640.0, 360.0, 0.0, 0.0));
     h.click(0);
+    h.frame();
+    // Chrome's capture frame: the old state is still on screen; the flight starts at the next frame.
     h.frame();
     let v = h.view();
     assert_eq!(v.morph.phase, MorphPhase::Opening);
@@ -1145,6 +1176,8 @@ fn opn_024_reserved_box_morphs_even_if_the_image_has_not_loaded() {
     h.item_measures[0].image = ImageState::Pending;
     h.click(0);
     h.frame();
+    // Chrome's capture frame: the old state is still on screen; the flight starts at the next frame.
+    h.frame();
     let v = h.view();
     assert!(!v.morph.crossfade);
     assert!(v.morph.flight.is_some());
@@ -1160,11 +1193,13 @@ fn trg_020_plain_open_fades_the_morph_target_over_200ms() {
     let t = &h.root.trigger_views()[0];
     assert!(t.morph_target);
     assert_eq!(t.opacity, 1.0);
+    // A transition from a task starts at the first rendered frame (UI-006-arrow-right: opacity 1 on the
+    // frame after the key, 0.57 one frame later).
     h.frames(6);
-    let expected = 1.0 - crate::easing::ROOT_FADE.eval(96.0 / 200.0);
+    let expected = 1.0 - crate::easing::ROOT_FADE.eval(80.0 / 200.0);
     assert!(close_to(h.root.trigger_views()[0].opacity, expected));
     assert!(close_to(h.view().trigger_opacity[0].1, expected));
-    h.frames(7);
+    h.frames(8);
     assert_eq!(h.root.trigger_views()[0].opacity, 0.0);
 }
 
@@ -1178,7 +1213,7 @@ fn trg_023_navigation_moves_the_hidden_tile() {
     assert!(!views[0].morph_target && views[1].morph_target);
     assert_eq!(views[0].opacity, 1.0, "TRG-022: snaps back");
     assert_eq!(views[1].opacity, 1.0, "starts fading out");
-    h.frames(13);
+    h.frames(14);
     assert_eq!(h.root.trigger_views()[1].opacity, 0.0);
 }
 
@@ -1196,6 +1231,8 @@ fn trg_022_close_restores_the_trigger_instantly() {
 fn trg_021_morph_reveal_hides_the_trigger_instantly() {
     let mut h = H::new(vt(), 3, &[0]);
     h.click(0);
+    h.frame();
+    // Chrome's capture frame: the old state is still on screen; the flight starts at the next frame.
     h.frame();
     let t = &h.root.trigger_views()[0];
     assert!(t.morph_target && t.popup_open && t.active);
@@ -1367,7 +1404,7 @@ fn sti_002_on_open_complete_scrolls_once_the_morph_finishes() {
     let mut h = H::new(cfg, 3, &[0, 1, 2]);
     offscreen(&mut h);
     h.click(1);
-    h.frames(23);
+    h.frames(24);
     assert!(scrolls(&h.take()).is_empty(), "open in flight");
     h.frame();
     let outs = h.take();
@@ -1541,6 +1578,8 @@ fn int_003_open_while_open_runs_a_full_new_open() {
     assert_eq!(h.events(), vec![value_change("1", 1, NavSource::Trigger)]);
     assert!(h.view().preparing, "prepare hides the overlay");
     h.frame();
+    // Chrome's capture frame: the old state is still on screen; the flight starts at the next frame.
+    h.frame();
     assert!(h.events().contains(&LightboxEvent::OpenChange(true)));
     let flight = h.view().morph.flight.unwrap();
     assert_eq!(
@@ -1589,6 +1628,8 @@ fn cls_021_reveal_wait_gives_up_after_8_frames_and_joins_repeat_closes() {
     assert!(h.view().open, "CLS-022: the viewer stays open");
     h.frames(7);
     assert!(h.events().is_empty());
+    h.frame();
+    // The close started at the 8th frame; its update callback (OpenChange(false)) runs after the capture frame.
     h.frame();
     let events = h.events();
     assert_eq!(
@@ -1644,7 +1685,7 @@ fn opn_040_guard_spans_prepare_through_the_morph() {
     assert!(v.input_block.touch_pan && v.input_block.wheel && !v.input_block.pointer);
     h.frame();
     assert!(h.view().input_block.pointer);
-    h.frames(23);
+    h.frames(24);
     let v = h.view();
     assert!(!v.input_block.touch_pan && !v.input_block.pointer);
     assert!(!h.root.input_guard().is_attached());

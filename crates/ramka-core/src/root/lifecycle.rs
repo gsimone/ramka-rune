@@ -215,7 +215,28 @@ struct Vt {
     crossfade: bool,
     /// `None` while the update callback has not run yet (EMU-001 "capture old → update → capture new").
     run: Option<MorphRun>,
+    /// The old-state capture: the frame Chrome rendered it in and the `from` endpoint it saw. Chrome
+    /// captures the old state in the first rendering update after `startViewTransition`, runs the update
+    /// callback after that frame and starts the animations (p = 0) in the next one (MOR-close-escape-0:
+    /// "closing" with the old state on the first frame after the key, p = 0 on the second).
+    captured: Option<Captured>,
+    /// The update callback's result (plan endpoints and sources): it runs after the capture frame was
+    /// rendered, before any later task (the next task or frame boundary, whichever comes first).
+    update: Option<UpdateResult>,
 }
+
+#[derive(Clone, Copy, Debug)]
+struct Captured {
+    frame: u64,
+    from: Option<Endpoint>,
+}
+
+type UpdateResult = (
+    Option<Endpoint>,
+    Option<Endpoint>,
+    Option<FlightSource>,
+    Option<FlightSource>,
+);
 
 /// What a `runAfterAnimations` continuation does once Content's animations settle (R:307-320).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -307,6 +328,13 @@ pub struct Root {
     skip_fade: BTreeSet<usize>,
     /// Per trigger: `(morph-target flag, opacity transition)` (TRG-020…022).
     trigger_hide: BTreeMap<TriggerId, (bool, Transition)>,
+    /// Hide transitions started outside a frame: their start moves to the frame time of the n-th frame
+    /// boundary from now (GES-120 index timing). A task's style change is first rendered (and its
+    /// composited opacity transition started) at the next frame; a scroll-derived index commit, which ramka
+    /// makes in a React render after the `process()` frame with nothing forcing style, one frame later.
+    trigger_hide_start: BTreeMap<TriggerId, u8>,
+    /// Set while [`Root::commit_scroll_index`] runs.
+    unforced_commit: bool,
     /// Last synced registrations: `(itemId, overflow, attached)` (IDX-008 re-sync detection).
     synced_triggers: BTreeMap<TriggerId, (ItemId, Vec<ItemId>, bool)>,
     in_frame: bool,
@@ -442,6 +470,8 @@ impl Root {
             smooth: None,
             skip_fade: BTreeSet::new(),
             trigger_hide: BTreeMap::new(),
+            trigger_hide_start: BTreeMap::new(),
+            unforced_commit: false,
             synced_triggers: BTreeMap::new(),
             in_frame: false,
             outs: Vec::new(),
@@ -493,6 +523,7 @@ impl Root {
         fc: FrameClock,
     ) {
         self.set_clock(fc);
+        self.flush_vt_update(f);
         let mut element: Option<TriggerId> = origin;
         // `handle.open()` without an id reopens at the current item.
         let item_id = item.or_else(|| self.active_item_id());
@@ -566,8 +597,20 @@ impl Root {
         fc: FrameClock,
     ) {
         self.set_clock(fc);
+        self.flush_vt_update(f);
         self.set_open_inner(next, focus_visible, f);
         self.after_update(f);
+    }
+
+    /// A scroll-derived index (`process()` / `settle` → `setActiveIndex(derived, 'scroll')`), committed by the
+    /// binding in the task after the frame that derived it (React renders a non-discrete update in a
+    /// scheduler task: ramka.dev shows the new index one frame after the scroll crossed the midpoint and
+    /// starts the trigger fade one frame after that — GES-V4/V1 pixel recordings, flip +1, fade +2 frames).
+    pub fn commit_scroll_index(&mut self, i: usize, f: &RootFacts) -> bool {
+        self.unforced_commit = true;
+        let committed = self.set_active_index(i, NavSource::Scroll, f);
+        self.unforced_commit = false;
+        committed
     }
 
     /// LIF-013 / UI-003 / UI-004. Returns true if committed (false = dropped by the navigation lock).
@@ -597,10 +640,19 @@ impl Root {
         self.on_timers(fc.now, f);
         self.in_frame = true;
         self.flush_microtasks(f);
-        // A pending transition captures and starts at this frame boundary (EMU-001, OPN-025, CLS-010.6).
-        if self.vt.as_ref().is_some_and(|vt| vt.run.is_none()) {
-            self.start_pending_vt(f);
+        // A pending transition captures the old state at the first frame boundary and starts (update callback,
+        // new capture, p = 0) at the next one (EMU-001, OPN-025, CLS-010.6).
+        match self
+            .vt
+            .as_ref()
+            .filter(|vt| vt.run.is_none())
+            .map(|vt| vt.captured)
+        {
+            Some(None) => self.capture_pending_vt(f),
+            Some(Some(c)) if c.frame < fc.frame => self.start_pending_vt(f),
+            _ => {}
         }
+        // (the update callback of a transition captured in an earlier frame ran in `on_timers` above)
         self.sample_morph(f);
         self.step_open_prep(f);
         // R:1224-1231: the plain open's settle starts in the next frame.
@@ -626,6 +678,15 @@ impl Root {
                 .retain(|index| items.iter().any(|item| item.index == *index));
         }
         let now = self.clock.now;
+        let spec = morph_target_hide_spec();
+        let starts = std::mem::take(&mut self.trigger_hide_start);
+        for (id, n) in starts {
+            if n > 1 {
+                self.trigger_hide_start.insert(id, n - 1);
+            } else if let Some((_, transition)) = self.trigger_hide.get_mut(&id) {
+                transition.restart_at(now, &spec);
+            }
+        }
         for (_, transition) in self.trigger_hide.values_mut() {
             transition.on_frame(now);
         }
@@ -733,6 +794,7 @@ impl Root {
             || !self.focus_rafs.is_empty()
             || self.reveal_wait.is_some()
             || self.smooth.is_some()
+            || !self.trigger_hide_start.is_empty()
             || self
                 .trigger_hide
                 .values()
@@ -755,6 +817,7 @@ impl Root {
     /// Fire due timers (decode cap, 120 ms `onChange` scroll, guard wheel quiet) — call before dispatching
     /// input at `now` (PLAN §3.2 step 1); `on_frame` calls it first.
     pub fn on_timers(&mut self, now: Ms, f: &RootFacts) {
+        self.flush_vt_update(f);
         if now >= self.clock.now {
             self.clock.now = now;
         }
@@ -1667,6 +1730,8 @@ impl Root {
             can_morph,
             crossfade,
             run: None,
+            captured: None,
+            update: None,
         };
         self.start_view_transition(vt, f);
     }
@@ -1719,6 +1784,8 @@ impl Root {
             can_morph,
             crossfade: use_crossfade,
             run: None,
+            captured: None,
+            update: None,
         };
         self.start_view_transition(vt, f);
     }
@@ -1727,7 +1794,7 @@ impl Root {
     /// runs if it had not, its animation is discarded, its `finished` settles → finalizer), INT-002/EMU-001.
     fn start_view_transition(&mut self, vt: Vt, f: &RootFacts) {
         if let Some(old) = self.vt.take() {
-            if old.run.is_none() {
+            if old.run.is_none() && old.update.is_none() {
                 self.run_update_callback(&old, f);
             }
             self.morph_sample = None;
@@ -1735,8 +1802,66 @@ impl Root {
         }
         self.vt = Some(vt);
         if self.in_frame {
-            self.start_pending_vt(f);
-            self.sample_morph(f);
+            self.capture_pending_vt(f);
+        }
+    }
+
+    /// Run the update callback of a transition whose capture frame has been rendered (Chrome invokes it
+    /// after the capture frame, before later tasks; the new state is captured at the next frame).
+    fn flush_vt_update(&mut self, f: &RootFacts) {
+        let due = self.vt.as_ref().is_some_and(|vt| {
+            vt.run.is_none()
+                && vt.update.is_none()
+                && vt
+                    .captured
+                    .is_some_and(|c| c.frame < self.clock.frame || !self.in_frame)
+        });
+        if !due {
+            return;
+        }
+        let Some(vt) = self.vt.take() else {
+            return;
+        };
+        let update = self.run_update_callback(&vt, f);
+        let mut vt = vt;
+        vt.update = Some(update);
+        // A callback can start another transition (it never does here); keep the first.
+        if self.vt.is_none() {
+            self.vt = Some(vt);
+        }
+        // `flushSync(commitReveal / commitClose)`: the commit's effects run before the next task.
+        self.after_update(f);
+    }
+
+    /// The old-state capture of a pending transition (this frame still shows the old state).
+    fn capture_pending_vt(&mut self, f: &RootFacts) {
+        let Some(vt) = self.vt.as_ref() else {
+            return;
+        };
+        let from = self.capture_old(vt, f);
+        let frame = self.clock.frame;
+        if let Some(vt) = self.vt.as_mut() {
+            vt.captured = Some(Captured { frame, from });
+        }
+    }
+
+    /// The old snapshot's endpoint: the trigger as painted (open), the item with its zoom/pull transforms
+    /// (close).
+    fn capture_old(&self, vt: &Vt, f: &RootFacts) -> Option<Endpoint> {
+        if !vt.can_morph {
+            return None;
+        }
+        match vt.kind {
+            VtKind::Open {
+                trigger,
+                from_radius,
+                ..
+            } => trigger.and_then(|id| {
+                trigger_endpoint(f.m, id, from_radius.unwrap_or([0.0; 4]), Point::ZERO)
+            }),
+            VtKind::Close { from_radius, .. } => {
+                item_endpoint(f.m, self.active_index(), from_radius.unwrap_or([0.0; 4]))
+            }
         }
     }
 
@@ -1753,16 +1878,12 @@ impl Root {
     ) {
         match vt.kind {
             VtKind::Open {
-                trigger,
-                from_radius,
-                to_radius,
+                trigger, to_radius, ..
             } => {
-                // Capture old: the trigger as painted now.
-                let from = match (vt.can_morph, trigger) {
-                    (true, Some(id)) => {
-                        trigger_endpoint(f.m, id, from_radius.unwrap_or([0.0; 4]), Point::ZERO)
-                    }
-                    _ => None,
+                // Capture old: the trigger as painted in the capture frame.
+                let from = match vt.captured {
+                    Some(c) => c.from,
+                    None => self.capture_old(vt, f),
                 };
                 self.commit_reveal();
                 let active = self.active_index();
@@ -1787,16 +1908,15 @@ impl Root {
             }
             VtKind::Close {
                 trigger,
-                from_radius,
                 to_radius,
                 close_scroll,
+                ..
             } => {
                 let active = self.active_index();
-                // Capture old: the item as currently painted (zoom/pull transforms included).
-                let from = if vt.can_morph {
-                    item_endpoint(f.m, active, from_radius.unwrap_or([0.0; 4]))
-                } else {
-                    None
+                // Capture old: the item as painted in the capture frame (zoom/pull transforms included).
+                let from = match vt.captured {
+                    Some(c) => c.from,
+                    None => self.capture_old(vt, f),
                 };
                 self.commit_close();
                 let trigger_el = trigger.map(|(id, _)| id);
@@ -1831,7 +1951,10 @@ impl Root {
         let Some(vt) = self.vt.take() else {
             return;
         };
-        let (from, to, old_source, new_source) = self.run_update_callback(&vt, f);
+        let (from, to, old_source, new_source) = match vt.update {
+            Some(update) => update,
+            None => self.run_update_callback(&vt, f),
+        };
         let phase = match vt.kind {
             VtKind::Open { .. } => MorphPhase::Opening,
             VtKind::Close { .. } => MorphPhase::Closing,
@@ -2007,12 +2130,18 @@ impl Root {
                 if vt_state {
                     // `transition: none` while a morph runs: instant (TRG-021, MOR-062).
                     entry.1.snap(0.0);
+                    self.trigger_hide_start.remove(&id);
                 } else if !entry.0 || entry.1.target() != 0.0 {
                     entry.1.set_target(0.0, Some(&spec), now);
+                    if !self.in_frame && entry.1.is_running(now) {
+                        let frames = if self.unforced_commit { 2 } else { 1 };
+                        self.trigger_hide_start.insert(id, frames);
+                    }
                 }
             } else if entry.0 || entry.1.target() != 1.0 {
                 // The rule no longer matches: its transition is gone with it (TRG-022).
                 entry.1.snap(1.0);
+                self.trigger_hide_start.remove(&id);
             }
             entry.0 = on;
         }

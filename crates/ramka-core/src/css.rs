@@ -269,6 +269,13 @@ impl Transition {
         }
         self.target = target;
     }
+    /// Move a running transition's start to `now` (keeping its values, delay and duration): a transition
+    /// created by a style change that Chrome first renders at a later frame starts at that frame's time.
+    pub fn restart_at(&mut self, now: Ms, spec: &TransitionSpec) {
+        if let Some(running) = self.running.as_mut() {
+            running.start_time = now + spec.delay_ms;
+        }
+    }
     /// Jump to `value` cancelling any transition.
     pub fn snap(&mut self, value: f64) {
         self.target = value;

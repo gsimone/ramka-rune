@@ -146,6 +146,9 @@ struct Core {
     slides: Option<(SlidesController, Scroller)>,
     /// Index commits the Slides layout effect has not seen yet (it needs a measured geometry, ICR C-SLIDES-1).
     index_commit_pending: bool,
+    /// A scroll-derived index waiting for its React commit (the task after the frame that derived it,
+    /// [`Root::commit_scroll_index`]).
+    scroll_index: Option<usize>,
     /// One engine per mounted `Lightbox.Zoom` (by slide index).
     engines: BTreeMap<usize, ZoomEngine>,
     /// Engines whose image detection (`detect()`) runs at the next measure (mount, image load).
@@ -210,6 +213,7 @@ impl LightboxCore {
             root,
             slides: None,
             index_commit_pending: false,
+            scroll_index: None,
             engines: BTreeMap::new(),
             detect_pending: Vec::new(),
             attached_zoom: None,
@@ -444,6 +448,7 @@ impl Core {
             root.set_clock(fc);
             root.on_timers(t, f);
         });
+        self.commit_scroll_index();
         // The Slides 140 ms watchdog is a `setTimeout` too.
         if self
             .slides
@@ -735,6 +740,14 @@ impl Core {
     }
 
     /// The Slides `activeIndex` layout effect (GES-110), once a geometry is measured (ICR C-SLIDES-1).
+    /// The React commit of a scroll-derived index (see `scroll_index`).
+    fn commit_scroll_index(&mut self) {
+        if let Some(i) = self.scroll_index.take() {
+            self.with_root(|root, f, _| root.commit_scroll_index(i, f));
+            self.pump();
+        }
+    }
+
     fn run_index_commit(&mut self) {
         if !self.index_commit_pending {
             return;
@@ -961,8 +974,9 @@ impl Core {
         for effect in effects {
             match effect {
                 SlidesEffect::AdoptIndex(i) => {
-                    self.with_root(|root, f, _| root.set_active_index(i, NavSource::Scroll, f));
-                    self.pump();
+                    // `setActiveIndex(derived, 'scroll')` from a rAF / `scrollend`: React renders it in a
+                    // later task (non-discrete lane), so the commit lands before the next frame.
+                    self.scroll_index = Some(i);
                 }
                 SlidesEffect::JumpTo(p) => {
                     if let Some((_, scroller)) = self.slides.as_mut() {
@@ -1257,6 +1271,7 @@ impl Core {
             root.on_timers(now, f);
         });
         self.pump();
+        self.commit_scroll_index();
         self.run_index_commit();
 
         // (b) scroll steps.
@@ -1373,6 +1388,7 @@ impl Core {
         let now = self.now;
         self.root.wants_frame()
             || self.index_commit_pending
+            || self.scroll_index.is_some()
             || self
                 .slides
                 .as_ref()

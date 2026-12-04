@@ -275,6 +275,16 @@ fn at_l03_cls_012_morph_close_callback_order() {
     let mut events = take_lc(&mut h);
     assert_eq!(
         events,
+        vec![Lc::BeforeClose],
+        "CLS-012: onBeforeClose in the key handler"
+    );
+    // `onOpenChange(false)` runs in `commitClose`, the View Transition's update callback, after Chrome's
+    // capture frame (MOR-close-escape-0: the overlay is still on screen on the first frame after the key).
+    h.frame();
+    h.frame();
+    events.extend(take_lc(&mut h));
+    assert_eq!(
+        events,
         vec![Lc::BeforeClose, Lc::Open(false)],
         "CLS-012: onBeforeClose then onOpenChange(false)"
     );
@@ -632,6 +642,9 @@ fn at_l10_int003_repeated_close_while_reveal_pending() {
         Some(7),
         "CLS-021: the wait gives up on its 8th frame (1 input frame + 7)"
     );
+    // `onOpenChange(false)` follows in the update callback after the capture frame.
+    h.frame();
+    events.extend(take_lc(&mut h));
     assert_eq!(
         countable(&events, &Lc::BeforeClose),
         1,
@@ -762,6 +775,11 @@ fn at_l13_lck_002_lock_acquire_and_release_points() {
     assert!(
         !h.scroll_locked(),
         "LCK-002: the morph lock is deferred to the reveal"
+    );
+    h.frame();
+    assert!(
+        !revealed(&h),
+        "Chrome's capture frame still shows the old state"
     );
     h.frame();
     assert!(revealed(&h));

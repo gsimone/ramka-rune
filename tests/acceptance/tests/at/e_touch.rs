@@ -140,6 +140,9 @@ fn at_e26_long_pull_dismisses() {
     let (_, snapping, dismissing) = h.pull_phase();
     assert!(dismissing, "a 320 px pull must dismiss");
     assert!(!snapping);
+    // The close commits after Chrome's View Transition capture frame.
+    h.frame();
+    h.frame();
     assert!(!h.open());
 
     h.settle_close();

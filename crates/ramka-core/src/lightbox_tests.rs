@@ -408,6 +408,10 @@ fn opn_020_morph_open_prepares_reveals_flies_and_completes() {
     );
     // The prepared overlay is laid out before the next frame: its slide is already pinned.
     assert_eq!(v.slides.inline_position, W);
+    // Chrome's View Transition capture frame: the old state (overlay still prepared) is on screen.
+    h.frame();
+    let v = h.view().clone();
+    assert!(v.preparing && !v.open && v.morph.flight.is_none());
     let out = h.frame();
     assert!(out.structural && out.animating);
     let v = h.view().clone();
@@ -694,6 +698,7 @@ fn ges_808_pull_down_dismisses_and_returns_focus() {
         "GES-808: pulling → dismissing handoff"
     );
     h.frame();
+    h.frame();
     assert_eq!(h.view().morph.phase, MorphPhase::Closing);
     assert!(has(&h.take_events(), &LightboxEvent::OpenChange(false)));
     h.settle();
@@ -741,8 +746,11 @@ fn ui_101_escape_closes_with_a_visible_focus_return() {
     h.open_settled(2);
     let c = h.key(Key::Escape, FocusTarget::Content);
     assert!(c.prevent_default);
-    // The close commits inside the View Transition's update callback, at the next frame boundary.
+    // The close commits inside the View Transition's update callback, after Chrome's capture frame (which
+    // still shows the open overlay).
     assert!(h.view().open);
+    h.frame();
+    assert!(h.view().open && h.view().mounted);
     h.frame();
     let v = h.view().clone();
     assert!(
