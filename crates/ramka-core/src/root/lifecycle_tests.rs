@@ -128,6 +128,7 @@ impl H {
             low_end: self.low_end,
             content_animating: self.content_animating,
             nav_locked: self.nav_locked,
+            active_visual: None,
         };
         let fc = FrameClock {
             frame: self.frame,

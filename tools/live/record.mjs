@@ -153,7 +153,7 @@ async function contextFor(browser, sc) {
     reducedMotion: sc.reduced_motion ? 'reduce' : 'no-preference',
   });
   if (sc.clear_storage !== false) await ctx.addInitScript(() => { try { localStorage.clear(); } catch {} });
-  await ctx.addInitScript(fs.readFileSync(path.join(HERE, 'sampler.js'), 'utf8'));
+  await ctx.addInitScript(fs.readFileSync(path.join(HERE, process.env.SAMPLER ?? 'sampler.js'), 'utf8'));
   return ctx;
 }
 

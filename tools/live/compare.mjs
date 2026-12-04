@@ -201,7 +201,12 @@ function flightNormalised(live, port) {
   // only one travels (the two pages put the tile elsewhere, UI-600) → not comparable, skipped.
   const lspan = l1.map((v, i) => v - l0[i]);
   const pspan = p1.map((v, i) => v - p0[i]);
-  const mode = lspan.map((ls, i) => (Math.abs(ls) >= 1 && Math.abs(pspan[i]) >= 1 ? 'norm' : Math.abs(ls) < 1 && Math.abs(pspan[i]) < 1 ? 'raw' : 'skip'));
+  // A component whose two travels differ in sign or by more than 3× is not comparable either: the morph's
+  // path terms (the vertical arc, a scaled edge) keep their absolute size, so normalising them by a short
+  // travel on one side and a long one on the other compares different curves (the close of a pull that
+  // starts where both pages have the item but ends at tiles 30 px vs 460 px away).
+  const comparable = (a, b) => Math.sign(a) === Math.sign(b) && Math.max(Math.abs(a), Math.abs(b)) <= 3 * Math.min(Math.abs(a), Math.abs(b));
+  const mode = lspan.map((ls, i) => (Math.abs(ls) >= 1 && Math.abs(pspan[i]) >= 1 ? (comparable(ls, pspan[i]) ? 'norm' : 'skip') : Math.abs(ls) < 1 && Math.abs(pspan[i]) < 1 ? 'raw' : 'skip'));
   const ps = sampler(pf, (f) => f.flight.clip);
   let max = 0;
   let sq = 0;

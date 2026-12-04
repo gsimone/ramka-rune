@@ -471,12 +471,14 @@ impl Core {
         let content_animating = self.content_animating();
         let nav_locked = self.nav_locked();
         let fc = self.fc();
+        let active_visual = self.item_visual(self.root.active_index());
         let f = RootFacts {
             m: &self.m,
             reduced_motion: self.env.reduced_motion,
             low_end: self.env.low_end,
             content_animating,
             nav_locked,
+            active_visual,
         };
         op(&mut self.root, &f, fc)
     }
@@ -631,6 +633,42 @@ impl Core {
                 });
             }
         }
+    }
+
+    /// Item `index`'s morph element as painted: the track-shifted rect, scaled and offset by the zoom wrapper
+    /// (`scale(z) translate(o)` about the host centre) and moved by the pull (`translate(x, y) scale(s)` about
+    /// the element's centre: the pull's drag target is the morph element). `None` when untransformed.
+    fn item_visual(&self, index: usize) -> Option<Rect> {
+        let item = self.m.items.iter().find(|it| it.index == index)?;
+        let mut r = item.morph_target?;
+        let mut moved = false;
+        if let (Some(host), Some(engine)) = (item.zoom_host, self.engines.get(&index)) {
+            let z = engine.view().visual;
+            if z.zoom != 1.0 || z.offset_x != 0.0 || z.offset_y != 0.0 {
+                let (cx, cy) = (host.left + host.width / 2.0, host.top + host.height / 2.0);
+                r = Rect::new(
+                    cx + z.zoom * (r.left - cx) + z.zoom * z.offset_x,
+                    cy + z.zoom * (r.top - cy) + z.zoom * z.offset_y,
+                    r.width * z.zoom,
+                    r.height * z.zoom,
+                );
+                moved = true;
+            }
+        }
+        if let (Some(t), Some(i)) = (self.pull.view().transform, self.pull_item)
+            && i == index
+            && !self.cfg.has_stage
+        {
+            let (cx, cy) = (r.left + r.width / 2.0, r.top + r.height / 2.0);
+            r = Rect::new(
+                cx + t.scale * (r.left - cx) + t.x,
+                cy + t.scale * (r.top - cy) + t.y,
+                r.width * t.scale,
+                r.height * t.scale,
+            );
+            moved = true;
+        }
+        moved.then_some(r)
     }
 
     fn rendered_host(&self, index: usize) -> Option<Rect> {

@@ -87,6 +87,10 @@ pub struct RootFacts<'a> {
     /// "Animations running on Content" (skin transitions; OPN-011, CLS-002/003, EXT-001).
     pub content_animating: bool,
     pub nav_locked: bool,
+    /// The active item's morph element as painted: its rect with the zoom wrapper's and the pull's transforms
+    /// (a View Transition captures the old element with its transforms; GES-850/MOR-051 close flights start
+    /// where the pull left the image). `None` = untransformed.
+    pub active_visual: Option<Rect>,
 }
 
 /// Root outputs, drained by `take_out` and applied by `LightboxCore`.
@@ -1029,7 +1033,7 @@ impl Root {
     }
 
     /// LIF-005 (R:442-443).
-    fn active_index(&self) -> usize {
+    pub(crate) fn active_index(&self) -> usize {
         let controlled = match &self.cfg.value {
             Some(value) => self.registry.resolve_item_index(value, None),
             None => -1,
@@ -1860,7 +1864,18 @@ impl Root {
                 trigger_endpoint(f.m, id, from_radius.unwrap_or([0.0; 4]), Point::ZERO)
             }),
             VtKind::Close { from_radius, .. } => {
-                item_endpoint(f.m, self.active_index(), from_radius.unwrap_or([0.0; 4]))
+                let index = self.active_index();
+                let radii = from_radius.unwrap_or([0.0; 4]);
+                match (f.active_visual, find_item(f.m, index)) {
+                    (Some(rendered), Some(item)) => {
+                        let layout = item
+                            .media
+                            .or(item.morph_target)
+                            .map_or(rendered.size(), |r| r.size());
+                        Some(endpoint_from_rects(rendered, layout, radii))
+                    }
+                    _ => item_endpoint(f.m, index, radii),
+                }
             }
         }
     }

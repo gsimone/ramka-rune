@@ -714,6 +714,51 @@ fn ges_808_pull_down_dismisses_and_returns_focus() {
 }
 
 #[test]
+fn ges_808_dismiss_flight_starts_where_the_pull_left_the_image() {
+    // A View Transition captures the old element as painted: the close flight of a pull dismiss starts from
+    // the pulled (translated, scaled) media box, not its resting layout box (GES-850-wheel-pull-dismiss).
+    let mut h = Harness::new(morph(), 3);
+    h.open_settled(1);
+    let (x, y0) = CENTER;
+    h.finger_down(x, y0);
+    let mut y = y0;
+    for _ in 0..8 {
+        h.frame();
+        y += 22.0;
+        h.finger_move(x, y);
+    }
+    h.frame();
+    let t = h.view().items[1].pull.expect("drag target transform");
+    // The layout box shifted by the slides track (index 1 sits one stride in).
+    let mut m = media_rect(1);
+    m.left -= W;
+    let (cx, cy) = (m.left + m.width / 2.0, m.top + m.height / 2.0);
+    let pulled = Rect::new(
+        cx + t.scale * (m.left - cx) + t.x,
+        cy + t.scale * (m.top - cy) + t.y,
+        m.width * t.scale,
+        m.height * t.scale,
+    );
+    h.finger_up(x, y);
+    let mut first = None;
+    for _ in 0..6 {
+        h.frame();
+        if let Some(f) = h.view().morph.flight {
+            first = Some(f.clip);
+            break;
+        }
+    }
+    let clip = first.expect("close flight");
+    assert!(
+        close_to(clip.left, pulled.left, 1e-3)
+            && close_to(clip.top, pulled.top, 1e-3)
+            && close_to(clip.width, pulled.width, 1e-3)
+            && (clip.top - media_rect(1).top).abs() > 20.0,
+        "{clip:?} vs {pulled:?}"
+    );
+}
+
+#[test]
 fn ges_805_short_pull_snaps_back() {
     let mut h = Harness::new(plain(), 2);
     h.open_settled(0);
