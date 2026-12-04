@@ -44,7 +44,7 @@ move beyond 6 px (GES-203, no jump by the slop), so a 60 px finger travel yields
 test drives 66 px of finger travel (6 px lock + 60 px pull) to reach the AT's normative 0.6/0.64, and
 moves slowly (285 px/s) so the release snaps back instead of committing the 400 px/s dismiss.
 
-## T-HOME-4 — AT-H09 SSIM needs reference rasters — **B**, owner W0/PLAN
+## T-HOME-4 — AT-H09 SSIM needs reference rasters — **resolved**
 
 “Render each icon at its size and compare to lucide 1.73.0 SVG rasterised with stroke 2.25 (SSIM ≥ 0.98)”
 needs the lucide 1.73.0 shapes rasterised at 18 px (X) and 16 px (the four controls); neither reference
@@ -54,6 +54,10 @@ every glyph renders at its size (18/16), is centred in its control, that the cap
 22 %–78 % line, and that the Zoom-in bar's 1.5 px stroke covers at most two device pixels. Requested:
 `demo/assets/icons/lucide-1.73.0/*.png` (18 px and 16 px, stroke 2.25, or the raw SVGs plus a rasteriser
 dependency) so the SSIM half can run.
+
+Implemented: `tests/acceptance/assets/lucide/{x-18,zoom-in-16,zoom-out-16,gallery-horizontal-16,
+rectangle-horizontal-16}.{svg,pgm}` (rsvg-convert at 4×, box-downsampled; the committed SVG keeps the
+lucide 1.73.0 nodes) and `at_h09_icons` computes the ink-map SSIM (global window, C1/C2) ≥ 0.98.
 
 ## Notes on observables used (no action)
 
