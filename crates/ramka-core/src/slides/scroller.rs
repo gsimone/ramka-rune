@@ -47,6 +47,9 @@ const LSQ_HISTORY: usize = 20;
 const RUBBER_BAND_COEFFICIENT: f64 = 0.55;
 /// cc `kDurationDivisor`: animation durations are expressed in 60 Hz frames.
 const DURATION_DIVISOR: f64 = 60.0;
+/// `cc::SnapFlingCurve` `kMaxDecayFactor` and `cc::SnapFlingController` `kMaxFramesToWaitForDecay`.
+const MAX_DECAY_FACTOR: f64 = 0.96;
+const MAX_FRAMES_TO_WAIT_FOR_DECAY: u32 = 3;
 /// A frame closer than this to the previous one is not a vsync (an extra host frame, e.g. one run for an input
 /// event): it generates no Chromium fling update (120 Hz frames still do).
 const MIN_UPDATE_GAP_MS: f64 = 6.0;
@@ -111,6 +114,20 @@ struct WheelGesture {
     samples: Vec<(Ms, f64)>,
     /// The latest event carried point-precise deltas (trackpad / pixel wheel) rather than line steps.
     precise: bool,
+    /// Time origin of the scroll-end snap: the frame before the one that showed the last delta (Chromium snaps
+    /// in the compositor frame that applied it; the page sees that frame's offset one frame later).
+    end_origin: Option<Ms>,
+}
+
+/// A wheel event waiting for Chromium's main-thread round trip (LIVE-MEASUREMENTS §1.7).
+#[derive(Clone, Copy, Debug)]
+struct QueuedWheel {
+    delta: f64,
+    phase: ScrollPhase,
+    precise: bool,
+    t: Ms,
+    /// The first frame at or after this time shows it.
+    due: Ms,
 }
 
 /// Interpolation of a snap animation.
@@ -177,9 +194,18 @@ pub struct Scroller {
     wheel: Option<WheelGesture>,
     /// A momentum-phase stream was turned into a snap; its further events are swallowed (GES-154 trackpad).
     momentum: bool,
+    /// Chromium: the last momentum delta's magnitude and the consecutive decaying deltas before it.
+    momentum_decay: Option<(f64, u32)>,
     anim: Option<Anim>,
     /// The previous vsync frame time (Chromium's fling update is generated at the previous frame).
     last_frame: Option<Ms>,
+    /// The host's frame interval (last vsync interval in 4–34 ms, else 60 Hz).
+    frame_interval: Ms,
+    /// The frame applying queued wheel events.
+    applying_at: Option<Ms>,
+    /// Wheel dispatch latency in frames (0 unless [`Scroller::set_wheel_latency`] enables the profile's).
+    wheel_latency: u32,
+    queued: Vec<QueuedWheel>,
 }
 
 impl Scroller {
@@ -195,9 +221,22 @@ impl Scroller {
             touch: None,
             wheel: None,
             momentum: false,
+            momentum_decay: None,
             anim: None,
             last_frame: None,
+            frame_interval: 1000.0 / 60.0,
+            applying_at: None,
+            wheel_latency: 0,
+            queued: Vec::new(),
         }
+    }
+    /// Emulate the profile's wheel → scroll latency ([`ProfileParams::wheel_latency_frames`]).
+    pub fn set_wheel_latency(&mut self, on: bool) {
+        self.wheel_latency = if on {
+            self.params.wheel_latency_frames
+        } else {
+            0
+        };
     }
     pub fn set_dir(&mut self, dir: Dir) {
         self.dir = dir;
@@ -262,6 +301,7 @@ impl Scroller {
         };
         self.wheel = None;
         self.momentum = false;
+        self.momentum_decay = None;
         self.touch = Some(Touch {
             id,
             x0: x,
@@ -371,12 +411,47 @@ impl Scroller {
         if !self.user_scroll {
             return false;
         }
+        if self.wheel_latency > 0 {
+            // Consumed now (the page's decision), scrolled after the main-thread round trip.
+            let consumed = match phase {
+                ScrollPhase::Momentum => {
+                    self.momentum
+                        || self.queued.iter().any(|q| q.phase == ScrollPhase::Momentum)
+                        || inline_delta != 0.0
+                }
+                _ => inline_delta != 0.0,
+            };
+            if consumed {
+                // Dispatched on the first frame at or after `t`, shown `wheel_latency` frames later: the first frame
+                // at or after `t + latency` (from the event time, so a host that delivers it late catches up).
+                let due = t + f64::from(self.wheel_latency) * self.frame_interval;
+                self.queued.push(QueuedWheel {
+                    delta: inline_delta,
+                    phase,
+                    precise,
+                    t,
+                    due,
+                });
+            }
+            return consumed;
+        }
+        self.apply_wheel(inline_delta, phase, precise, t)
+    }
+
+    /// A wheel delta reaching the scroll (at once, or after [`ProfileParams::wheel_latency_frames`]).
+    fn apply_wheel(&mut self, inline_delta: f64, phase: ScrollPhase, precise: bool, t: Ms) -> bool {
+        if !self.user_scroll {
+            return false;
+        }
         if phase == ScrollPhase::Momentum {
             if self.momentum {
                 return true;
             }
             if inline_delta == 0.0 {
                 return false;
+            }
+            if matches!(self.params.snap_curve, SnapCurve::ChromiumFling { .. }) {
+                return self.momentum_chromium(inline_delta, precise, t);
             }
             // GES-154 trackpad: momentum deltas are replaced by a snap to the projected target.
             self.momentum = true;
@@ -394,6 +469,7 @@ impl Scroller {
             return false;
         }
         self.momentum = false;
+        self.momentum_decay = None;
         let interrupted = self.anim.take().map(|a| a.target_index);
         if self.wheel.is_none() {
             let i0 = match interrupted {
@@ -406,10 +482,14 @@ impl Scroller {
                 cum: 0.0,
                 samples: Vec::new(),
                 precise,
+                end_origin: None,
             });
         }
+        // The compositor frame that applied it: one frame before the frame showing it.
+        let origin = self.applying_at.map(|now| now - self.frame_interval);
         if let Some(w) = self.wheel.as_mut() {
             w.fed = true;
+            w.end_origin = origin;
             w.precise = precise;
             w.cum += inline_delta;
             w.samples.push((t, w.cum));
@@ -427,6 +507,7 @@ impl Scroller {
             // GES-129: user scrolling stops with the position preserved.
             self.anim = None;
             self.wheel = None;
+            self.queued.clear();
             self.momentum = false;
             if let Some(t) = self.touch.as_mut()
                 && t.state != Claim::Refused
@@ -448,7 +529,7 @@ impl Scroller {
             Some(t) => t.state != Claim::Refused || t.interrupted,
             None => false,
         };
-        touch || self.wheel.is_some()
+        touch || self.wheel.is_some() || !self.queued.is_empty()
     }
     pub fn is_moving(&self) -> bool {
         self.anim.is_some()
@@ -456,22 +537,46 @@ impl Scroller {
     /// Scroll steps (PLAN §3.2 b): advance animations, raise events.
     pub fn on_frame(&mut self, fc: FrameClock) -> Vec<ScrollerEvent> {
         let now = fc.now;
+        // Chromium progresses a fling once per vsync: an extra host frame shortly after the last one (e.g. run
+        // for an input event) generates no update.
+        let vsync = self.last_frame.is_none_or(|p| now - p >= MIN_UPDATE_GAP_MS);
+        if vsync {
+            if let Some(dt) = self.last_frame.map(|p| now - p)
+                && (4.0..=34.0).contains(&dt)
+            {
+                self.frame_interval = dt;
+            }
+            // Queued wheel events reach the scroll on their frame (`last_frame`, still the previous frame here, is
+            // the compositor frame that applied them).
+            let mut due = Vec::new();
+            self.queued.retain(|q| {
+                if now >= q.due {
+                    due.push(*q);
+                    false
+                } else {
+                    true
+                }
+            });
+            self.applying_at = Some(now);
+            for q in due {
+                self.apply_wheel(q.delta, q.phase, q.precise, q.t);
+            }
+            self.applying_at = None;
+        }
         // GES-156: the first frame without a wheel event ends the wheel gesture (LIVE-MEASUREMENTS §1.7).
         let ended = match self.wheel.as_mut() {
             Some(w) if w.fed => {
                 w.fed = false;
                 None
             }
-            Some(w) => Some((w.i0, w.precise, w.cum)),
+            Some(_) if !self.queued.is_empty() => None,
+            Some(w) => Some((w.i0, w.precise, w.cum, w.end_origin)),
             None => None,
         };
-        if let Some((i0, precise, cum)) = ended {
+        if let Some((i0, precise, cum, origin)) = ended {
             self.wheel = None;
-            self.wheel_end_snap(i0, precise, cum);
+            self.wheel_end_snap(i0, precise, cum, origin);
         }
-        // Chromium progresses a fling once per vsync: an extra host frame shortly after the last one (e.g. run
-        // for an input event) generates no update.
-        let vsync = self.last_frame.is_none_or(|p| now - p >= MIN_UPDATE_GAP_MS);
         let prev = if vsync {
             self.last_frame.replace(now)
         } else {
@@ -494,6 +599,7 @@ impl Scroller {
     pub fn wants_frame(&self) -> bool {
         self.anim.is_some()
             || self.wheel.is_some()
+            || !self.queued.is_empty()
             || self.p != self.emitted
             || (self.in_sequence && !self.has_contact())
     }
@@ -767,7 +873,7 @@ impl Scroller {
     /// End of a contact/unknown-phase wheel gesture: snap to the nearest snap (GES-153 step 4; WebKit limited to
     /// `i0 ± 1`), release curve (LIVE-MEASUREMENTS §1.7). Chromium line wheels (`!precise`) snap to the next
     /// snap in the gesture's direction from the snap it started at (`CreateForDirection`, §1.8).
-    fn wheel_end_snap(&mut self, i0: usize, precise: bool, cum: f64) {
+    fn wheel_end_snap(&mut self, i0: usize, precise: bool, cum: f64, origin: Option<Ms>) {
         if self.snaps.snaps.is_empty() {
             return;
         }
@@ -784,11 +890,13 @@ impl Scroller {
             return;
         }
         let cap = Some(self.params.trackpad_snap_max_ms);
+        // Chromium (delayed wheels): the snap starts in the compositor frame that applied the last delta.
+        let start = if self.wheel_latency > 0 { origin } else { None };
         self.anim = Some(Anim {
             target_index: k,
             from,
             to,
-            start: None,
+            start,
             curve: self.curve(true, from, to, 0.0, cap),
             native: None,
         });
@@ -813,6 +921,55 @@ impl Scroller {
             curve: self.curve(true, from, to, 0.0, None),
             native: None,
         });
+    }
+
+    /// Chromium momentum-phase wheel (inertial scroll update): `cc::SnapFlingController` lets the deltas scroll
+    /// until one decays below 0.96 of the previous (or, after three decaying ones, below 1), then replaces the rest
+    /// with the snap-fling curve from the current position toward the first snap beyond it (snap-stop: always),
+    /// its time origin the event's (`snap_fling_controller.cc`, `snap_fling_curve.cc`; LIVE-MEASUREMENTS §1.7).
+    fn momentum_chromium(&mut self, delta: f64, precise: bool, t: Ms) -> bool {
+        let d = delta.abs();
+        let decided = match self.momentum_decay {
+            Some((prev, decays)) if prev > 0.0 => {
+                let decays = if d < prev { decays + 1 } else { 0 };
+                let decay = d / prev;
+                self.momentum_decay = Some((d, decays));
+                decay < MAX_DECAY_FACTOR || (decays >= MAX_FRAMES_TO_WAIT_FOR_DECAY && decay < 1.0)
+            }
+            _ => {
+                self.momentum_decay = Some((d, 0));
+                false
+            }
+        };
+        if !decided {
+            // The momentum scrolls like the contact phase (it keeps the wheel gesture alive; a stream that stops
+            // before the hand-over snaps at its end).
+            let decay = self.momentum_decay;
+            let consumed = self.apply_wheel(delta, ScrollPhase::Contact, precise, t);
+            self.momentum_decay = decay;
+            return consumed;
+        }
+        self.momentum = true;
+        self.wheel = None;
+        if self.snaps.snaps.is_empty() {
+            return true;
+        }
+        let from = self.p;
+        let k = self.first_beyond(from, delta);
+        let to = self.snaps.snaps[k];
+        self.anim = if to == from {
+            None
+        } else {
+            Some(Anim {
+                target_index: k,
+                from,
+                to,
+                start: Some(t),
+                curve: self.curve(false, from, to, 0.0, None),
+                native: None,
+            })
+        };
+        true
     }
 
     /// First momentum-phase event: snap to the projected target (GES-154 trackpad, GES-160).

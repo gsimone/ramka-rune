@@ -55,6 +55,9 @@ pub enum ScriptStep {
 }
 
 pub struct LightboxState {
+    /// Diagnostics (L-COMPARE trace): the last pointer/wheel input's `(kind, event time, clock when handled)`
+    /// in lightbox ms.
+    pub input_probe: Option<(&'static str, f64, f64)>,
     pub(crate) cfg: LightboxConfig,
     /// `None` only in `for_test`.
     pub(crate) core: Option<LightboxCore>,
@@ -108,6 +111,7 @@ impl LightboxState {
             cfg,
             core: Some(core),
             fallback_view: ViewState::default(),
+            input_probe: None,
             pass: RefCell::new(PassRegistry::default()),
             published: RefCell::new(PassRegistry::default()),
             pending_actions: Vec::new(),
@@ -457,6 +461,7 @@ impl LightboxState {
         let t = self.clock.map(tx.input_time(), tx.clock() * 1000.0);
         #[cfg(target_arch = "wasm32")]
         let (kind, t) = self.raw_pointer(d.phase, kind, t, tx.clock() * 1000.0);
+        self.input_probe = Some(("drag", t, tx.clock() * 1000.0));
         let mut adapter = std::mem::take(&mut self.adapter);
         let inputs = adapter.on_drag(d, kind, t, &self.hit_fn());
         self.adapter = adapter;
@@ -497,6 +502,7 @@ impl LightboxState {
                 raw.wheel.and_then(|ts| raw.map(ts, tx.clock() * 1000.0))
             })
             .unwrap_or(t);
+        self.input_probe = Some(("wheel", t, tx.clock() * 1000.0));
         let origin = self.content_origin();
         let mut adapter = std::mem::take(&mut self.adapter);
         let inputs = adapter.on_wheel(&e, origin, t, &self.hit_fn());

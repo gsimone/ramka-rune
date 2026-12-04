@@ -49,6 +49,7 @@ struct Run {
 impl Run {
     fn new(p: ScrollProfile, dir: Dir, snaps: SnapSet) -> Run {
         let mut s = Scroller::new(p, dir);
+        s.set_wheel_latency(true);
         s.set_snaps(snaps);
         Run {
             s,
@@ -90,6 +91,16 @@ impl Run {
             self.frame();
         }
         panic!("scroller never settled");
+    }
+    /// Frames until every queued wheel event has reached the scroll (Chromium's main-thread round trip).
+    fn flush_wheel(&mut self) -> usize {
+        let mut n = 0;
+        while !self.s.queued.is_empty() {
+            self.frame();
+            n += 1;
+            assert!(n < 10, "wheel never applied");
+        }
+        n
     }
     /// Frames until the animation ends while a touch is down (bounded).
     fn settle_touching(&mut self) {
@@ -861,18 +872,18 @@ fn at_e02_horizontal_wheel_1000_advances_one_step() {
     // stride 1280, midpoint 640: one pixel-precise wheel Δx = +1000 ⇒ index 1.
     let mut r = Run::chromium(48, 1280.0);
     r.advance_to(100.0);
-    assert!(r.s.wheel(1000.0, ScrollPhase::Unknown, true, 100.0));
+    assert!(r.s.wheel(1000.0, ScrollPhase::Unknown, true, r.now + 1.0));
     assert!(r.s.has_contact());
-    // applied instantly: raised on the next frame
-    assert_eq!(r.frame(), vec![ScrollerEvent::Position(1000.0)]);
-    // the frame after the last wheel-driven frame starts the snap (no motion yet)
+    // LIVE-MEASUREMENTS §1.7: dispatched on the first frame at or after the event, shown two frames later
     assert!(r.frame().is_empty());
-    assert!(r.s.is_moving() && !r.s.has_contact());
-    let start = r.now;
+    assert!(r.frame().is_empty());
+    let origin = r.now;
+    assert_eq!(r.frame(), vec![ScrollerEvent::Position(1000.0)]);
+    // the next frame snaps, the curve's origin the compositor frame that applied the delta (one frame back)
     let duration = (14.0 - 280.0 / 60.0) / 60.0 * 1000.0;
-    while r.s.is_moving() {
+    while r.s.is_moving() || r.s.has_contact() {
         r.frame();
-        let t = r.now - start;
+        let t = r.now - origin;
         if t < duration {
             assert_close!(
                 r.s.position(),
@@ -909,6 +920,7 @@ fn ges_v5_precise_wheel_snaps_to_nearest_no_snap_stop() {
         r.frame();
         assert!(!r.s.is_moving());
     }
+    r.flush_wheel();
     r.settle();
     assert_eq!(r.s.position(), 7.0 * 432.0);
 }
@@ -939,7 +951,7 @@ fn ges_156_line_wheel_notch_steps_one_slide_in_its_direction() {
 fn ges_156_wheel_interrupts_a_snap_and_clamps_at_the_ends() {
     let mut r = Run::chromium(4, 1000.0);
     r.s.wheel(300.0, ScrollPhase::Unknown, true, 1.0);
-    r.frame();
+    r.flush_wheel();
     r.frame();
     r.frame();
     assert!(r.s.is_moving());
@@ -947,57 +959,82 @@ fn ges_156_wheel_interrupts_a_snap_and_clamps_at_the_ends() {
     assert!(p < 300.0 && p > 0.0);
     // a new wheel stops the snap and scrolls from the current position
     assert!(r.s.wheel(-5000.0, ScrollPhase::Unknown, true, r.now + 1.0));
+    r.flush_wheel();
     assert!(!r.s.is_moving());
     assert_eq!(r.s.position(), 0.0);
     r.settle();
     assert_eq!(r.s.position(), 0.0);
     assert!(r.s.wheel(1e6, ScrollPhase::Unknown, true, r.now + 1.0));
+    r.flush_wheel();
     assert_eq!(r.s.position(), 3000.0);
     // zero deltas are not consumed
     assert!(!r.s.wheel(0.0, ScrollPhase::Unknown, true, r.now + 2.0));
 }
 
 #[test]
-fn ges_160_chromium_momentum_is_replaced_by_a_snap() {
+fn ges_160_chromium_momentum_hands_over_to_the_snap_fling_curve() {
+    // cc::SnapFlingController on inertial (momentum) wheels: they scroll until one decays below 0.96 of the
+    // previous, which is replaced by the snap-fling curve from the current position toward the first snap beyond
+    // it (time origin: that event); later momentum events are swallowed.
     let mut r = Run::chromium(12, 432.0);
     r.rest_at(5.0 * 432.0);
-    // fingers down: 20 px per frame (1200 px/s), followed 1:1
     for _ in 0..8 {
         let t = r.now + 1.0;
         r.s.wheel(20.0, ScrollPhase::Contact, true, t);
         r.frame();
     }
+    r.flush_wheel();
     let p = r.s.position();
     assert_eq!(p, 2160.0 + 160.0);
-    // first momentum event: snap to the first snap beyond p + v·0.055, momentum deltas not applied
+    // first momentum event: applied (no previous inertial delta to compare)
+    assert!(r.s.wheel(19.5, ScrollPhase::Momentum, true, r.now + 1.0));
+    r.flush_wheel();
+    assert_eq!(r.s.position(), p + 19.5);
+    assert!(!r.s.is_moving());
+    // 19.0 / 19.5 = 0.974 ≥ 0.96: applied; 18 / 19 = 0.947: the snap curve takes over from here
+    assert!(r.s.wheel(19.0, ScrollPhase::Momentum, true, r.now + 1.0));
+    r.flush_wheel();
+    let from = r.s.position();
+    assert_eq!(from, p + 38.5);
     let t = r.now + 1.0;
-    assert!(r.s.wheel(19.0, ScrollPhase::Momentum, true, t));
-    assert_eq!(r.s.position(), p);
+    assert!(r.s.wheel(18.0, ScrollPhase::Momentum, true, t));
+    r.flush_wheel();
     assert!(r.s.is_moving());
-    let mut steps = 0;
+    let total = 6.0 * 432.0 - from;
+    let n = snap_fling_frames(total, 0.92);
+    let first = snap_fling_first_delta(total, 0.92, n);
+    assert_close!(
+        r.s.position(),
+        from + snap_fling_distance(first, 0.92, r.now - t, 16.0, total),
+        1e-9
+    );
     while r.s.is_moving() {
-        let t = r.now + 1.0;
-        assert!(r.s.wheel(15.0, ScrollPhase::Momentum, true, t));
+        assert!(r.s.wheel(15.0, ScrollPhase::Momentum, true, r.now + 1.0));
         r.frame();
-        steps += 1;
     }
     assert_eq!(r.s.position(), 6.0 * 432.0);
-    // release curve: inverse-delta duration (Δ = 272 ⇒ ≈ 158 ms)
-    assert!(
-        steps as f64 * FRAME
-            <= inverse_delta_ms(
-                272.0,
-                &inverse_delta_params(profile(ScrollProfile::Chromium).release_curve).unwrap()
-            ) + 2.0 * FRAME
-    );
-    // later momentum events are swallowed
-    assert!(r.s.wheel(10.0, ScrollPhase::Momentum, true, r.now + 1.0));
     r.settle();
     assert_eq!(r.s.position(), 6.0 * 432.0);
     assert_eq!(r.scroll_ends(), 1);
     // a new contact gesture scrolls again
     assert!(r.s.wheel(-10.0, ScrollPhase::Contact, true, r.now + 1.0));
+    r.flush_wheel();
     assert_eq!(r.s.position(), 6.0 * 432.0 - 10.0);
+    assert!(r.s.has_contact());
+}
+
+#[test]
+fn ges_160_chromium_momentum_that_never_decays_snaps_at_its_end() {
+    let mut r = Run::chromium(12, 432.0);
+    r.rest_at(5.0 * 432.0);
+    for _ in 0..3 {
+        r.s.wheel(30.0, ScrollPhase::Momentum, true, r.now + 1.0);
+        r.frame();
+    }
+    r.flush_wheel();
+    assert_eq!(r.s.position(), 2160.0 + 90.0);
+    r.settle();
+    assert_eq!(r.s.position(), 2160.0);
 }
 
 #[test]
@@ -1085,6 +1122,7 @@ fn set_snaps_clamps_and_stops() {
     assert_eq!(r.frame(), vec![ScrollerEvent::Position(4.0 * 432.0)]);
     // unchanged snaps are a no-op (an animation keeps running)
     r.s.wheel(-100.0, ScrollPhase::Unknown, true, r.now + 1.0);
+    r.flush_wheel();
     r.frame();
     r.frame();
     assert!(r.s.is_moving());

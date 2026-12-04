@@ -250,6 +250,9 @@ pub fn trace_record(s: &DemoApp, now_ms: f64, tx: &Tx) -> String {
     let mut o = Obj::new();
     o.num("now", now_ms);
     o.opt("perf", perf_now());
+    if let Some((kind, t, at)) = s.lb.input_probe {
+        o.raw("input", &format!("[\"{kind}\",{t:.2},{at:.2}]"));
+    }
     // The close ghost (MOR-051) is the port's stand-in for the frozen old root: the core has unmounted the
     // overlay, as ramka.dev removes Content at the close commit.
     o.bool("present", v.mounted && !ghost);

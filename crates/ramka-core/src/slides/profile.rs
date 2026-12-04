@@ -127,6 +127,10 @@ pub struct ProfileParams {
     /// A touch that has not started scrolling stops a running snap animation (WebKit, GES-155). Chromium: only
     /// its scroll begin does; a stationary touch cancels the native fling phase only (the content then snaps).
     pub touch_stops_snap: bool,
+    /// Frames between the first frame at or after a wheel event and the frame that shows its scroll (Chromium:
+    /// ramka's non-passive wheel listener makes the wheel a blocking, rAF-aligned main-thread event before the
+    /// compositor scrolls). 0 = applied at once.
+    pub wheel_latency_frames: u32,
 }
 
 /// Parameters for a profile (GES-151…154 values).
@@ -161,6 +165,8 @@ pub fn profile(p: ScrollProfile) -> ProfileParams {
             velocity: VelocityEstimator::Window100,
             // GES-155. VERIFY-LIVE
             touch_stops_snap: true,
+            // VERIFY-LIVE (no WebKit recordings)
+            wheel_latency_frames: 0,
         },
         ScrollProfile::Chromium => ProfileParams {
             // LIVE-MEASUREMENTS §1.2: 15 px, subtracted (no jump).
@@ -209,6 +215,9 @@ pub fn profile(p: ScrollProfile) -> ProfileParams {
             // LIVE-MEASUREMENTS §1.6 (GES-155-interrupt-{desk,pixel}): a second touch 76 ms after a fling release
             // leaves the snap-fling curve running to its end.
             touch_stops_snap: false,
+            // LIVE-MEASUREMENTS §1.7: a wheel at t shows two frames after the first frame ≥ t (notch-40/100/250/
+            // 600/1000, trackpad streams).
+            wheel_latency_frames: 2,
         },
     }
 }

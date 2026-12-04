@@ -158,6 +158,21 @@ Recordings (DPR 1): `GES-156-wheel-notch-{40,100,100-back,250,600}`, `GES-156-wh
   fit 146–153 ms): the snap starts while the last delta is still being applied (curve retargeting,
   `EaseInOutBoundedSegmentDuration` velocity bound) — not modelled; flagged for L-COMPARE.
 - Snap starts on the frame after the last wheel-driven frame; `scrollend` 205–245 ms after the last wheel event.
+- **Wheel latency and snap origin (refit 2026-12-04).** What the earlier fit read as "retargeting" in notch-250/600/
+  1000 is latency: a wheel at `t` first shows in the page **two frames after the first frame ≥ t** (every single
+  notch: 40, 100, 250, 600, 1000; trackpad streams for their first two events). ramka's `wheel` listener is
+  non-passive, so Chrome dispatches the wheel to the main thread rAF-aligned before the compositor scrolls.
+  The scroll-end snap's ease-in-out has its time origin **one frame before** the frame that shows the delta (the
+  compositor frame that applied it): the first frame after the delta frame already shows two frames of the curve.
+  With both, notch-250 / 600 / 1000 fit to 1.6 / 3.3 / 1.0 px (±1 frame; were 252 / 399 / 924). Not modelled:
+  once the carousel is moving, later wheels of a gesture slip one more frame on ramka.dev (3notches' 2nd/3rd notch,
+  the trackpad streams from the 3rd event: main-thread work of ramka's scroll handling; the browser's wheel queue
+  then coalesces two events into one frame).
+- **Momentum (GES-160, model only; not synthesisable).** Chromium feeds momentum-phase wheels to
+  `cc::SnapFlingController` as inertial updates: they scroll until one decays below 0.96 of the previous (or below 1
+  after three decaying ones), which is replaced by the snap-fling curve from the current position toward the first
+  snap beyond it, its time origin the event's; later momentum events are swallowed. The port follows the source
+  (`snap_fling_controller.cc`, `snap_fling_curve.cc`); unverified against hardware.
 - **Direction snapping for imprecise wheels.** Chromium uses `CreateForDirection` (next snap in the wheel's direction)
   only for wheels whose deltas are *not* precise pixels (`input_handler.cc CreateSnapStrategy`). CDP wheels are
   precise, so a 100 px notch snaps **back** (`GES-156-wheel-notch-100`: 5 → 5). A real mouse wheel on Chrome macOS
