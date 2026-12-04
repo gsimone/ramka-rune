@@ -20,7 +20,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
-import { contextFor, makeDispatcher, sleep } from './record.mjs';
+import { contextFor, makeDispatcher, phaseLock, recPhase, sleep } from './record.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REC_DIR = path.join(HERE, 'recordings');
@@ -170,15 +170,17 @@ async function runOne(browser, base, id, rep = null) {
   p = await probe(page);
   const { steps, remap } = p.mounted ? { steps: sc.steps_expanded, remap: null } : remapSteps(sc.steps_expanded, rec.pre?.triggers, p.triggers);
 
+  // t = 0 at the recording's frame phase (record.mjs `phaseLock`): the same input → frame mapping as ramka.dev.
+  const phase = flag('no-lock') ? null : recPhase(rec);
+  const park = touch ? [1, 1] : [sc.park_mouse?.[0] ?? 2, sc.park_mouse?.[1] ?? 2];
+  const lock = await phaseLock(page, cdp, phase, 250, park);
+  const t0 = lock.t0;
   await page.evaluate(async () => {
     const m = await import('/app.js');
     m.ramka_trace_start();
     window.__ramkaSampler.start({});
   });
-  await sleep(100);
-  const t0 = performance.now();
-  const epoch0 = performance.timeOrigin + t0;
-  const dispatch = makeDispatcher(page, cdp, (t) => (epoch0 + t) / 1000);
+  const dispatch = makeDispatcher(page, cdp, lock.epochAt);
   // A wheel over a point implies the cursor is there (a real mouse/trackpad moves first), but CDP's mouseWheel
   // does not move Rune's pointer, which Rune uses for the pinch-wheel anchor and the wheel hit test. Move the
   // mouse to the wheel position first (ramka.dev ignores the move: wheels carry clientX/Y).
@@ -198,11 +200,11 @@ async function runOne(browser, base, id, rep = null) {
   }
   await dispatch.flush();
   await sleep(Math.max(0, sc.duration_ms - (performance.now() - t0)));
-  const { trace, events } = await page.evaluate(async () => {
+  const { trace, events, rafs } = await page.evaluate(async () => {
     const m = await import('/app.js');
     const trace = m.ramka_trace();
-    const { events } = window.__ramkaSampler.stop();
-    return { trace, events };
+    const { events, frames } = window.__ramkaSampler.stop();
+    return { trace, events, rafs: frames.map((f) => f.raf) };
   });
   await ctx.close();
   const INPUT = /^(touch|pointer|wheel|key|click|mouse)/;
@@ -213,10 +215,11 @@ async function runOne(browser, base, id, rep = null) {
   const byPerf = new Map();
   for (const r of recs) byPerf.set(r.perf, r);
   const frames = [...byPerf.values()].map((r) => ({ ...r, t: origin == null ? null : Math.round((r.perf - origin) * 100) / 100 }));
-  const header = { lane: 'web', id, dpr: sc.dpr, remap, origin_perf: origin, events: events.filter((e) => INPUT.test(e.type)).map((e) => ({ ...e, t: origin == null ? e.t : Math.round((e.t - origin) * 100) / 100 })), console_errors: logs.slice(0, 5) };
+  const firstRaf = origin == null ? null : rafs.filter((t) => t != null && t >= origin).sort((a, b) => a - b)[0];
+  const header = { lane: 'web', id, dpr: sc.dpr, remap, origin_perf: origin, phase_wanted: phase, clock: lock.map, phase: firstRaf == null ? null : Math.round((firstRaf - origin) * 100) / 100, events: events.filter((e) => INPUT.test(e.type)).map((e) => ({ ...e, t: origin == null ? e.t : Math.round((e.t - origin) * 100) / 100 })), console_errors: logs.slice(0, 5) };
   fs.mkdirSync(RUN_DIR, { recursive: true });
   fs.writeFileSync(path.join(RUN_DIR, id + (rep == null ? '.web.jsonl' : `.web.r${rep}.jsonl`)), [JSON.stringify(header), ...frames.map((f) => JSON.stringify(f))].join('\n') + '\n');
-  return { frames: frames.length, origin };
+  return { frames: frames.length, origin, phase: header.phase, wanted: phase };
 }
 
 async function main() {
@@ -245,7 +248,7 @@ async function main() {
         const t = Date.now();
         try {
           const r = await runOne(browser, base, id, repeat ? k : null);
-          console.log(id, repeat ? `#${k}` : '', (Date.now() - t) + 'ms', 'frames', r.frames, r.origin == null ? 'NO INPUT SEEN' : '');
+          console.log(id, repeat ? `#${k}` : '', (Date.now() - t) + 'ms', 'frames', r.frames, 'phase', r.phase, '/', r.wanted, r.origin == null ? 'NO INPUT SEEN' : '');
         } catch (e) {
           console.error(id, 'FAILED', e.message);
         }

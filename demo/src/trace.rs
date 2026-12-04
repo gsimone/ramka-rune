@@ -26,6 +26,9 @@ struct Buf {
     on: bool,
     lines: Vec<String>,
     probe: String,
+    /// The host waker: starting a web trace wakes the host so polling (one record per frame) starts before the
+    /// first input instead of at the first event that wakes Rune.
+    waker: Option<rune::Waker>,
 }
 
 thread_local! {
@@ -39,6 +42,18 @@ pub fn enable() {
         b.on = true;
         b.lines.clear();
     });
+}
+
+/// Remember the host waker (`app::setup`).
+pub fn set_waker(waker: rune::Waker) {
+    BUF.with(|b| b.borrow_mut().waker = Some(waker));
+}
+
+/// Wake the host (the next poll records a frame and keeps polling while tracing).
+pub fn wake() {
+    if let Some(w) = BUF.with(|b| b.borrow().waker.clone()) {
+        w();
+    }
 }
 
 /// Take the collected JSONL records.
@@ -429,6 +444,7 @@ mod web {
     #[wasm_bindgen]
     pub fn ramka_trace_start() {
         super::enable();
+        super::wake();
     }
 
     /// Drain the collected JSONL records.

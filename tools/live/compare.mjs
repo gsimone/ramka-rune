@@ -405,6 +405,17 @@ function summarise(res, rec) {
   return { px_max: px, px_max_1f: px1, opacity_max: op, opacity_max_1f: op1, zoom_scale_1f: zs, discrete_ms: ms, discrete_mismatch: missing, px_tol: pxTol, morph_start_ms: morph, latency_ms: res.latency_ms ?? 0, px_aligned: pxa, opacity_aligned: opa, discrete_ms_aligned: msa, pass, shape_pass: shape };
 }
 
+/** Median and spread (max − min) of the per-run summaries of repeated port runs. */
+function spreadOf(sums) {
+  const out = { n: sums.length };
+  for (const k of ['px_max_1f', 'opacity_max_1f', 'px_aligned', 'opacity_aligned', 'latency_ms', 'discrete_mismatch']) {
+    const v = sums.map((s) => s[k] ?? 0).sort((a, b) => a - b);
+    out[k] = { median: v[(v.length - 1) >> 1], spread: v[v.length - 1] - v[0], values: v };
+  }
+  out.pass = sums.filter((s) => s.pass).length;
+  return out;
+}
+
 // ── report ────────────────────────────────────────────────────────────────────────────────────
 const f2 = (v) => (v == null ? '–' : Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(2));
 
@@ -442,8 +453,56 @@ function html(results, plots) {
 <table><tr><th>group</th><th>scenario</th><th>lane</th><th>px max</th><th>px ±1f</th><th>px tol</th><th>opacity max</th><th>opacity ±1f</th><th>discrete ms</th><th>discrete mismatches</th><th>latency ms</th><th>px (latency-aligned)</th><th>opacity (aligned)</th><th></th></tr>${rows.join('')}</table>${details.join('')}`;
 }
 
+/** A ramka.dev recording in the port trace's shape (live-vs-live spread: the same comparator on both sides). */
+export function liveAsPort(rec) {
+  return rec.frames.filter((f) => f.t != null).map((f) => {
+    const r = morphRect(f);
+    return { ...f, t: f.raf ?? f.t, flight: r ? { clip: r, radii_h: [liveRadius(f) ?? 0] } : null, zoom: f.zoom ?? (f.present ? [1, 0, 0, 1, 0, 0] : null) };
+  });
+}
+
+/** Per scenario: ramka.dev repeats (recordings/repeats/<id>.<k>.json, phase-locked) against the reference. */
+function liveSpread(list) {
+  const dir = path.join(REC_DIR, 'repeats');
+  const out = {};
+  for (const id of list) {
+    const rf = path.join(REC_DIR, id + '.json');
+    if (!fs.existsSync(rf) || !fs.existsSync(dir)) continue;
+    const rec = JSON.parse(fs.readFileSync(rf, 'utf8'));
+    const reps = fs.readdirSync(dir).filter((f) => f.startsWith(id + '.') && /\.\d+\.json$/.test(f) && f.slice(id.length + 1).match(/^\d+\.json$/));
+    if (!reps.length) continue;
+    const sums = reps.map((f) => compareOne(rec, liveAsPort(JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))), 'live').summary);
+    const max = (k) => Math.max(...sums.map((s) => s[k] ?? 0));
+    out[id] = { n: sums.length, px_1f: max('px_max_1f'), opacity_1f: max('opacity_max_1f'), discrete_ms: max('discrete_ms'), discrete_mismatch: max('discrete_mismatch'), runs: sums.map((s) => ({ px_1f: s.px_max_1f, opacity_1f: s.opacity_max_1f, discrete_ms: s.discrete_ms, mismatch: s.discrete_mismatch })) };
+    console.log(`${id.padEnd(32)} live×${sums.length} px±1f ${sums.map((s) => f2(s.px_max_1f)).join(' ')} | op±1f ${sums.map((s) => f2(s.opacity_max_1f)).join(' ')} | disc ${sums.map((s) => f2(s.discrete_ms) + '/' + s.discrete_mismatch).join(' ')}`);
+  }
+  return out;
+}
+
+const SPREAD_FILE = path.join(HERE, 'report', 'live-spread.json');
+
+/**
+ * Spread gate: the port within ramka.dev's own run-to-run spread. Per scenario the tolerance is the larger of
+ * the PLAN §7.4 tolerance and the worst live repeat's error against the reference recording (same metric,
+ * same one-frame allowance); discrete mismatches must be ones ramka.dev itself shows between runs.
+ */
+function spreadGate(s, ls) {
+  if (!ls) return null;
+  const px = Math.max(s.px_tol, ls.px_1f);
+  const op = Math.max(TOL.opacity, ls.opacity_1f);
+  const ms = Math.max(TOL.ms, ls.discrete_ms);
+  return { px_tol: px, op_tol: op, ms_tol: ms, pass: s.px_max_1f <= px && s.opacity_max_1f <= op && s.discrete_ms <= ms + 0.01 && s.discrete_mismatch <= ls.discrete_mismatch };
+}
+
 async function main() {
   const list = ids();
+  if (flag('live-spread')) {
+    fs.mkdirSync(path.dirname(SPREAD_FILE), { recursive: true });
+    fs.writeFileSync(SPREAD_FILE, JSON.stringify(liveSpread(list), null, 1));
+    console.log('live spread:', SPREAD_FILE);
+    return;
+  }
+  const SPREAD = fs.existsSync(SPREAD_FILE) ? JSON.parse(fs.readFileSync(SPREAD_FILE, 'utf8')) : {};
   if (flag('headless')) runHeadless(list);
   if (flag('web')) execFileSync('node', [path.join(HERE, 'run-rune-web.mjs'), '--scenario', list.join(',')], { stdio: 'inherit' });
   const lanes = opt('lane') ? [opt('lane')] : ['web', 'headless'];
@@ -468,15 +527,19 @@ async function main() {
       }).sort((a, b) => a.r.summary.px_aligned / a.r.summary.px_tol + a.r.summary.opacity_aligned * 50 - (b.r.summary.px_aligned / b.r.summary.px_tol + b.r.summary.opacity_aligned * 50));
       const { r } = runs[(runs.length - 1) >> 1];
       r.repeats = runs.length;
+      r.spread = spreadOf(runs.map((x) => x.r.summary));
+      r.summary.spread_gate = spreadGate(r.summary, SPREAD[id]);
+      if (r.spread.n > 1 && r.summary.spread_gate) r.spread.spread_pass = runs.filter((x) => spreadGate(x.r.summary, SPREAD[id])?.pass).length;
+      if (runs.length > 1) console.log(`${''.padEnd(32)} ${lane.padEnd(8)} runs ${runs.length}: px±1f ${runs.map((x) => f2(x.r.summary.px_max_1f)).join(' ')} | op±1f ${runs.map((x) => f2(x.r.summary.opacity_max_1f)).join(' ')} | pass ${runs.filter((x) => x.r.summary.pass).length}/${runs.length}`);
       results.push(r);
       const main = { morph: ['flight_rect', 'backdrop_opacity'], pull: ['item_rect', 'chrome_opacity'], zoom: ['zoom_scale', 'zoom_tx'], keys: ['strip_track_x'] }[r.group] ?? ['scroll_left', 'strip_track_x'];
       plots[id + lane] = main.map((ch) => svgPlot(rec, r.aligned, ch)).join(' ');
       const s = r.summary;
-      console.log(`${id.padEnd(32)} ${lane.padEnd(8)} px ${f2(s.px_max).padStart(7)} ±1f ${f2(s.px_max_1f).padStart(6)} | lat ${f2(s.latency_ms).padStart(6)} px ${f2(s.px_aligned).padStart(6)} op ${f2(s.opacity_aligned).padStart(5)} disc ${f2(s.discrete_ms_aligned).padStart(5)}/${s.discrete_mismatch} tol ${f2(s.px_tol)} ${s.pass ? 'PASS' : s.shape_pass ? 'shape-ok' : 'FAIL'}`);
+      console.log(`${id.padEnd(32)} ${lane.padEnd(8)} px ${f2(s.px_max).padStart(7)} ±1f ${f2(s.px_max_1f).padStart(6)} | lat ${f2(s.latency_ms).padStart(6)} px ${f2(s.px_aligned).padStart(6)} op ${f2(s.opacity_aligned).padStart(5)} disc ${f2(s.discrete_ms_aligned).padStart(5)}/${s.discrete_mismatch} tol ${f2(s.px_tol)} ${s.pass ? 'PASS' : s.shape_pass ? 'shape-ok' : 'FAIL'}${s.spread_gate ? ` | spread tol ${f2(s.spread_gate.px_tol)}/${f2(s.spread_gate.op_tol)} ${s.spread_gate.pass ? 'PASS' : 'FAIL'}` : ''}`);
     }
   }
   fs.mkdirSync(OUT, { recursive: true });
-  fs.writeFileSync(path.join(OUT, 'summary.json'), JSON.stringify(results.map((r) => ({ id: r.id, lane: r.lane, group: r.group, summary: r.summary, channels: Object.fromEntries(Object.entries(r.channels).map(([k, c]) => [k, { unit: c.unit, max: c.max, rms: c.rms, max1f: c.max1f, n: c.n }])), flight: r.flight && { start_ms: r.flight.start_ms, end_ms: r.flight.end_ms }, discrete: Object.fromEntries(Object.entries(r.discrete).map(([k, d]) => [k, { pairs: d.pairs, extra: d.extra }])) })), null, 1));
+  fs.writeFileSync(path.join(OUT, 'summary.json'), JSON.stringify(results.map((r) => ({ id: r.id, lane: r.lane, group: r.group, summary: r.summary, spread: r.spread, channels: Object.fromEntries(Object.entries(r.channels).map(([k, c]) => [k, { unit: c.unit, max: c.max, rms: c.rms, max1f: c.max1f, n: c.n }])), flight: r.flight && { start_ms: r.flight.start_ms, end_ms: r.flight.end_ms }, discrete: Object.fromEntries(Object.entries(r.discrete).map(([k, d]) => [k, { pairs: d.pairs, extra: d.extra }])) })), null, 1));
   fs.writeFileSync(path.join(OUT, 'index.html'), html(results, plots));
   console.log('report:', path.join(OUT, 'index.html'));
 }

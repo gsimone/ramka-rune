@@ -7,3 +7,4 @@ node_modules/
 .gate.log
 tools/live/report/runs/
 tools/live/report/pixels/*.png
+tools/live/recordings/repeats/

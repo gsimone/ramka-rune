@@ -285,6 +285,98 @@ function makeDispatcher(page, cdp, epochAt) {
   dispatch.flush = () => Promise.all(inflight);
   return dispatch;
 }
+// ---------------------------------------------------------------------------------------------
+// Frame-phase lock. Chrome processes CDP input at the next frame boundary after it arrives, so where the
+// first input falls inside the 16.7 ms vsync interval decides which frame every reaction lands on (a whole
+// frame of run-to-run noise when inputs are sent at an arbitrary wall-clock time). The recorder and the web
+// runner therefore place t = 0 at a fixed offset before a frame of the page's own frame clock: the phase of
+// the reference recording (`recPhase`), so each run sees the same input → frame mapping.
+
+/** Phase of the recording's frame clock: the first rAF time ≥ the first input (ms, 0 … one frame). */
+export function recPhase(rec) {
+  const fr = (rec.frames || []).filter((f) => f.raf != null).map((f) => f.raf).sort((a, b) => a - b);
+  const first = fr.find((t) => t >= 0);
+  return first == null ? null : first;
+}
+
+/** Page rAF times (page `performance.now()`), and the frame period / last frame fitted to them. */
+async function frameClock(page, n = 40) {
+  const ts = await page.evaluate((n) => new Promise((res) => {
+    const out = [];
+    const f = (t) => {
+      out.push(t);
+      if (out.length < n) requestAnimationFrame(f);
+      else res(out);
+    };
+    requestAnimationFrame(f);
+  }), n);
+  const d = ts.slice(1).map((t, i) => t - ts[i]).sort((a, b) => a - b);
+  const period = d[d.length >> 1];
+  // Least-squares line through (k, t) on the frames that follow the median period (skips dropped frames).
+  const last = ts[ts.length - 1];
+  const ks = ts.map((t) => Math.round((t - last) / period));
+  const mk = ks.reduce((a, b) => a + b, 0) / ks.length;
+  const mt = ts.reduce((a, b) => a + b, 0) / ts.length;
+  let num = 0;
+  let den = 0;
+  for (let i = 0; i < ts.length; i++) {
+    num += (ks[i] - mk) * (ts[i] - mt);
+    den += (ks[i] - mk) * (ks[i] - mk);
+  }
+  const p = den ? num / den : period;
+  return { period: p, last: mt - mk * p, n: ts.length };
+}
+
+/**
+ * Clock map between this process and the page, measured per scenario (not through the epoch clocks: over a
+ * long run `performance.timeOrigin` of node and the CDP timestamp conversion drift apart by tens of ms, which
+ * put the stamped input time 40 ms away from its arrival late in a 25-minute web run).
+ * - `off`: page `performance.now()` − node `performance.now()` (min-RTT bracketed evaluate);
+ * - `C`: CDP epoch timestamp (ms) − the `event.timeStamp` the page sees for it (one calibration mouse move).
+ */
+async function clockMap(page, cdp, at = [1, 1]) {
+  let best = null;
+  for (let i = 0; i < 15; i++) {
+    const a = performance.now();
+    const pp = await page.evaluate(() => performance.now());
+    const b = performance.now();
+    if (!best || b - a < best.rtt) best = { rtt: b - a, off: pp - (a + b) / 2 };
+  }
+  await page.evaluate(() => {
+    window.__clockCalib = null;
+    addEventListener('mousemove', (e) => { window.__clockCalib = e.timeStamp; }, { once: true, capture: true });
+  });
+  const X = Date.now();
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: at[0], y: at[1], button: 'none', buttons: 0, pointerType: 'mouse', timestamp: X / 1000 });
+  let stamp = null;
+  for (let i = 0; i < 50 && stamp == null; i++) {
+    stamp = await page.evaluate(() => window.__clockCalib);
+    if (stamp == null) await sleep(10);
+  }
+  const C = stamp == null ? await page.evaluate(() => performance.timeOrigin) : X - stamp;
+  return { off: best.off, rtt: best.rtt, C, calibrated: stamp != null };
+}
+
+/**
+ * The scenario's t = 0 (node `performance.now()`, ≥ now + leadMs) and the CDP timestamp of any scenario time:
+ * the stamps the page sees equal the page time each command is sent at. With `phase` the page's frames fall at
+ * t0 + phase + k·period (the reference recording's input → frame mapping).
+ */
+export async function phaseLock(page, cdp, phase, leadMs = 150, at = [1, 1]) {
+  const map = await clockMap(page, cdp, at);
+  let t0 = performance.now() + leadMs;
+  let period = null;
+  if (phase != null) {
+    const clock = await frameClock(page);
+    period = clock.period;
+    const lastNode = clock.last - map.off;
+    const want = performance.now() + leadMs;
+    const k = Math.ceil((want + phase - lastNode) / clock.period);
+    t0 = lastNode + k * clock.period - phase;
+  }
+  return { t0, period, map, epochAt: (t) => (t0 + map.off + t + map.C) / 1000 };
+}
+
 const VK = { ArrowRight: 39, ArrowLeft: 37, ArrowUp: 38, ArrowDown: 40, Enter: 13, ' ': 32, Escape: 27, Tab: 9, '+': 187, '-': 189 };
 
 async function siteMeta(page) {
@@ -296,7 +388,7 @@ async function siteMeta(page) {
   });
 }
 
-async function record(browser, sc, rep) {
+async function record(browser, sc, rep, lockPhase = null) {
   const ctx = await contextFor(browser, sc);
   const page = await ctx.newPage();
   const cdp = await ctx.newCDPSession(page);
@@ -320,11 +412,12 @@ async function record(browser, sc, rep) {
     await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 70, everyNthFrame: 1 });
   }
   const steps = expand(sc);
+  // The clock calibration's mouse move happens before the sampler starts (it is not the first input).
+  const park = sc.park_mouse ?? [2, 2];
+  const lock = await phaseLock(page, cdp, lockPhase, Math.max(200, sc.lead_ms ?? 100), park);
   const startPerf = await page.evaluate((o) => window.__ramkaSampler.start(o), { animations: !!sc.animations });
-  await sleep(sc.lead_ms ?? 100);
-  const t0 = performance.now();
-  const epoch0 = performance.timeOrigin + t0;
-  const dispatch = makeDispatcher(page, cdp, (t) => (epoch0 + t) / 1000);
+  const t0 = lock.t0;
+  const dispatch = makeDispatcher(page, cdp, lock.epochAt);
   const sent = [];
   for (const st of steps) {
     while (performance.now() - t0 < st.t) {
@@ -721,21 +814,27 @@ async function main() {
   fs.mkdirSync(REC_DIR, { recursive: true });
   const browser = await launch();
   const reps = Number(opt('repeat', '1'));
+  // --spread n: n more recordings per scenario for ramka.dev's own run-to-run spread, each locked to the
+  // reference recording's frame phase → recordings/repeats/<id>.<k>.json (git-ignored; compare.mjs --live-spread).
+  const spread = Number(opt('spread', '0'));
   try {
     for (const id of ids) {
       const sc = all.get(id);
-      for (let rep = 0; rep < reps; rep++) {
+      const refFile = path.join(REC_DIR, id + '.json');
+      const lock = spread && fs.existsSync(refFile) ? recPhase(JSON.parse(fs.readFileSync(refFile, 'utf8'))) : null;
+      for (let rep = 0; rep < (spread || reps); rep++) {
         const t = Date.now();
         let rec;
         try {
-          rec = await record(browser, sc, rep);
+          rec = await record(browser, sc, rep, lock);
         } catch (e) {
           console.error(id, 'FAILED', e.message);
           continue;
         }
-        const name = reps > 1 ? id + '.' + rep : id;
+        const name = spread ? path.join('repeats', id + '.' + rep) : reps > 1 ? id + '.' + rep : id;
+        fs.mkdirSync(path.join(REC_DIR, 'repeats'), { recursive: true });
         fs.writeFileSync(path.join(REC_DIR, name + '.json'), JSON.stringify(rec));
-        fs.writeFileSync(path.join(REC_DIR, name + '.jsonl'), rec.frames.map((f) => JSON.stringify(f)).join('\n') + '\n');
+        if (!spread) fs.writeFileSync(path.join(REC_DIR, name + '.jsonl'), rec.frames.map((f) => JSON.stringify(f)).join('\n') + '\n');
         const a = analyse(rec);
         console.log(name, (Date.now() - t) + 'ms', 'frames', rec.frames.length, 'idx', JSON.stringify(a.index_sequence), 'pos', a.pos_from, '→', a.pos_to);
       }
