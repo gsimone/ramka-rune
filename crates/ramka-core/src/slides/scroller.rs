@@ -126,10 +126,9 @@ struct QueuedWheel {
     phase: ScrollPhase,
     precise: bool,
     t: Ms,
-    /// The first frame at or after this time shows it.
-    due: Ms,
-    /// Its dispatch frame (the first frame at or after `t`) has run.
-    dispatched: bool,
+    /// Frames still to run before it shows, counted from its dispatch frame (the first frame at or after
+    /// `t`); `None` until that frame has run.
+    frames_left: Option<u32>,
 }
 
 /// Interpolation of a snap animation.
@@ -426,16 +425,14 @@ impl Scroller {
                 _ => inline_delta != 0.0,
             };
             if consumed {
-                // Dispatched on the first frame at or after `t`, shown `wheel_latency` frames later: the first frame
-                // at or after `t + latency` (from the event time, so a host that delivers it late catches up).
-                let due = t + f64::from(self.wheel_latency) * self.frame_interval;
+                // Dispatched on the first frame at or after `t`, shown `wheel_latency` frames later (counted in
+                // frames, so a host frame clock that jitters around the vsync cannot move it).
                 self.queued.push(QueuedWheel {
                     delta: inline_delta,
                     phase,
                     precise,
                     t,
-                    due,
-                    dispatched: false,
+                    frames_left: None,
                 });
             }
             return consumed;
@@ -555,7 +552,7 @@ impl Scroller {
             // the compositor frame that applied them).
             let mut due = Vec::new();
             self.queued.retain(|q| {
-                if now >= q.due {
+                if q.frames_left == Some(0) {
                     due.push(*q);
                     false
                 } else {
@@ -599,13 +596,18 @@ impl Scroller {
         // event, LIVE-MEASUREMENTS §1.7).
         if vsync && !self.queued.is_empty() {
             let moving = self.p != self.emitted || self.anim.is_some();
-            let slip = self.frame_interval;
+            let latency = self.wheel_latency + u32::from(moving);
+            let interval = self.frame_interval;
             for q in self.queued.iter_mut() {
-                if !q.dispatched && q.t <= now {
-                    q.dispatched = true;
-                    if moving {
-                        q.due += slip;
+                match q.frames_left {
+                    Some(n) => q.frames_left = Some(n.saturating_sub(1)),
+                    None if q.t <= now => {
+                        // A host that delivers the wheel after its dispatch frame catches up.
+                        let late = ((now - q.t) / interval).floor().max(0.0) as u32;
+                        // Applied at the start of the frame after the count reaches 0 (D + latency).
+                        q.frames_left = Some(latency.saturating_sub(1 + late));
                     }
+                    None => {}
                 }
             }
         }

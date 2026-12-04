@@ -219,7 +219,9 @@ async function runOne(browser, base, id, rep = null) {
   const header = { lane: 'web', id, dpr: sc.dpr, remap, origin_perf: origin, phase_wanted: phase, clock: lock.map, phase: firstRaf == null ? null : Math.round((firstRaf - origin) * 100) / 100, events: events.filter((e) => INPUT.test(e.type)).map((e) => ({ ...e, t: origin == null ? e.t : Math.round((e.t - origin) * 100) / 100 })), console_errors: logs.slice(0, 5) };
   fs.mkdirSync(RUN_DIR, { recursive: true });
   fs.writeFileSync(path.join(RUN_DIR, id + (rep == null ? '.web.jsonl' : `.web.r${rep}.jsonl`)), [JSON.stringify(header), ...frames.map((f) => JSON.stringify(f))].join('\n') + '\n');
-  return { frames: frames.length, origin, phase: header.phase, wanted: phase };
+  const gaps = rafs.filter((t) => t != null).sort((a, b) => a - b).map((t, i, a) => (i ? t - a[i - 1] : null)).filter((d) => d != null).sort((a, b) => a - b);
+  const frameMs = gaps.length ? gaps[gaps.length >> 1] : null;
+  return { frames: frames.length, origin, phase: header.phase, wanted: phase, frameMs };
 }
 
 async function main() {
@@ -247,8 +249,14 @@ async function main() {
       for (let k = 0; k < Math.max(1, repeat); k++) {
         const t = Date.now();
         try {
-          const r = await runOne(browser, base, id, repeat ? k : null);
-          console.log(id, repeat ? `#${k}` : '', (Date.now() - t) + 'ms', 'frames', r.frames, 'phase', r.phase, '/', r.wanted, r.origin == null ? 'NO INPUT SEEN' : '');
+          // Headless Chromium sometimes paces a page at 30 Hz for a while: such a run is not comparable with a
+          // 60 Hz recording, so it is repeated (at most twice).
+          let r = await runOne(browser, base, id, repeat ? k : null);
+          for (let retry = 0; retry < 2 && r.frameMs != null && r.frameMs > 25; retry++) {
+            console.log(id, 'frame pacing', r.frameMs.toFixed(1), 'ms — rerun');
+            r = await runOne(browser, base, id, repeat ? k : null);
+          }
+          console.log(id, repeat ? `#${k}` : '', (Date.now() - t) + 'ms', 'frames', r.frames, 'phase', r.phase, '/', r.wanted, 'frame', r.frameMs?.toFixed(1), r.origin == null ? 'NO INPUT SEEN' : '');
         } catch (e) {
           console.error(id, 'FAILED', e.message);
         }
