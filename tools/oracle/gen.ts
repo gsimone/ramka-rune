@@ -1027,7 +1027,7 @@ function parseBezier(css: string): number[] {
     pathCases.push({ poses, offsets, duration: pick([0, 50, 300]), matrixInterp: r() < 0.5, time: r() < 0.2 ? null : uni(-20, 350) });
   }
   for (const c of pathCases) {
-    const info: any = { poses: c.poses, duration: c.duration };
+    const info: any = { poses: c.poses, duration: c.duration, matrixInterp: c.matrixInterp };
     if (c.offsets) info.offsets = c.offsets;
     const e = pc.livePoseOnPath(info, c.time);
     add("pose.json", "pose", "live_pose_on_path", { info: { poses: c.poses.map(pose), offsets: c.offsets, duration: c.duration, matrix_interp: c.matrixInterp }, time: c.time }, e ? pose(e) : null, "GES-403");
