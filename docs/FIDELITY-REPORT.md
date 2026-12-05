@@ -36,6 +36,22 @@ dispatch frame plus latency is already reached now applies at the start of the a
 (`slides/scroller.rs`). Web 0/3 and 1/3 → 3/3 (px 3.40, discrete 16.7 → 0 extra frames: scroll 3952 at 33.2 ms
 like ramka.dev's 3949); headless unchanged (46 / 55, no row moved).
 
+### MOR-open-tap-narrow: Zoom in disabled on the first overlay frame (root cause found, not emulated)
+
+`Lightbox.ZoomIn` is disabled while no active zoom controls are published (`lightbox-zoom-in.tsx:36`,
+`ctx ? !ctx.canZoomIn : true`); `canZoomIn` itself is always true at rest (`computeMaxZoom` ≥ `minZoom + 1`, the
+fallback 4 before the image is measured), so image readiness plays no part. The controls are published by
+`ZoomEngine`, a lazy chunk (`lightbox-zoom-loader.ts`: `import('./lightbox-zoom-runtime')`) prefetched on the
+trigger's `pointerenter` / `focus` / `pointerdown` (`lightbox-trigger.tsx` `warmEngines`) and on open
+(`lightbox-root.tsx`); until it has loaded `Engine` is null and nothing publishes. Each recording runs in a fresh
+browser context (cold HTTP cache), so the chunk is fetched from ramka.dev when the tap's `pointerdown` lands
+(t = 0; the open's first overlay frame is at 63.6–64.0 ms). Enabled at 113.7 (reference), 97.0, 63.8, 64.0
+(repeats), 113.7, 130.4, 146.9 ms (probes) with identical inputs and phases: the network fetch decides it. The
+click scenario does not show it because Playwright's click moves the mouse onto the tile first (`pointerenter`
+prefetch), and on any open after the first the chunk is cached and ramka.dev never shows it. The port has no
+lazy chunk; emulating a cold-cache network delay would fit a number to ramka.dev's CDN latency, so the port keeps
+the warm behaviour (never disabled at rest). Row unchanged (1 discrete mismatch, live variation).
+
 ### Investigated in the pixel / desk-touch pass (2026-12-05, after 3232ad8)
 
 - **Desk touch drags: the every-other-frame model, built and measured, reverted.** Built as a second trigger of
