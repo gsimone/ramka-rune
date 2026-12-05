@@ -107,7 +107,10 @@ open report/index.html                            # per-scenario table + live/po
   `focus`…). Native: `trace::enable/drain` (headless replay, `demo/examples/replay.rs`); wasm: `ramka_trace_start()`,
   `ramka_trace()`, `ramka_probe()`.
 - **Web lane** (`run-rune-web.mjs`): the Rune web build in the same Playwright Chromium (`--enable-unsafe-webgpu`),
-  same context emulation, same CDP input (`record.mjs`'s dispatcher, pipelined with planned timestamps). `t = 0` =
+  same context emulation, same CDP input (`record.mjs`'s dispatcher, pipelined with planned timestamps; keys too, as
+  CDP key events stamped with the scenario time). The page is served cross-origin isolated (5 µs clocks). A run with a
+  dropped frame (page or port), 30 Hz pacing or a frame phase > 0.5 ms off the recording's is redone (≤ 4 times;
+  `report/web-redo.json`). `RAMKA_DEBUG=1` writes the port's per-poll log to `report/runs/<id>.web.debug.log`. `t = 0` =
   the first input event the page saw (sampler event log), port time = the trace's `performance.now()` stamp.
 - **Headless lane** (`cargo run -p ramka-demo --example replay -- <recording.json> <out.jsonl>`): Rune's in-process
   `Runtime`, virtual 60 Hz clock, inputs delivered at the first frame ≥ their time. CDP `synthesizeScrollGesture`/
@@ -119,7 +122,10 @@ open report/index.html                            # per-scenario table + live/po
   recording's `pre`); a run more than 0.5 px off fails the gate. Morph flights are compared raw, endpoints included.
 - **Morph alignment:** when both sides fly, continuous channels are aligned on the first flight frame and the input →
   first morph frame latency is reported separately (`morph start Δ`).
+- **Diagnostics:** `lane-diff.mjs <id> [web.r0] [headless]` (first per-frame divergence between two port traces),
+  `chan.mjs <id>[,…] [runs…]` (per-channel errors and discrete offsets per run), `probe-vs.mjs <dir> <id>` (port vs
+  probe recordings), `desk-probe.mjs <recording>` (per-frame scroll, touch handler timing, coalesced samples).
 - **Metrics:** per channel `max`/`rms` of |port − live| at the live frame times (port linearly interpolated), and
   `±1f` = the same error allowing a one-frame time shift. Discrete channels (index, open, focus, disabled, hidden
   tile) report per-change time offsets and mismatches. Tolerances (PLAN §7.4): 0.5 px (carousel 2 % of the stride),
-  opacity 0.01, discrete 16.7 ms.
+  opacity 0.01, discrete 16.7 ms (one recording frame; a port change within 1 ms of a live frame counts at that frame).
