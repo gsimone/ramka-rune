@@ -1,14 +1,46 @@
 {
  "home-1280x720-light": {
   "tiles": {
-   "ssim": 0.8839300834112369,
-   "mad": 6.048361948015747,
+   "ssim": 0.8839630048384417,
+   "mad": 6.049586471719715,
    "rect": [
     152,
     139.5,
     976,
     462.40625
    ]
+  },
+  "_state": {
+   "live": {
+    "present": false,
+    "open": false,
+    "active": null,
+    "zoom": null,
+    "pulling": false,
+    "pull_progress": 0,
+    "scroll_y": 582,
+    "focus": "body",
+    "focus_visible": false,
+    "tooltip": null,
+    "busy": false,
+    "item_rect": null
+   },
+   "port": {
+    "present": false,
+    "open": false,
+    "active": null,
+    "zoom": null,
+    "pulling": false,
+    "pull_progress": 0,
+    "pull_y": 0,
+    "scroll_y": 582,
+    "focus": "body",
+    "focus_visible": false,
+    "hovered": "page",
+    "busy": false,
+    "item_rect": null
+   },
+   "retries": []
   }
  },
  "open-1280x720-light": {
@@ -73,8 +105,8 @@
    ]
   },
   "strip": {
-   "ssim": 0.9774686143557547,
-   "mad": 1.842355069649461,
+   "ssim": 0.9774857250181749,
+   "mad": 1.8420880586194748,
    "rect": [
     12,
     622,
@@ -83,14 +115,56 @@
    ]
   },
   "media": {
-   "ssim": 0.6976882318909831,
-   "mad": 7.766638899568845,
+   "ssim": 0.6976997796347281,
+   "mad": 7.766375325729728,
    "rect": [
     448.75,
     72,
     382.5,
     510
    ]
+  },
+  "_state": {
+   "live": {
+    "present": true,
+    "open": true,
+    "active": 0,
+    "zoom": 1,
+    "pulling": false,
+    "pull_progress": 0,
+    "scroll_y": 440,
+    "focus": "content",
+    "focus_visible": false,
+    "tooltip": null,
+    "busy": false,
+    "item_rect": [
+     448.75,
+     72,
+     382.5,
+     510
+    ]
+   },
+   "port": {
+    "present": true,
+    "open": true,
+    "active": 0,
+    "zoom": 1,
+    "pulling": false,
+    "pull_progress": 0,
+    "pull_y": 0,
+    "scroll_y": 440,
+    "focus": "content",
+    "focus_visible": false,
+    "hovered": "ramka/content",
+    "busy": false,
+    "item_rect": [
+     448.75,
+     72,
+     382.5,
+     510
+    ]
+   },
+   "retries": []
   }
  },
  "zoomed-1280x720-light": {
@@ -173,6 +247,48 @@
     765,
     1020
    ]
+  },
+  "_state": {
+   "live": {
+    "present": true,
+    "open": true,
+    "active": 0,
+    "zoom": 2,
+    "pulling": false,
+    "pull_progress": 0,
+    "scroll_y": 440,
+    "focus": "content",
+    "focus_visible": false,
+    "tooltip": null,
+    "busy": false,
+    "item_rect": [
+     257.5,
+     -186,
+     765,
+     1020
+    ]
+   },
+   "port": {
+    "present": true,
+    "open": true,
+    "active": 0,
+    "zoom": 2,
+    "pulling": false,
+    "pull_progress": 0,
+    "pull_y": 0,
+    "scroll_y": 440,
+    "focus": "content",
+    "focus_visible": false,
+    "hovered": "ramka/content",
+    "busy": false,
+    "item_rect": [
+     257.5,
+     -186,
+     765,
+     1020
+    ]
+   },
+   "retries": []
   }
  },
  "pull-1280x720-light": {
@@ -255,6 +371,48 @@
     325.125,
     433.5
    ]
+  },
+  "_state": {
+   "live": {
+    "present": true,
+    "open": true,
+    "active": 0,
+    "zoom": 1,
+    "pulling": true,
+    "pull_progress": 1,
+    "scroll_y": 440,
+    "focus": "content",
+    "focus_visible": false,
+    "tooltip": null,
+    "busy": false,
+    "item_rect": [
+     477.4375,
+     196.4377,
+     325.125,
+     433.5
+    ]
+   },
+   "port": {
+    "present": true,
+    "open": true,
+    "active": 0,
+    "zoom": 1,
+    "pulling": true,
+    "pull_progress": 1,
+    "pull_y": 86.1877,
+    "scroll_y": 440,
+    "focus": "content",
+    "focus_visible": false,
+    "hovered": null,
+    "busy": false,
+    "item_rect": [
+     477.4375,
+     196.4377,
+     325.125,
+     433.5
+    ]
+   },
+   "retries": []
   }
  },
  "tooltip-1280x720-light": {
@@ -319,8 +477,8 @@
    ]
   },
   "strip": {
-   "ssim": 0.9774857857925798,
-   "mad": 1.8423688247631314,
+   "ssim": 0.9774857250181749,
+   "mad": 1.8420880586194748,
    "rect": [
     12,
     622,
@@ -347,6 +505,48 @@
     72.203125,
     44
    ]
+  },
+  "_state": {
+   "live": {
+    "present": true,
+    "open": true,
+    "active": 0,
+    "zoom": 1,
+    "pulling": false,
+    "pull_progress": 0,
+    "scroll_y": 440,
+    "focus": "content",
+    "focus_visible": false,
+    "tooltip": "Close",
+    "busy": false,
+    "item_rect": [
+     448.75,
+     72,
+     382.5,
+     510
+    ]
+   },
+   "port": {
+    "present": true,
+    "open": true,
+    "active": 0,
+    "zoom": 1,
+    "pulling": false,
+    "pull_progress": 0,
+    "pull_y": 0,
+    "scroll_y": 440,
+    "focus": "content",
+    "focus_visible": false,
+    "hovered": "demo/close-glyph",
+    "busy": false,
+    "item_rect": [
+     448.75,
+     72,
+     382.5,
+     510
+    ]
+   },
+   "retries": []
   }
  },
  "focus-1280x720-light": {
@@ -411,8 +611,8 @@
    ]
   },
   "strip": {
-   "ssim": 0.9774858287671395,
-   "mad": 1.8420840129978082,
+   "ssim": 0.9774857250181749,
+   "mad": 1.8420880586194748,
    "rect": [
     12,
     622,
@@ -421,26 +621,100 @@
    ]
   },
   "media": {
-   "ssim": 0.6972700460753082,
-   "mad": 7.798815840061657,
+   "ssim": 0.6976997796347281,
+   "mad": 7.766375325729728,
    "rect": [
     448.75,
     72,
     382.5,
     510
    ]
+  },
+  "_state": {
+   "live": {
+    "present": true,
+    "open": true,
+    "active": 0,
+    "zoom": 1,
+    "pulling": false,
+    "pull_progress": 0,
+    "scroll_y": 440,
+    "focus": "close",
+    "focus_visible": true,
+    "tooltip": "Close",
+    "busy": false,
+    "item_rect": [
+     448.75,
+     72,
+     382.5,
+     510
+    ]
+   },
+   "port": {
+    "present": true,
+    "open": true,
+    "active": 0,
+    "zoom": 1,
+    "pulling": false,
+    "pull_progress": 0,
+    "pull_y": 0,
+    "scroll_y": 440,
+    "focus": "close",
+    "focus_visible": true,
+    "hovered": "ramka/content",
+    "busy": false,
+    "item_rect": [
+     448.75,
+     72,
+     382.5,
+     510
+    ]
+   },
+   "retries": []
   }
  },
  "home-1280x720-dark": {
   "tiles": {
-   "ssim": 0.8783759256898821,
-   "mad": 5.894321370552841,
+   "ssim": 0.8783151684219473,
+   "mad": 5.896150125537218,
    "rect": [
     152,
     139.5,
     976,
     462.40625
    ]
+  },
+  "_state": {
+   "live": {
+    "present": false,
+    "open": false,
+    "active": null,
+    "zoom": null,
+    "pulling": false,
+    "pull_progress": 0,
+    "scroll_y": 582,
+    "focus": "body",
+    "focus_visible": false,
+    "tooltip": null,
+    "busy": false,
+    "item_rect": null
+   },
+   "port": {
+    "present": false,
+    "open": false,
+    "active": null,
+    "zoom": null,
+    "pulling": false,
+    "pull_progress": 0,
+    "pull_y": 0,
+    "scroll_y": 582,
+    "focus": "body",
+    "focus_visible": false,
+    "hovered": "page",
+    "busy": false,
+    "item_rect": null
+   },
+   "retries": []
   }
  },
  "open-1280x720-dark": {
@@ -505,8 +779,8 @@
    ]
   },
   "strip": {
-   "ssim": 0.9762063615035781,
-   "mad": 1.856686279840559,
+   "ssim": 0.9762166546513354,
+   "mad": 1.85567487442395,
    "rect": [
     12,
     622,
@@ -515,14 +789,56 @@
    ]
   },
   "media": {
-   "ssim": 0.6985916627597573,
-   "mad": 7.895726430005931,
+   "ssim": 0.698603879354298,
+   "mad": 7.8954530308859505,
    "rect": [
     448.75,
     72,
     382.5,
     510
    ]
+  },
+  "_state": {
+   "live": {
+    "present": true,
+    "open": true,
+    "active": 0,
+    "zoom": 1,
+    "pulling": false,
+    "pull_progress": 0,
+    "scroll_y": 440,
+    "focus": "content",
+    "focus_visible": false,
+    "tooltip": null,
+    "busy": false,
+    "item_rect": [
+     448.75,
+     72,
+     382.5,
+     510
+    ]
+   },
+   "port": {
+    "present": true,
+    "open": true,
+    "active": 0,
+    "zoom": 1,
+    "pulling": false,
+    "pull_progress": 0,
+    "pull_y": 0,
+    "scroll_y": 440,
+    "focus": "content",
+    "focus_visible": false,
+    "hovered": "ramka/content",
+    "busy": false,
+    "item_rect": [
+     448.75,
+     72,
+     382.5,
+     510
+    ]
+   },
+   "retries": []
   }
  },
  "zoomed-1280x720-dark": {
@@ -577,8 +893,8 @@
    ]
   },
   "caption": {
-   "ssim": 0.5438157066599306,
-   "mad": 17.680978402289895,
+   "ssim": 0.5437360486556726,
+   "mad": 17.682328259172525,
    "rect": [
     548.5625,
     587.75,
@@ -587,8 +903,8 @@
    ]
   },
   "strip": {
-   "ssim": 0.7708699625045474,
-   "mad": 6.60035083631076,
+   "ssim": 0.7708091548222917,
+   "mad": 6.60165676298469,
    "rect": [
     12,
     622,
@@ -597,14 +913,56 @@
    ]
   },
   "media": {
-   "ssim": 0.7242667538739817,
-   "mad": 7.29412309368173,
+   "ssim": 0.7242061731050319,
+   "mad": 7.295436788912937,
    "rect": [
     257.5,
     -186,
     765,
     1020
    ]
+  },
+  "_state": {
+   "live": {
+    "present": true,
+    "open": true,
+    "active": 0,
+    "zoom": 2,
+    "pulling": false,
+    "pull_progress": 0,
+    "scroll_y": 440,
+    "focus": "content",
+    "focus_visible": false,
+    "tooltip": null,
+    "busy": false,
+    "item_rect": [
+     257.5,
+     -186,
+     765,
+     1020
+    ]
+   },
+   "port": {
+    "present": true,
+    "open": true,
+    "active": 0,
+    "zoom": 2,
+    "pulling": false,
+    "pull_progress": 0,
+    "pull_y": 0,
+    "scroll_y": 440,
+    "focus": "content",
+    "focus_visible": false,
+    "hovered": "ramka/content",
+    "busy": false,
+    "item_rect": [
+     257.5,
+     -186,
+     765,
+     1020
+    ]
+   },
+   "retries": []
   }
  },
  "pull-1280x720-dark": {
@@ -687,6 +1045,48 @@
     325.125,
     433.5
    ]
+  },
+  "_state": {
+   "live": {
+    "present": true,
+    "open": true,
+    "active": 0,
+    "zoom": 1,
+    "pulling": true,
+    "pull_progress": 1,
+    "scroll_y": 440,
+    "focus": "content",
+    "focus_visible": false,
+    "tooltip": null,
+    "busy": false,
+    "item_rect": [
+     477.4375,
+     196.4377,
+     325.125,
+     433.5
+    ]
+   },
+   "port": {
+    "present": true,
+    "open": true,
+    "active": 0,
+    "zoom": 1,
+    "pulling": true,
+    "pull_progress": 1,
+    "pull_y": 86.1877,
+    "scroll_y": 440,
+    "focus": "content",
+    "focus_visible": false,
+    "hovered": null,
+    "busy": false,
+    "item_rect": [
+     477.4375,
+     196.4377,
+     325.125,
+     433.5
+    ]
+   },
+   "retries": []
   }
  },
  "tooltip-1280x720-dark": {
@@ -751,8 +1151,8 @@
    ]
   },
   "strip": {
-   "ssim": 0.9762062577546133,
-   "mad": 1.8566903254622258,
+   "ssim": 0.9762166546513354,
+   "mad": 1.85567487442395,
    "rect": [
     12,
     622,
@@ -771,14 +1171,56 @@
    ]
   },
   "tooltip": {
-   "ssim": 0.951470988551423,
-   "mad": 4.078310276679925,
+   "ssim": 0.9515056885044039,
+   "mad": 4.077843653930675,
    "rect": [
     1211,
     44,
     72.203125,
     44
    ]
+  },
+  "_state": {
+   "live": {
+    "present": true,
+    "open": true,
+    "active": 0,
+    "zoom": 1,
+    "pulling": false,
+    "pull_progress": 0,
+    "scroll_y": 440,
+    "focus": "content",
+    "focus_visible": false,
+    "tooltip": "Close",
+    "busy": false,
+    "item_rect": [
+     448.75,
+     72,
+     382.5,
+     510
+    ]
+   },
+   "port": {
+    "present": true,
+    "open": true,
+    "active": 0,
+    "zoom": 1,
+    "pulling": false,
+    "pull_progress": 0,
+    "pull_y": 0,
+    "scroll_y": 440,
+    "focus": "content",
+    "focus_visible": false,
+    "hovered": "demo/close-glyph",
+    "busy": false,
+    "item_rect": [
+     448.75,
+     72,
+     382.5,
+     510
+    ]
+   },
+   "retries": []
   }
  },
  "focus-1280x720-dark": {
@@ -843,8 +1285,8 @@
    ]
   },
   "strip": {
-   "ssim": 0.9762165727750585,
-   "mad": 1.8559645409352716,
+   "ssim": 0.9762166546513354,
+   "mad": 1.85567487442395,
    "rect": [
     12,
     622,
@@ -853,26 +1295,100 @@
    ]
   },
   "media": {
-   "ssim": 0.6985916627597573,
-   "mad": 7.895726430005931,
+   "ssim": 0.698603879354298,
+   "mad": 7.8954530308859505,
    "rect": [
     448.75,
     72,
     382.5,
     510
    ]
+  },
+  "_state": {
+   "live": {
+    "present": true,
+    "open": true,
+    "active": 0,
+    "zoom": 1,
+    "pulling": false,
+    "pull_progress": 0,
+    "scroll_y": 440,
+    "focus": "close",
+    "focus_visible": true,
+    "tooltip": "Close",
+    "busy": false,
+    "item_rect": [
+     448.75,
+     72,
+     382.5,
+     510
+    ]
+   },
+   "port": {
+    "present": true,
+    "open": true,
+    "active": 0,
+    "zoom": 1,
+    "pulling": false,
+    "pull_progress": 0,
+    "pull_y": 0,
+    "scroll_y": 440,
+    "focus": "close",
+    "focus_visible": true,
+    "hovered": "ramka/content",
+    "busy": false,
+    "item_rect": [
+     448.75,
+     72,
+     382.5,
+     510
+    ]
+   },
+   "retries": []
   }
  },
  "home-412x839-light": {
   "tiles": {
-   "ssim": 0.9105645848785981,
-   "mad": 5.43162854587285,
+   "ssim": 0.9105634855371312,
+   "mad": 5.431615767953129,
    "rect": [
     24,
     108,
     364,
     430
    ]
+  },
+  "_state": {
+   "live": {
+    "present": false,
+    "open": false,
+    "active": null,
+    "zoom": null,
+    "pulling": false,
+    "pull_progress": 0,
+    "scroll_y": 505,
+    "focus": "body",
+    "focus_visible": false,
+    "tooltip": null,
+    "busy": false,
+    "item_rect": null
+   },
+   "port": {
+    "present": false,
+    "open": false,
+    "active": null,
+    "zoom": null,
+    "pulling": false,
+    "pull_progress": 0,
+    "pull_y": 0,
+    "scroll_y": 505,
+    "focus": "body",
+    "focus_visible": false,
+    "hovered": "page/below",
+    "busy": false,
+    "item_rect": null
+   },
+   "retries": []
   }
  },
  "open-412x839-light": {
@@ -925,6 +1441,48 @@
     412,
     549.328125
    ]
+  },
+  "_state": {
+   "live": {
+    "present": true,
+    "open": true,
+    "active": 0,
+    "zoom": 1,
+    "pulling": false,
+    "pull_progress": 0,
+    "scroll_y": 0,
+    "focus": "content",
+    "focus_visible": false,
+    "tooltip": null,
+    "busy": false,
+    "item_rect": [
+     0,
+     107.8281,
+     412,
+     549.3281
+    ]
+   },
+   "port": {
+    "present": true,
+    "open": true,
+    "active": 0,
+    "zoom": 1,
+    "pulling": false,
+    "pull_progress": 0,
+    "pull_y": 0,
+    "scroll_y": 0,
+    "focus": "content",
+    "focus_visible": false,
+    "hovered": "ramka/content",
+    "busy": false,
+    "item_rect": [
+     0,
+     107.8333,
+     412,
+     549.3333
+    ]
+   },
+   "retries": []
   }
  },
  "zoomed-412x839-light": {
@@ -949,8 +1507,8 @@
    ]
   },
   "caption": {
-   "ssim": 0.8712031668734005,
-   "mad": 7.770621909966177,
+   "ssim": 0.8712019147270467,
+   "mad": 7.770638173302112,
    "rect": [
     114.5625,
     706.75,
@@ -959,8 +1517,8 @@
    ]
   },
   "strip": {
-   "ssim": 0.8262062912055603,
-   "mad": 7.203650155058269,
+   "ssim": 0.8262103082653486,
+   "mad": 7.203566339787134,
    "rect": [
     12,
     741,
@@ -969,14 +1527,56 @@
    ]
   },
   "media": {
-   "ssim": 0.852003393187004,
-   "mad": 5.491540051919299,
+   "ssim": 0.8520030908773808,
+   "mad": 5.491554757744925,
    "rect": [
     -206,
     -164.34375,
     824,
     1098.65625
    ]
+  },
+  "_state": {
+   "live": {
+    "present": true,
+    "open": true,
+    "active": 0,
+    "zoom": 2,
+    "pulling": false,
+    "pull_progress": 0,
+    "scroll_y": 0,
+    "focus": "content",
+    "focus_visible": false,
+    "tooltip": null,
+    "busy": false,
+    "item_rect": [
+     -206,
+     -164.3437,
+     824,
+     1098.6563
+    ]
+   },
+   "port": {
+    "present": true,
+    "open": true,
+    "active": 0,
+    "zoom": 2,
+    "pulling": false,
+    "pull_progress": 0,
+    "pull_y": 0,
+    "scroll_y": 0,
+    "focus": "content",
+    "focus_visible": false,
+    "hovered": "ramka/content",
+    "busy": false,
+    "item_rect": [
+     -206,
+     -164.3333,
+     824,
+     1098.6666
+    ]
+   },
+   "retries": []
   }
  },
  "pull-412x839-light": {
@@ -1029,6 +1629,48 @@
     350.20001220703125,
     466.9289245605469
    ]
+  },
+  "_state": {
+   "live": {
+    "present": true,
+    "open": true,
+    "active": 0,
+    "zoom": 1,
+    "pulling": true,
+    "pull_progress": 1,
+    "scroll_y": 0,
+    "focus": "content",
+    "focus_visible": false,
+    "tooltip": null,
+    "busy": false,
+    "item_rect": [
+     30.9,
+     235.2166,
+     350.2,
+     466.9289
+    ]
+   },
+   "port": {
+    "present": true,
+    "open": true,
+    "active": 0,
+    "zoom": 1,
+    "pulling": true,
+    "pull_progress": 1,
+    "pull_y": 86.1877,
+    "scroll_y": 0,
+    "focus": "content",
+    "focus_visible": false,
+    "hovered": null,
+    "busy": false,
+    "item_rect": [
+     30.9,
+     235.221,
+     350.2,
+     466.9333
+    ]
+   },
+   "retries": []
   }
  },
  "tooltip-412x839-light": {
@@ -1073,8 +1715,8 @@
    ]
   },
   "media": {
-   "ssim": 0.8871984516903919,
-   "mad": 3.9836688212167326,
+   "ssim": 0.8871986460399417,
+   "mad": 3.9836691896418186,
    "rect": [
     0,
     107.828125,
@@ -1091,6 +1733,48 @@
     72.203125,
     44
    ]
+  },
+  "_state": {
+   "live": {
+    "present": true,
+    "open": true,
+    "active": 0,
+    "zoom": 1,
+    "pulling": false,
+    "pull_progress": 0,
+    "scroll_y": 0,
+    "focus": "content",
+    "focus_visible": false,
+    "tooltip": "Close",
+    "busy": false,
+    "item_rect": [
+     0,
+     107.8281,
+     412,
+     549.3281
+    ]
+   },
+   "port": {
+    "present": true,
+    "open": true,
+    "active": 0,
+    "zoom": 1,
+    "pulling": false,
+    "pull_progress": 0,
+    "pull_y": 0,
+    "scroll_y": 0,
+    "focus": "content",
+    "focus_visible": false,
+    "hovered": "demo/close-glyph",
+    "busy": false,
+    "item_rect": [
+     0,
+     107.8333,
+     412,
+     549.3333
+    ]
+   },
+   "retries": []
   }
  },
  "focus-412x839-light": {
@@ -1125,8 +1809,8 @@
    ]
   },
   "strip": {
-   "ssim": 0.985368935711036,
-   "mad": 1.5146467186321413,
+   "ssim": 0.9853690170782787,
+   "mad": 1.5146545763138106,
    "rect": [
     12,
     741,
@@ -1135,26 +1819,100 @@
    ]
   },
   "media": {
-   "ssim": 0.8867649474866373,
-   "mad": 3.9957457955330105,
+   "ssim": 0.8871984516903919,
+   "mad": 3.9836688212167326,
    "rect": [
     0,
     107.828125,
     412,
     549.328125
    ]
+  },
+  "_state": {
+   "live": {
+    "present": true,
+    "open": true,
+    "active": 0,
+    "zoom": 1,
+    "pulling": false,
+    "pull_progress": 0,
+    "scroll_y": 0,
+    "focus": "close",
+    "focus_visible": true,
+    "tooltip": "Close",
+    "busy": false,
+    "item_rect": [
+     0,
+     107.8281,
+     412,
+     549.3281
+    ]
+   },
+   "port": {
+    "present": true,
+    "open": true,
+    "active": 0,
+    "zoom": 1,
+    "pulling": false,
+    "pull_progress": 0,
+    "pull_y": 0,
+    "scroll_y": 0,
+    "focus": "close",
+    "focus_visible": true,
+    "hovered": "ramka/content",
+    "busy": false,
+    "item_rect": [
+     0,
+     107.8333,
+     412,
+     549.3333
+    ]
+   },
+   "retries": []
   }
  },
  "home-412x839-dark": {
   "tiles": {
-   "ssim": 0.9082735898295777,
-   "mad": 5.405982196098584,
+   "ssim": 0.9082702791262601,
+   "mad": 5.40621113382755,
    "rect": [
     24,
     108,
     364,
     430
    ]
+  },
+  "_state": {
+   "live": {
+    "present": false,
+    "open": false,
+    "active": null,
+    "zoom": null,
+    "pulling": false,
+    "pull_progress": 0,
+    "scroll_y": 505,
+    "focus": "body",
+    "focus_visible": false,
+    "tooltip": null,
+    "busy": false,
+    "item_rect": null
+   },
+   "port": {
+    "present": false,
+    "open": false,
+    "active": null,
+    "zoom": null,
+    "pulling": false,
+    "pull_progress": 0,
+    "pull_y": 0,
+    "scroll_y": 505,
+    "focus": "body",
+    "focus_visible": false,
+    "hovered": "page/below",
+    "busy": false,
+    "item_rect": null
+   },
+   "retries": []
   }
  },
  "open-412x839-dark": {
@@ -1199,14 +1957,56 @@
    ]
   },
   "media": {
-   "ssim": 0.8867646712981961,
-   "mad": 3.9957177952264886,
+   "ssim": 0.8871984516903919,
+   "mad": 3.9836688212167326,
    "rect": [
     0,
     107.828125,
     412,
     549.328125
    ]
+  },
+  "_state": {
+   "live": {
+    "present": true,
+    "open": true,
+    "active": 0,
+    "zoom": 1,
+    "pulling": false,
+    "pull_progress": 0,
+    "scroll_y": 0,
+    "focus": "content",
+    "focus_visible": false,
+    "tooltip": null,
+    "busy": false,
+    "item_rect": [
+     0,
+     107.8281,
+     412,
+     549.3281
+    ]
+   },
+   "port": {
+    "present": true,
+    "open": true,
+    "active": 0,
+    "zoom": 1,
+    "pulling": false,
+    "pull_progress": 0,
+    "pull_y": 0,
+    "scroll_y": 0,
+    "focus": "content",
+    "focus_visible": false,
+    "hovered": "ramka/content",
+    "busy": false,
+    "item_rect": [
+     0,
+     107.8333,
+     412,
+     549.3333
+    ]
+   },
+   "retries": []
   }
  },
  "zoomed-412x839-dark": {
@@ -1231,8 +2031,8 @@
    ]
   },
   "caption": {
-   "ssim": 0.8725078497251504,
-   "mad": 7.749495836586017,
+   "ssim": 0.8724889810128647,
+   "mad": 7.7501626333593805,
    "rect": [
     114.5625,
     706.75,
@@ -1241,8 +2041,8 @@
    ]
   },
   "strip": {
-   "ssim": 0.827341845404773,
-   "mad": 7.182313930097963,
+   "ssim": 0.8273431895200876,
+   "mad": 7.182264164780724,
    "rect": [
     12,
     741,
@@ -1251,14 +2051,56 @@
    ]
   },
   "media": {
-   "ssim": 0.8527714621687567,
-   "mad": 5.473496244952153,
+   "ssim": 0.8527712771988598,
+   "mad": 5.473493834161061,
    "rect": [
     -206,
     -164.34375,
     824,
     1098.65625
    ]
+  },
+  "_state": {
+   "live": {
+    "present": true,
+    "open": true,
+    "active": 0,
+    "zoom": 2,
+    "pulling": false,
+    "pull_progress": 0,
+    "scroll_y": 0,
+    "focus": "content",
+    "focus_visible": false,
+    "tooltip": null,
+    "busy": false,
+    "item_rect": [
+     -206,
+     -164.3437,
+     824,
+     1098.6563
+    ]
+   },
+   "port": {
+    "present": true,
+    "open": true,
+    "active": 0,
+    "zoom": 2,
+    "pulling": false,
+    "pull_progress": 0,
+    "pull_y": 0,
+    "scroll_y": 0,
+    "focus": "content",
+    "focus_visible": false,
+    "hovered": "ramka/content",
+    "busy": false,
+    "item_rect": [
+     -206,
+     -164.3333,
+     824,
+     1098.6666
+    ]
+   },
+   "retries": []
   }
  },
  "pull-412x839-dark": {
@@ -1303,14 +2145,56 @@
    ]
   },
   "media": {
-   "ssim": 0.8668968082219061,
-   "mad": 4.4943463852348255,
+   "ssim": 0.866384805292481,
+   "mad": 4.512745997756535,
    "rect": [
     30.899993896484375,
     235.21658325195312,
     350.20001220703125,
     466.9289245605469
    ]
+  },
+  "_state": {
+   "live": {
+    "present": true,
+    "open": true,
+    "active": 0,
+    "zoom": 1,
+    "pulling": true,
+    "pull_progress": 1,
+    "scroll_y": 0,
+    "focus": "content",
+    "focus_visible": false,
+    "tooltip": null,
+    "busy": false,
+    "item_rect": [
+     30.9,
+     235.2166,
+     350.2,
+     466.9289
+    ]
+   },
+   "port": {
+    "present": true,
+    "open": true,
+    "active": 0,
+    "zoom": 1,
+    "pulling": true,
+    "pull_progress": 1,
+    "pull_y": 86.1877,
+    "scroll_y": 0,
+    "focus": "content",
+    "focus_visible": false,
+    "hovered": null,
+    "busy": false,
+    "item_rect": [
+     30.9,
+     235.221,
+     350.2,
+     466.9333
+    ]
+   },
+   "retries": []
   }
  },
  "tooltip-412x839-dark": {
@@ -1355,8 +2239,8 @@
    ]
   },
   "media": {
-   "ssim": 0.8871984516903919,
-   "mad": 3.9836688212167326,
+   "ssim": 0.8871986460399417,
+   "mad": 3.9836691896418186,
    "rect": [
     0,
     107.828125,
@@ -1373,6 +2257,48 @@
     72.203125,
     44
    ]
+  },
+  "_state": {
+   "live": {
+    "present": true,
+    "open": true,
+    "active": 0,
+    "zoom": 1,
+    "pulling": false,
+    "pull_progress": 0,
+    "scroll_y": 0,
+    "focus": "content",
+    "focus_visible": false,
+    "tooltip": "Close",
+    "busy": false,
+    "item_rect": [
+     0,
+     107.8281,
+     412,
+     549.3281
+    ]
+   },
+   "port": {
+    "present": true,
+    "open": true,
+    "active": 0,
+    "zoom": 1,
+    "pulling": false,
+    "pull_progress": 0,
+    "pull_y": 0,
+    "scroll_y": 0,
+    "focus": "content",
+    "focus_visible": false,
+    "hovered": "demo/close-glyph",
+    "busy": false,
+    "item_rect": [
+     0,
+     107.8333,
+     412,
+     549.3333
+    ]
+   },
+   "retries": []
   }
  },
  "focus-412x839-dark": {
@@ -1407,8 +2333,8 @@
    ]
   },
   "strip": {
-   "ssim": 0.9818857493636263,
-   "mad": 1.6457442796077388,
+   "ssim": 0.9818858333308487,
+   "mad": 1.6457521372894086,
    "rect": [
     12,
     741,
@@ -1417,14 +2343,56 @@
    ]
   },
   "media": {
-   "ssim": 0.8871991031893817,
-   "mad": 3.983677663418796,
+   "ssim": 0.8871984516903919,
+   "mad": 3.9836688212167326,
    "rect": [
     0,
     107.828125,
     412,
     549.328125
    ]
+  },
+  "_state": {
+   "live": {
+    "present": true,
+    "open": true,
+    "active": 0,
+    "zoom": 1,
+    "pulling": false,
+    "pull_progress": 0,
+    "scroll_y": 0,
+    "focus": "close",
+    "focus_visible": true,
+    "tooltip": "Close",
+    "busy": false,
+    "item_rect": [
+     0,
+     107.8281,
+     412,
+     549.3281
+    ]
+   },
+   "port": {
+    "present": true,
+    "open": true,
+    "active": 0,
+    "zoom": 1,
+    "pulling": false,
+    "pull_progress": 0,
+    "pull_y": 0,
+    "scroll_y": 0,
+    "focus": "close",
+    "focus_visible": true,
+    "hovered": "ramka/content",
+    "busy": false,
+    "item_rect": [
+     0,
+     107.8333,
+     412,
+     549.3333
+    ]
+   },
+   "retries": []
   }
  }
 }

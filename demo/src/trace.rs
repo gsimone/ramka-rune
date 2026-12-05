@@ -88,7 +88,7 @@ pub fn on_poll(s: &DemoApp, _now_s: f64, tx: &mut Tx) {
             let rec = trace_record(s, s.lb.now_ms(), tx);
             b.lines.push(rec);
         }
-        b.probe = probe_json(s);
+        b.probe = probe_json(s, tx);
         b.on
     });
     // Web: keep polling every frame while tracing (no visual change claimed), so the trace also sees changes
@@ -425,14 +425,30 @@ pub fn trace_record(s: &DemoApp, now_ms: f64, tx: &Tx) -> String {
     o.done()
 }
 
-/// Hit geometry for the web runner: viewport, page scroll, trigger rects (viewport coords), control rects.
-pub fn probe_json(s: &DemoApp) -> String {
+/// Hit geometry for the web runner: viewport, page scroll, trigger rects (viewport coords), control rects; and the
+/// state the pixel gates assert before a capture (zoom, pull, focus, hovered key).
+pub fn probe_json(s: &DemoApp, tx: &Tx) -> String {
     let mut o = Obj::new();
     let v = s.lb.view();
     o.bool("mounted", v.mounted);
     o.bool("open", v.open);
     o.num("active_index", v.active_index as f64);
     o.bool("animating", v.morph.flight.is_some());
+    let item = v.items.iter().find(|it| it.index == v.active_index);
+    o.num(
+        "zoom",
+        item.and_then(|it| it.zoom.map(|z| z.visual.zoom))
+            .unwrap_or(1.0),
+    );
+    match item.and_then(|it| it.pull) {
+        Some(p) => o.arr("pull", &[p.x, p.y, p.scale]),
+        None => o.raw("pull", "null"),
+    }
+    o.bool("pulling", v.content.pulling);
+    o.opt("pull_progress", v.content.pull_progress);
+    o.str("focus", Some(&focus_name(tx.focused())));
+    o.bool("focus_visible", tx.focus_visible());
+    o.str("hovered", tx.hovered());
     o.bool("reduced_motion", s.lb.published_pass().env.reduced_motion);
     o.bool("low_end", ramka::env::is_low_end_device());
     if let Some(m) = s.lb.measurements() {
