@@ -1551,9 +1551,15 @@ impl Core {
         let captions_registered = registry.items().iter().any(|spec| spec.caption.is_some());
         // GES-750: a mounted Zoom whose engine is not ready yet publishes its resting state (`zoom = minZoom`,
         // `maxZoom = prop ?? 4`, L/lightbox-zoom.tsx:274-281), so Zoom in is enabled from the first frame.
+        // A slide that becomes visible in this commit renders its Zoom in the same React commit; the port's part
+        // registers in the build after it, so a visible active item of a gallery whose slides carry Zoom parts
+        // counts as mounted.
         let zoom_state = self.active_engine().map(|e| e.state()).or_else(|| {
             let active = self.active();
-            self.zoom_parts.contains_key(&active).then(|| {
+            let visible = items.iter().any(|it| it.index == active && it.visible);
+            let mounted =
+                self.zoom_parts.contains_key(&active) || (visible && !self.zoom_parts.is_empty());
+            mounted.then(|| {
                 let p = self.zoom_props_of(active);
                 let max_zoom = p.max_zoom.unwrap_or(4.0);
                 crate::view::ZoomState {
