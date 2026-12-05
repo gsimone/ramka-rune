@@ -119,6 +119,9 @@ struct WheelGesture {
     end_origin: Option<Ms>,
 }
 
+/// Vsync frames of carousel motion history kept for late-delivered wheels.
+const MOVING_HIST_FRAMES: usize = 4;
+
 /// A wheel event waiting for Chromium's main-thread round trip (LIVE-MEASUREMENTS §1.7).
 #[derive(Clone, Copy, Debug)]
 struct QueuedWheel {
@@ -209,6 +212,9 @@ pub struct Scroller {
     /// Wheel dispatch latency in frames (0 unless [`Scroller::set_wheel_latency`] enables the profile's).
     wheel_latency: u32,
     queued: Vec<QueuedWheel>,
+    /// Whether the carousel scrolled in each of the last vsync frames (newest last): a wheel delivered after its
+    /// dispatch frame takes that frame's state, not the one of the frame it arrived in.
+    moving_hist: Vec<bool>,
 }
 
 impl Scroller {
@@ -231,6 +237,7 @@ impl Scroller {
             applying_at: None,
             wheel_latency: 0,
             queued: Vec::new(),
+            moving_hist: Vec::new(),
         }
     }
     /// Emulate the profile's wheel → scroll latency ([`ProfileParams::wheel_latency_frames`]).
@@ -594,16 +601,32 @@ impl Scroller {
         // a snap running) shows one frame later: ramka.dev's main thread handles that frame's `scroll` work
         // before it acks the wheel (GES-156-wheel-3notches: 2nd/3rd notch; trackpad streams from the 3rd
         // event, LIVE-MEASUREMENTS §1.7).
-        if vsync && !self.queued.is_empty() {
+        if vsync {
             let moving = self.p != self.emitted || self.anim.is_some();
-            let latency = self.wheel_latency + u32::from(moving);
+            if self.moving_hist.len() == MOVING_HIST_FRAMES {
+                self.moving_hist.remove(0);
+            }
+            self.moving_hist.push(moving);
+        }
+        if vsync && !self.queued.is_empty() {
             let interval = self.frame_interval;
             for q in self.queued.iter_mut() {
                 match q.frames_left {
                     Some(n) => q.frames_left = Some(n.saturating_sub(1)),
                     None if q.t <= now => {
-                        // A host that delivers the wheel after its dispatch frame catches up.
+                        // A host that delivers the wheel after its dispatch frame catches up: the latency and the
+                        // carousel's state are its dispatch frame's (the web host hands a wheel handled after the
+                        // frame's rAF over a frame later than the headless one).
                         let late = ((now - q.t) / interval).floor().max(0.0) as u32;
+                        let moving = self
+                            .moving_hist
+                            .len()
+                            .checked_sub(1 + late as usize)
+                            .map_or_else(
+                                || self.moving_hist.first().copied().unwrap_or(false),
+                                |i| self.moving_hist[i],
+                            );
+                        let latency = self.wheel_latency + u32::from(moving);
                         // Applied at the start of the frame after the count reaches 0 (D + latency).
                         q.frames_left = Some(latency.saturating_sub(1 + late));
                     }
