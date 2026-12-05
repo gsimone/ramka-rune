@@ -118,7 +118,11 @@ pub struct LightboxState {
 impl LightboxState {
     /// A closed lightbox with `cfg`. Cheap; does not touch Rune.
     pub fn new(cfg: LightboxConfig) -> Self {
-        let core = LightboxCore::new(cfg.clone());
+        let mut core = LightboxCore::new(cfg.clone());
+        // ramka.dev's open: React's render and the capture paint hold its main thread after the capture frame;
+        // its modal first animated frame is 3 frames after the capture for a click, 2 for a tap (DEVIATIONS
+        // "L-COMPARE latency (open morph)").
+        core.set_open_start_frames(3, 2);
         let mut s = LightboxState {
             cfg,
             core: Some(core),
@@ -510,6 +514,21 @@ impl LightboxState {
 
     /// Apply a part's semantic activation at the handler's clock and run its effects, or queue it when there is
     /// no core (part tests). Web: applied after the core frame that reaches its event time (web input timing).
+    /// Frames from an open's capture frame to its first animated frame (mouse / keyboard, touch); the default
+    /// (3, 2) emulates ramka.dev's main-thread stall, (1, 1) is the reference's own timing.
+    pub fn set_open_start_frames(&mut self, mouse: u64, touch: u64) {
+        if let Some(core) = self.core.as_mut() {
+            core.set_open_start_frames(mouse, touch);
+        }
+    }
+
+    /// The trigger activation about to be dispatched came from a touch tap (open morph timing).
+    pub fn note_activation_touch(&mut self, touch: bool) {
+        if let Some(core) = self.core.as_mut() {
+            core.set_activation_touch(touch);
+        }
+    }
+
     pub fn dispatch(&mut self, action: Action, tx: &mut Tx) {
         #[cfg(target_arch = "wasm32")]
         if self.core.is_some() && self.web_dispatch(action.clone(), tx) {

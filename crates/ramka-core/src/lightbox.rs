@@ -356,6 +356,15 @@ impl LightboxCore {
             stop_propagation: prop.stop,
         }
     }
+    /// Emulate ramka.dev's open latency: frames from the capture frame to the first animated frame for a mouse /
+    /// keyboard and a touch activation (`Root::set_open_start_frames`).
+    pub fn set_open_start_frames(&mut self, mouse: u64, touch: u64) {
+        self.core.root.set_open_start_frames(mouse, touch);
+    }
+    /// The pointer of the next trigger activation was a touch (the open morph's start, `Root`).
+    pub fn set_activation_touch(&mut self, touch: bool) {
+        self.core.root.set_activation_touch(touch);
+    }
     pub fn action(&mut self, a: Action, now: Ms) {
         let core = &mut self.core;
         core.advance(now);

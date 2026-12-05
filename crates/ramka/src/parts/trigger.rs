@@ -133,6 +133,7 @@ fn activate<S: 'static>(
 ) {
     // ICR B-TRIGGER-1: applied at the handler's clock (queued when there is no core).
     let f: &dyn for<'a> Fn(&'a mut S) -> &'a mut crate::state::LightboxState = &**lens;
+    f(s).note_activation_touch(how == Activation::Pointer && tx.touch_tap());
     f(s).dispatch(Action::ActivateTrigger { trigger, how }, tx);
 }
 

@@ -393,6 +393,13 @@ impl Skin {
             return false;
         }
 
+        // An open's prepared overlay is not rendered until its commit reveals it (`open` flips there; a morph
+        // open's View Transition update callback): its `@starting-style` fades start then (MOR-open-click-0 on ramka.dev: chrome and
+        // strip start with the reveal, not at the overlay's mount three frames earlier).
+        if !self.mounted && !view.open {
+            self.sample = self.sample_values();
+            return false;
+        }
         let inserting = !self.mounted;
         self.mounted = true;
         if inserting {

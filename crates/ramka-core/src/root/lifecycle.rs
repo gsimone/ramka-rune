@@ -227,6 +227,10 @@ struct Vt {
     /// The update callback's result (plan endpoints and sources): it runs after the capture frame was
     /// rendered, before any later task (the next task or frame boundary, whichever comes first).
     update: Option<UpdateResult>,
+    /// Frames from the capture frame to the first animated frame (p = 0): 1 for a close; for an open, ramka.dev's
+    /// modal count — React's render and the capture paint keep its main thread busy and no frame is produced
+    /// in between (8 idle click runs: 3 frames in 6, 4 in 2; 3 tap runs: 2 frames in 2, 3 in 1).
+    start_frames: u64,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -276,6 +280,11 @@ struct AnimationWait {
 #[derive(Clone, Debug)]
 pub struct Root {
     cfg: RootConfig,
+    /// The pointer of the activation that opens next was a touch (open morph start, `Vt::start_frames`).
+    activation_touch: bool,
+    /// `Vt::start_frames` of an open activated by a mouse / keyboard and by a touch: 1 (the reference's own
+    /// timing) unless the host emulates ramka.dev's main-thread stall ([`Root::set_open_start_frames`]).
+    open_start_frames: [u64; 2],
     registry: Registry,
     /// The morph input guard (one per LightboxCore; OPN-040/041).
     guard: InputGuard,
@@ -412,6 +421,17 @@ fn morph_target_hide_spec() -> TransitionSpec {
 
 impl Root {
     // L/lightbox-root.tsx:342-460 (initial state), :648-652 (mounted/preparing), :818, :1386-1391 (EXT-002)
+    /// The next open's activation came from a touch (true) or a mouse / the keyboard (false).
+    pub fn set_activation_touch(&mut self, touch: bool) {
+        self.activation_touch = touch;
+    }
+
+    /// Frames from an open's capture frame to its first animated frame, for a mouse / keyboard activation and a
+    /// touch one (both ≥ 1).
+    pub fn set_open_start_frames(&mut self, mouse: u64, touch: u64) {
+        self.open_start_frames = [mouse.max(1), touch.max(1)];
+    }
+
     pub fn new(cfg: RootConfig) -> Self {
         let mut registry = Registry::new();
         registry.set_item_ids(cfg.item_ids.clone());
@@ -480,6 +500,8 @@ impl Root {
             in_frame: false,
             outs: Vec::new(),
             cfg,
+            activation_touch: false,
+            open_start_frames: [1, 1],
         };
         let active = root.active_index();
         // `navMeta` initial `{ index: activeIndex, direction: 'forward' }` (R:451-454).
@@ -653,7 +675,11 @@ impl Root {
             .map(|vt| vt.captured)
         {
             Some(None) => self.capture_pending_vt(f),
-            Some(Some(c)) if c.frame < fc.frame => self.start_pending_vt(f),
+            Some(Some(c))
+                if c.frame + self.vt.as_ref().map_or(1, |vt| vt.start_frames) <= fc.frame =>
+            {
+                self.start_pending_vt(f)
+            }
             _ => {}
         }
         // (the update callback of a transition captured in an earlier frame ran in `on_timers` above)
@@ -1736,6 +1762,7 @@ impl Root {
             run: None,
             captured: None,
             update: None,
+            start_frames: self.open_start_frames[usize::from(self.activation_touch)],
         };
         self.start_view_transition(vt, f);
     }
@@ -1790,6 +1817,7 @@ impl Root {
             run: None,
             captured: None,
             update: None,
+            start_frames: 1,
         };
         self.start_view_transition(vt, f);
     }
@@ -1813,12 +1841,15 @@ impl Root {
     /// Run the update callback of a transition whose capture frame has been rendered (Chrome invokes it
     /// after the capture frame, before later tasks; the new state is captured at the next frame).
     fn flush_vt_update(&mut self, f: &RootFacts) {
+        // Delayed opens (`start_frames` > 1): ramka.dev's main thread produces no frame until React's render and
+        // the capture are done, so the callback's effects start with the first animated frame.
         let due = self.vt.as_ref().is_some_and(|vt| {
+            let lag = vt.start_frames.saturating_sub(1);
             vt.run.is_none()
                 && vt.update.is_none()
-                && vt
-                    .captured
-                    .is_some_and(|c| c.frame < self.clock.frame || !self.in_frame)
+                && vt.captured.is_some_and(|c| {
+                    c.frame + lag < self.clock.frame || (lag == 0 && !self.in_frame)
+                })
         });
         if !due {
             return;
