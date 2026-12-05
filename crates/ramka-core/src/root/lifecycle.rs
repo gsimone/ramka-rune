@@ -329,6 +329,8 @@ pub struct Root {
     /// current task, see [`Root::flush_microtasks`].
     microtasks: Vec<(u64, AnimWait)>,
     focus_rafs: Vec<(FrameRequest, Option<TriggerId>)>,
+    /// The frame whose rAF callbacks returned focus (a sampler rAF registered earlier reads the old focus).
+    raf_focus_frame: Option<u64>,
     reveal_wait: Option<(RevealWait, Option<bool>)>,
     open_prep: Option<OpenPrep>,
     vt: Option<Vt>,
@@ -486,6 +488,7 @@ impl Root {
             anim_waits: Vec::new(),
             microtasks: Vec::new(),
             focus_rafs: Vec::new(),
+            raf_focus_frame: None,
             reveal_wait: None,
             open_prep: None,
             vt: None,
@@ -724,6 +727,12 @@ impl Root {
         self.flush_microtasks(f);
         self.in_frame = false;
         self.after_update(f);
+    }
+
+    /// Focus was returned by a `requestAnimationFrame` callback of the current frame: the page's own rAF
+    /// callbacks registered before it (ramka.dev's sampler) still saw the previous focus.
+    pub fn focus_returned_in_raf(&self) -> bool {
+        self.raf_focus_frame == Some(self.clock.frame)
     }
 
     pub fn view(&self) -> RootView {
@@ -1491,6 +1500,7 @@ impl Root {
         let rafs = std::mem::take(&mut self.focus_rafs);
         for (mut req, target) in rafs {
             if req.take(fc) {
+                self.raf_focus_frame = Some(fc.frame);
                 self.focus_return_target(target);
             } else {
                 self.focus_rafs.push((req, target));

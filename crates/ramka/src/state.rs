@@ -302,6 +302,13 @@ impl LightboxState {
         }
     }
 
+    /// Focus was returned by a rAF callback of the current frame (`LightboxCore::focus_returned_in_raf`).
+    pub fn focus_returned_in_raf(&self) -> bool {
+        self.core
+            .as_ref()
+            .is_some_and(|c| c.focus_returned_in_raf())
+    }
+
     /// The last published view state.
     pub fn view(&self) -> &ViewState {
         if let Some(ghost) = &self.ghost {

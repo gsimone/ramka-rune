@@ -26,8 +26,8 @@ use rune::{Env, Key, KeyEvent, MagnifyEvent, Mods, Runtime, TouchPhase, WheelEve
 use serde_json::Value;
 
 const DT: f64 = 1.0 / 60.0;
-/// How far past a frame's vsync time its callbacks still see new input (ms).
-const FRAME_CALLBACK_SLACK_MS: f64 = -1.0;
+/// How far past a frame's vsync time its callbacks still see a key (ms; shared with the web lane).
+const FRAME_CALLBACK_SLACK_MS: f64 = ramka::input::KEY_FRAME_SLACK_MS;
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -401,7 +401,13 @@ pub fn replay(rec: &Value) -> Vec<String> {
         }
         // The frame Rune presents carries the focus its handlers moved this frame; the poll that wrote the
         // record still read the previous one (a Tab landed one frame late in the trace, not on screen).
-        let presented = trace::focus_name(lane.rt.presented_focus_key());
+        // A focus returned by a rAF callback of this frame (the overlay is gone, so the old focus is `body`)
+        // runs after ramka.dev's sampler, registered a frame earlier, which reads it a frame later.
+        let presented = if lane.rt.state.lb.focus_returned_in_raf() {
+            "body".to_string()
+        } else {
+            trace::focus_name(lane.rt.presented_focus_key())
+        };
         for l in trace::drain() {
             out.push(stamp_focus(&stamp(&l, t0), &presented));
         }
@@ -434,7 +440,10 @@ fn live_frame_phase(rec: &Value) -> f64 {
 /// Add `t` (ms since the first input) from the record's `now`.
 fn stamp_focus(line: &str, presented: &str) -> String {
     let mut v: Value = serde_json::from_str(line).expect("trace json");
-    if v["focus"].as_str().is_some_and(|f| f != "body") {
+    if v["focus"]
+        .as_str()
+        .is_some_and(|f| f != "body" || presented == "body")
+    {
         v["focus"] = Value::from(presented);
     }
     v.to_string()

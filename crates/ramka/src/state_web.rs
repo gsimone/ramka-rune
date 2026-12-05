@@ -1,7 +1,7 @@
 //! Web input timing (wasm only, I-RAWINPUT). The core runs on the **frame time** (`document.timeline`, the rAF
 //! timestamp) instead of Rune's poll time, and pointer, wheel and semantic inputs reach it in the same order
 //! relative to its frames as in the headless lane: an input of time `t` is applied before the first core frame
-//! whose time is ≥ `t` (keyboard activations: ≥ `t − 3 ms`), at that frame's time (Chrome handles input before
+//! whose time is ≥ `t` (keys: ≥ `t + 1 ms`, `input::KEY_FRAME_SLACK_MS`), at that frame's time (Chrome handles input before
 //! the frame's rAF and rendering). Every coalesced DOM pointer
 //! sample is fed with its own position and timestamp (Chrome's compositor sees each device move; Rune merges
 //! them per frame).
@@ -21,9 +21,9 @@ fn at_rune(d: &Drag) -> Point {
     Point::new(f64::from(x), f64::from(y))
 }
 
-/// How far past a frame's time a keyboard activation still counts as that frame's input (the headless lane's
-/// `FRAME_CALLBACK_SLACK_MS`).
-const KEY_SLACK_MS: f64 = 0.0;
+/// How far past a frame's time a keyboard activation still counts as that frame's input (shared with the
+/// headless lane).
+const KEY_SLACK_MS: f64 = crate::input::KEY_FRAME_SLACK_MS;
 
 pub(super) enum Deferred {
     Pointer {
@@ -167,16 +167,16 @@ impl LightboxState {
     }
 
     /// A key input on the web: queued like the other inputs (applied after the core frame its time reaches,
-    /// with the 3 ms key slack), so a key that lands before the frame's rAF ran shows one frame later, as in the
+    /// with the key slack), so a key that lands before the frame's rAF ran shows one frame later, as in the
     /// headless lane. Rune needs the `preventDefault` answer now: a dry run on a copy of the core gives it.
     pub(super) fn web_key(&mut self, input: Input, tx: &mut Tx) -> Option<ramka_core::Consumed> {
         self.web.raw.as_ref()?;
         let now = self.web_handler_now(tx);
-        let (t, slack) = self.web_event_time(tx);
+        let (t, _) = self.web_event_time(tx);
         let consumed = self.core.clone()?.input(input, now);
         self.web.pending.push(Pending {
             t,
-            slack: slack.max(KEY_SLACK_MS),
+            slack: KEY_SLACK_MS,
             item: Deferred::Input(input),
         });
         self.web_deliver(tx);

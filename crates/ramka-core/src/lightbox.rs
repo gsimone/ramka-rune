@@ -511,6 +511,11 @@ impl LightboxCore {
         }
         out
     }
+    /// See [`Root::focus_returned_in_raf`].
+    pub fn focus_returned_in_raf(&self) -> bool {
+        self.core.root.focus_returned_in_raf()
+    }
+
     pub fn view(&self) -> &ViewState {
         &self.core.view
     }

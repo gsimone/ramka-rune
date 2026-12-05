@@ -67,6 +67,11 @@ pub fn pointer_kind(tx: &rune::Tx) -> PointerKind {
     }
 }
 
+/// How far past a frame's vsync time a key still reaches that frame's input (ms; negative = it must arrive that
+/// much before it). ramka.dev: a key 0.5 ms after a vsync shows a frame later (UI-006-arrow-right), so does one
+/// 0.7 ms before a vsync (GES-V8-plus-keys). Both lanes (headless replay, web `state_web`) use this value.
+pub const KEY_FRAME_SLACK_MS: f64 = -1.0;
+
 /// Web input timing: the latest input time (minus its slack) a queued input may be applied at now, or `None` to
 /// keep every queued input for the next frame. Chrome handles an input that reached the main thread before a
 /// frame's BeginMainFrame before that frame's rAF and rendering: a poll inside a frame whose core frame has not
