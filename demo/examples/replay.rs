@@ -265,7 +265,13 @@ pub fn replay(rec: &Value) -> Vec<String> {
             i < steps.len() && {
                 let t = steps[i]["t"].as_f64().unwrap_or(0.0);
                 if after_frame(&steps[i]) {
-                    t <= t_now + 1e-6
+                    // A wheel just past the frame's vsync is still dispatched with it.
+                    let slack = if steps[i].get("wheel").is_some() {
+                        ramka::core::input::WHEEL_DISPATCH_SLACK_MS
+                    } else {
+                        0.0
+                    };
+                    t <= t_now + slack + 1e-6
                 } else {
                     held && t <= t_next + slack(&steps[i])
                 }

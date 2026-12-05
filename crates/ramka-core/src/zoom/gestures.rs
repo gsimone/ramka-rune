@@ -726,6 +726,19 @@ impl ZoomGestures {
 
     /// `handleWheel` (L/use-zoom-gestures.ts:806-894). GES-631.
     pub fn wheel(&mut self, ev: &WheelInput, s: &mut ZoomSession, c: &GestureCtx) -> Propagation {
+        self.wheel_at(ev, s, c, ev.t)
+    }
+
+    /// [`Self::wheel`] whose handler runs at `dispatch` (≥ `ev.t`): the 120 ms pinch-end `setTimeout` starts
+    /// when the handler runs, not at the event's timestamp (ramka's wheel listener is non-passive, so Chrome
+    /// dispatches it rAF-aligned on the main thread).
+    pub fn wheel_at(
+        &mut self,
+        ev: &WheelInput,
+        s: &mut ZoomSession,
+        c: &GestureCtx,
+        dispatch: Ms,
+    ) -> Propagation {
         self.now = ev.t;
         self.fire_timers(ev.t, s, c);
         let mut p = Propagation::default();
@@ -776,7 +789,7 @@ impl ZoomGestures {
                 };
                 s.change_zoom(next, true, Some(focal), true, &c.deps);
                 self.clear_wheel_pinch_timer();
-                self.wheel_pinch_timer.start(ev.t, WHEEL_PINCH_END_MS);
+                self.wheel_pinch_timer.start(dispatch, WHEEL_PINCH_END_MS);
             } else {
                 self.drop_wheel_pinch_session();
                 s.change_zoom(

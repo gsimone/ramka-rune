@@ -687,6 +687,11 @@ impl LightboxState {
         if self.core.is_none() {
             return false;
         }
+        // Web: a Ctrl+wheel magnify is Rune's copy of a DOM wheel the raw wheel path feeds the core as is.
+        #[cfg(target_arch = "wasm32")]
+        if e.wheel && self.web.raw.is_some() && self.view().mounted {
+            return true;
+        }
         let t = self.clock.map(tx.input_time(), self.handler_now(tx));
         let origin = self.content_origin();
         let mut adapter = std::mem::take(&mut self.adapter);

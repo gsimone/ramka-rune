@@ -1871,7 +1871,8 @@ impl ArbiterHost for Core {
         self.zoom_call(|g, s, c| g.pointer_up(ev, s, c));
     }
     fn zoom_wheel(&mut self, ev: &WheelInput) -> Propagation {
-        self.zoom_call(|g, s, c| g.wheel(ev, s, c))
+        let dispatch = crate::js::js_max(self.now, ev.t);
+        self.zoom_call(|g, s, c| g.wheel_at(ev, s, c, dispatch))
     }
     fn zoom_magnify(&mut self, ev: &MagnifyInput) -> Propagation {
         self.zoom_call(|g, s, c| g.magnify(ev, s, c))

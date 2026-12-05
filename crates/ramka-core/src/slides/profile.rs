@@ -228,7 +228,7 @@ pub fn profile(p: ScrollProfile) -> ProfileParams {
             // ~2 ms between sessions (trackpad-long: 31–31.7 ms before the handling frame in the reference and
             // its 3 probes; trackpad-stream: 33.0–33.7 ms), which decides which two wheels share a dispatch
             // and merge into one scroll update.
-            wheel_dispatch_slack_ms: 0.5,
+            wheel_dispatch_slack_ms: crate::input::WHEEL_DISPATCH_SLACK_MS,
         },
     }
 }

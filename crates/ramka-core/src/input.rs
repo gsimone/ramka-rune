@@ -262,3 +262,10 @@ pub struct Consumed {
     pub prevent_default: bool,
     pub stop_propagation: bool,
 }
+
+/// Chromium: how far past a vsync (ms) a wheel's timestamp may lie and still be dispatched in that vsync's main
+/// frame (ramka's non-passive wheel listener makes every wheel a rAF-aligned main-thread event). Single wheels
+/// bound it to (0.1, 1.9) ms (GES-156-wheel-notch-600 / notch-100); GES-V8-ctrl-wheel-pinch's merged pair
+/// (0.4 ms past a vsync, dispatched with the wheel before it) to ≥ 0.4. Two wheels sharing a dispatch frame
+/// merge into one update.
+pub const WHEEL_DISPATCH_SLACK_MS: f64 = 0.5;

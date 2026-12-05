@@ -52,7 +52,7 @@ impl Pending {
     fn after_frame(&self) -> bool {
         match &self.item {
             Deferred::Pointer { kind, .. } => *kind == PointerKind::Touch,
-            Deferred::Wheel(w) => w.dy.abs() > w.dx.abs(),
+            Deferred::Wheel(w) => w.ctrl || w.dy.abs() > w.dx.abs(),
             _ => false,
         }
     }
@@ -296,7 +296,8 @@ impl LightboxState {
     }
 
     /// The raw wheel path: DOM wheels over Content, queued at their dispatch time (Rune's web host delivers them
-    /// one or two frames later; `wheel` then skips them). Ctrl (pinch) and Shift wheels keep Rune's path.
+    /// one or two frames later; `wheel` then skips them). Ctrl wheels (Ctrl+wheel and Chrome's trackpad pinch)
+    /// reach the core as the DOM wheel ramka sees (`magnify` skips Rune's copy); Shift wheels keep Rune's path.
     pub(super) fn web_take_wheels(&mut self) {
         let Some(raw) = self.web.raw.clone() else {
             return;
@@ -306,10 +307,13 @@ impl LightboxState {
             return;
         }
         let content = self.sent_measurements.as_ref().and_then(|m| m.content);
-        for w in wheels {
-            if w.ctrl || w.shift {
+        let scale = self.css_scale();
+        for mut w in wheels {
+            if w.shift && !w.ctrl {
                 continue;
             }
+            w.x *= scale;
+            w.y *= scale;
             let inside = content.is_some_and(|r| {
                 w.x >= r.left && w.x <= r.left + r.width && w.y >= r.top && w.y <= r.top + r.height
             });
@@ -349,7 +353,13 @@ impl LightboxState {
                 .iter()
                 .take_while(|p| {
                     if p.after_frame() {
-                        prev.is_some_and(|f| p.t <= f)
+                        // A wheel just past the frame's vsync is still dispatched with it.
+                        let slack = if matches!(p.item, Deferred::Wheel(_)) {
+                            ramka_core::input::WHEEL_DISPATCH_SLACK_MS
+                        } else {
+                            0.0
+                        };
+                        prev.is_some_and(|f| p.t - slack <= f)
                     } else {
                         p.t - p.slack <= bound
                     }
@@ -407,7 +417,7 @@ impl LightboxState {
                     delta_x: w.dx,
                     delta_y: w.dy,
                     delta_mode: 0,
-                    ctrl: false,
+                    ctrl: w.ctrl,
                     meta: w.meta,
                     phase: ramka_core::ScrollPhase::Unknown,
                     precise: w.precise,
