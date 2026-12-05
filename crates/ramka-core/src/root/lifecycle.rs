@@ -345,6 +345,7 @@ pub struct Root {
     /// boundary from now (GES-120 index timing). A task's style change is first rendered (and its
     /// composited opacity transition started) at the next frame; a scroll-derived index commit, which ramka
     /// makes in a React render after the `process()` frame with nothing forcing style, one frame later.
+    /// The transition holds its start value until it starts.
     trigger_hide_start: BTreeMap<TriggerId, u8>,
     /// Set while [`Root::commit_scroll_index`] runs.
     unforced_commit: bool,
@@ -2181,6 +2182,8 @@ impl Root {
                     entry.1.set_target(0.0, Some(&spec), now);
                     if !self.in_frame && entry.1.is_running(now) {
                         let frames = if self.unforced_commit { 2 } else { 1 };
+                        // Not started yet: the tile keeps its opacity until the frame that starts it.
+                        entry.1.restart_at(f64::INFINITY, &spec);
                         self.trigger_hide_start.insert(id, frames);
                     }
                 }

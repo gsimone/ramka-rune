@@ -617,7 +617,10 @@ impl Scroller {
                         // A host that delivers the wheel after its dispatch frame catches up: the latency and the
                         // carousel's state are its dispatch frame's (the web host hands a wheel handled after the
                         // frame's rAF over a frame later than the headless one).
-                        let late = ((now - q.t) / interval).floor().max(0.0) as u32;
+                        // A wheel up to `wheel_dispatch_slack_ms` past a vsync still reaches that frame's dispatch.
+                        let late = ((now - q.t + self.params.wheel_dispatch_slack_ms) / interval)
+                            .floor()
+                            .max(0.0) as u32;
                         let moving = self
                             .moving_hist
                             .len()

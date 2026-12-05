@@ -131,6 +131,10 @@ pub struct ProfileParams {
     /// ramka's non-passive wheel listener makes the wheel a blocking, rAF-aligned main-thread event before the
     /// compositor scrolls). 0 = applied at once.
     pub wheel_latency_frames: u32,
+    /// How far past a vsync (ms) a wheel's timestamp may lie and still count that vsync as its dispatch frame
+    /// (Chromium: ramka.dev's main thread dispatches the rAF-aligned wheels that reached it ~31–34 ms before
+    /// the frame that handles them, so the cut-off sits a little after the vsync two frames earlier).
+    pub wheel_dispatch_slack_ms: f64,
 }
 
 /// Parameters for a profile (GES-151…154 values).
@@ -167,6 +171,7 @@ pub fn profile(p: ScrollProfile) -> ProfileParams {
             touch_stops_snap: true,
             // VERIFY-LIVE (no WebKit recordings)
             wheel_latency_frames: 0,
+            wheel_dispatch_slack_ms: 0.0,
         },
         ScrollProfile::Chromium => ProfileParams {
             // LIVE-MEASUREMENTS §1.2: 15 px, subtracted (no jump).
@@ -218,6 +223,12 @@ pub fn profile(p: ScrollProfile) -> ProfileParams {
             // LIVE-MEASUREMENTS §1.7: a wheel at t shows two frames after the first frame ≥ t (notch-40/100/250/
             // 600/1000, trackpad streams).
             wheel_latency_frames: 2,
+            // Single wheels bound it to (0.1, 1.9) ms: GES-156-wheel-notch-600 (0.1 ms past a vsync) shows a
+            // frame earlier than notch-100 / 3notches (1.9 ms past). Within a stream the cut-off drifts by
+            // ~2 ms between sessions (trackpad-long: 31–31.7 ms before the handling frame in the reference and
+            // its 3 probes; trackpad-stream: 33.0–33.7 ms), which decides which two wheels share a dispatch
+            // and merge into one scroll update.
+            wheel_dispatch_slack_ms: 0.5,
         },
     }
 }
