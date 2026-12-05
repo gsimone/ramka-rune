@@ -45,7 +45,9 @@ export function serve(root) {
         res.writeHead(404);
         return res.end();
       }
-      res.writeHead(200, { 'content-type': MIME[path.extname(f)] ?? 'application/octet-stream', 'cache-control': 'no-store' });
+      // Cross-origin isolated: the page's clocks (performance.now, event.timeStamp, rAF times) resolve 5 µs
+      // instead of 100 µs, so an input 0.1 ms from a vsync lands on the same side of it every run.
+      res.writeHead(200, { 'content-type': MIME[path.extname(f)] ?? 'application/octet-stream', 'cache-control': 'no-store', 'cross-origin-opener-policy': 'same-origin', 'cross-origin-embedder-policy': 'require-corp' });
       fs.createReadStream(f).pipe(res);
     });
     server.listen(0, '127.0.0.1', () => resolve(server));
@@ -254,7 +256,9 @@ async function runOne(browser, base, id, rep = null) {
   // Circular: a phase of 16.5 against a wanted 0.1 is the same input landing 0.3 ms before the other side of a vsync.
   const pd = header.phase == null || phase == null ? null : Math.abs(header.phase - phase);
   const phaseErr = pd == null ? null : Math.min(pd, Math.abs((frameMs ?? 1000 / 60) - pd));
-  return { frames: frames.length, origin, phase: header.phase, wanted: phase, frameMs, dropped, phaseErr };
+  // CDP synthesized gestures start when Chrome runs them: no frame phase to lock.
+  const synth = steps.some((st) => st.gesture || st.pinch);
+  return { frames: frames.length, origin, phase: header.phase, wanted: phase, frameMs, dropped, phaseErr: synth ? null : phaseErr };
 }
 
 /** Why a run is not comparable (redone): 30 Hz pacing, dropped frames, or a frame phase off the recording's. */

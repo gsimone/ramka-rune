@@ -223,6 +223,8 @@
       r.cancelable = e.cancelable;
     } else if (e.type.startsWith('pointer') || e.type === 'click') {
       Object.assign(r, { id: e.pointerId, ptype: e.pointerType, x: r4(e.clientX), y: r4(e.clientY), buttons: e.buttons, detail: e.detail });
+      // The device samples Chrome merged into this event (timeStamp, clientY).
+      if (e.type === 'pointermove' && e.getCoalescedEvents) r.co = e.getCoalescedEvents().map((c) => [r4(c.timeStamp), r4(c.clientY)]);
     } else if (e.type.startsWith('key')) {
       Object.assign(r, { key: e.key, repeat: e.repeat });
     } else if (e.type === 'scroll' || e.type === 'scrollend') {
@@ -242,6 +244,14 @@
   for (const ty of TYPES) {
     window.addEventListener(ty, onEvent, evOpts);
   }
+  // Main-thread work per frame (Long Animation Frames ≥ 50 ms only by spec; also every event's handler time
+  // above): `loaf` events while running.
+  try {
+    new PerformanceObserver((l) => {
+      if (!running) return;
+      for (const en of l.getEntries()) events.push({ t: r4(en.startTime), type: 'loaf', duration: r4(en.duration), render_start: r4(en.renderStart), blocking: r4(en.blockingDuration) });
+    }).observe({ type: 'long-animation-frame', buffered: false });
+  } catch {}
 
   window.__ramkaSampler = {
     start(o = {}) {
