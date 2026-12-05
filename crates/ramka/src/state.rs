@@ -523,35 +523,17 @@ impl LightboxState {
 
     // ── semantic activations and raw input (ICR B-CHROME-2 / B-TRIGGER-1, B-OVERLAY-3, B-THUMBS-2) ─────
 
-    /// Apply a part's semantic activation at the handler's clock and run its effects, or queue it when there is
-    /// no core (part tests). Web: applied after the core frame that reaches its event time (web input timing).
-    /// Frames from an open's capture frame to its first animated frame (mouse / keyboard, touch); the default
-    /// (3, 2) emulates ramka.dev's main-thread stall, (1, 1) is the reference's own timing.
-    pub fn set_open_start_frames(&mut self, mouse: u64, touch: u64) {
-        if let Some(core) = self.core.as_mut() {
-            core.set_open_start_frames(mouse, touch);
-        }
-    }
-
-    /// ramka.dev's every-other-frame touch dispatch during a pull (default on; off: the reference's timing).
-    /// `LightboxCore::touch_dispatch_window` (0 without a core).
+    /// `LightboxCore::touch_dispatch_window` (0 without a core): ramka.dev's every-other-frame touch dispatch
+    /// during a pull, always on in the binding.
     pub fn touch_dispatch_window(&self) -> f64 {
         self.core
             .as_ref()
             .map_or(0.0, |c| c.touch_dispatch_window())
     }
 
-    pub fn set_pull_touch_cadence(&mut self, on: bool) {
-        if let Some(core) = self.core.as_mut() {
-            core.set_pull_touch_cadence(on);
-        }
-    }
-
-    /// Frames a touch double tap's zoom waits (default 2: ramka.dev; 0: the reference's timing).
-    pub fn set_touch_double_tap_delay_frames(&mut self, frames: u64) {
-        if let Some(core) = self.core.as_mut() {
-            core.set_touch_double_tap_delay_frames(frames);
-        }
+    /// Touch input held for the pull's next paired dispatch (not yet handled by the page; harness/tests).
+    pub fn touch_input_pending(&self) -> bool {
+        self.core.as_ref().is_some_and(|c| c.touch_input_pending())
     }
 
     /// The trigger activation about to be dispatched came from a touch tap (open morph timing).
@@ -561,6 +543,8 @@ impl LightboxState {
         }
     }
 
+    /// Apply a part's semantic activation at the handler's clock and run its effects, or queue it when there is
+    /// no core (part tests). Web: applied after the core frame that reaches its event time (web input timing).
     pub fn dispatch(&mut self, action: Action, tx: &mut Tx) {
         #[cfg(target_arch = "wasm32")]
         if self.core.is_some() && self.web_dispatch(action.clone(), tx) {

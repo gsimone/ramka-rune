@@ -356,6 +356,12 @@ impl LightboxCore {
         self.js_touch.enabled = on;
     }
 
+    /// Touch input the page has not handled yet (held for the pull's next paired dispatch): Chrome has not
+    /// acked it, so a CDP `Input.dispatchTouchEvent` sender (ramka's e2e `touchDrag`) is still awaiting it.
+    pub fn touch_input_pending(&self) -> bool {
+        !self.js_touch.held.is_empty()
+    }
+
     /// How far past the last frame's time (ms) touch input still reaches the next frame's dispatch: during a
     /// pull's every-other-frame phase ramka.dev handles each pair of touch events
     /// [`JS_TOUCH_DISPATCH_MS`] after the vsync of the frame before the one that shows them, so it carries the

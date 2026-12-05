@@ -148,6 +148,8 @@ impl Device {
 pub struct PhaseRecorder {
     /// `(t_ms, phase)` transitions in order.
     pub changes: Vec<(f64, MorphPhase)>,
+    /// Times of the frames where a morph flight first appears (its first animated frame, p = 0).
+    pub flight_starts: Vec<f64>,
 }
 
 impl PhaseRecorder {
@@ -170,6 +172,24 @@ impl PhaseRecorder {
             .find(|(_, q)| *q != p)
             .map(|(t, _)| *t)?;
         Some(end - self.changes[start].0)
+    }
+
+    /// The animation's own run time inside the first phase `p`: from its first animated frame (the flight
+    /// appears, p = 0) to the phase end. The phase itself also spans the frames between Chrome's View
+    /// Transition capture and that frame (ramka.dev's main-thread stall on an open, `set_open_start_frames`).
+    pub fn animation_duration(&self, p: MorphPhase) -> Option<f64> {
+        let start = self.changes.iter().position(|(_, q)| *q == p)?;
+        let begin = self.changes[start].0;
+        let end = self.changes[start + 1..]
+            .iter()
+            .find(|(_, q)| *q != p)
+            .map(|(t, _)| *t)?;
+        let first = self
+            .flight_starts
+            .iter()
+            .copied()
+            .find(|t| (begin..end).contains(t))?;
+        Some(end - first)
     }
 }
 
@@ -195,6 +215,7 @@ pub struct H {
     pub writes: Vec<usize>,
     device: Device,
     last_phase: MorphPhase,
+    last_flying: bool,
     last_commits: usize,
 }
 
@@ -214,10 +235,6 @@ impl H {
         rt.poll = Some(ramka_demo::poll);
         rt.on_key = Some(record_app_key);
         rt.check_live_only(false);
-        // The suites check the reference's open timing, not ramka.dev's main-thread stall (L-COMPARE covers it).
-        rt.state.lb.set_open_start_frames(1, 1);
-        rt.state.lb.set_touch_double_tap_delay_frames(0);
-        rt.state.lb.set_pull_touch_cadence(false);
         rt.frame(0.0);
         rt.frame(0.0);
         let last_phase = rt.state.lb.view().morph.phase;
@@ -229,6 +246,7 @@ impl H {
             writes: Vec::new(),
             device,
             last_phase,
+            last_flying: false,
             last_commits,
         }
     }
@@ -271,11 +289,18 @@ impl H {
     fn step(&mut self, dt: f64) -> bool {
         let animating = self.rt.frame(dt);
         self.t_ms += dt * 1000.0;
-        let phase = self.rt.state.lb.view().morph.phase;
+        let (phase, flying) = {
+            let v = self.rt.state.lb.view();
+            (v.morph.phase, v.morph.flight.is_some())
+        };
         if phase != self.last_phase {
             self.phases.changes.push((self.t_ms, phase));
             self.last_phase = phase;
         }
+        if flying && !self.last_flying {
+            self.phases.flight_starts.push(self.t_ms);
+        }
+        self.last_flying = flying;
         let commits = self.rt.stats.commits as usize;
         self.writes.push(commits.saturating_sub(self.last_commits));
         self.last_commits = commits;
@@ -554,7 +579,8 @@ impl H {
     }
 
     /// H-06 touch drag: down at `from`; 14 moves to `from + d·k/14`, one per 60 Hz frame
-    /// ([`TOUCH_MOVE_MS`]); up at `from + d` (pointer type touch).
+    /// ([`TOUCH_MOVE_MS`]), each awaited until the page handled it ([`H::await_touch_ack`]); up at `from + d`
+    /// (pointer type touch).
     pub fn touch_drag(&mut self, from: [f32; 2], d: [f32; 2]) {
         self.touch(1, rune::TouchPhase::Started, from[0], from[1]);
         self.frame();
@@ -567,9 +593,23 @@ impl H {
                 from[1] + d[1] * u,
             );
             self.frame_ms(TOUCH_MOVE_MS);
+            self.await_touch_ack();
         }
         self.touch(1, rune::TouchPhase::Ended, from[0] + d[0], from[1] + d[1]);
         self.frame();
+        self.await_touch_ack();
+    }
+
+    /// `touchDrag` awaits every `Input.dispatchTouchEvent`: Chrome acks a touch event only once the page has
+    /// handled it, and during a pull ramka.dev handles touch input every other frame (the binding's default
+    /// `set_pull_touch_cadence`). Run 60 Hz frames until no touch input is held for that dispatch (≤ 10).
+    pub fn await_touch_ack(&mut self) {
+        for _ in 0..10 {
+            if !self.rt.state.lb.touch_input_pending() {
+                return;
+            }
+            self.frame_ms(TOUCH_MOVE_MS);
+        }
     }
 
     /// One finger event at a window point (`rt.touch` with the harness clock).
@@ -1107,6 +1147,11 @@ impl H {
     /// H-08: how long phase `p` ran (first change away minus when it began).
     pub fn phase_duration(&self, p: MorphPhase) -> Option<f64> {
         self.phases.duration(p)
+    }
+
+    /// [`PhaseRecorder::animation_duration`].
+    pub fn animation_duration(&self, p: MorphPhase) -> Option<f64> {
+        self.phases.animation_duration(p)
     }
 
     /// The recorded phase sequence (`[Opening, None]` for a completed open).

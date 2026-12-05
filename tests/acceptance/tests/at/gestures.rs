@@ -117,9 +117,23 @@ fn at_g01_double_tap_toggles_zoom_about_the_tapped_point() {
     h.touch(1, rune::TouchPhase::Started, tap[0], tap[1]);
     h.frame();
     assert_close(h.scale(), 1.0, 1e-9, "the second pointerdown does not zoom");
-    // Input: the second tap's UP. Expected: the target `min(2, maxZoom 6) = 2` is committed at once.
+    // Input: the second tap's UP. Expected: the target `min(2, maxZoom 6) = 2` is committed by the
+    // handler of that pointerup. ramka.dev handles the touchend after the frame's rAF and its React render
+    // makes the next frame long, so the commit shows two frames later (the binding's
+    // `set_touch_double_tap_delay_frames(2)`, DEVIATIONS GES-V8-double-tap-pixel): wait for it the way an
+    // auto-retrying `expect` would, bounded at 100 ms.
     h.touch(1, rune::TouchPhase::Ended, tap[0], tap[1]);
     h.frame();
+    assert_close(
+        h.scale(),
+        1.0,
+        1e-9,
+        "not yet zoomed in the pointerup's frame",
+    );
+    assert!(
+        h.wait_ms(100.0, |h| committed_zoom(h) == 2.0),
+        "the double tap committed within 100 ms"
+    );
     assert_close(
         committed_zoom(&h),
         2.0,
@@ -683,6 +697,7 @@ fn at_g07_pull_vs_swipe_arbitration_at_six_px() {
     for dy in [3.0f32, 5.0] {
         h.touch(1, rune::TouchPhase::Moved, from[0], from[1] + dy);
         h.frame_ms(8.0);
+        h.await_touch_ack();
         assert!(
             !h.pull_phase().0,
             "{dy} px of vertical travel is below the 6 px direction lock"
@@ -698,6 +713,7 @@ fn at_g07_pull_vs_swipe_arbitration_at_six_px() {
     // Input: 7 px. Expected: the pull locks, re-anchors (0 px transform, no jump) and owns the touch.
     h.touch(1, rune::TouchPhase::Moved, from[0], from[1] + 7.0);
     h.frame_ms(8.0);
+    h.await_touch_ack();
     assert!(h.pull_phase().0, "7 px of vertical travel locks the pull");
     assert_close(
         pull_y(&h).expect("pull transform"),
@@ -717,6 +733,9 @@ fn at_g07_pull_vs_swipe_arbitration_at_six_px() {
             from[1] + 7.0 + 2.0 * i as f32,
         );
         h.frame_ms(16.0);
+        // The CDP sender awaits each touch event's ack: during a pull ramka.dev handles touch input every
+        // other frame (`H::await_touch_ack`).
+        h.await_touch_ack();
         ever_scrolled |= h.slides_inline().abs() > 1e-9;
         assert!(h.pull_phase().0, "the pull owns the touch until release");
     }
@@ -739,6 +758,7 @@ fn at_g07_pull_vs_swipe_arbitration_at_six_px() {
     );
     h.touch(1, rune::TouchPhase::Ended, from[0], from[1] + 35.0);
     h.frame();
+    h.await_touch_ack();
     assert!(
         h.pull_phase().1,
         "a 35 px slow release snaps back, it never dismisses"

@@ -39,6 +39,7 @@ fn touch_drag_sampled(
             from[1] + d[1] * u,
         );
         h.frame_ms(step_ms);
+        h.await_touch_ack();
         sample(h);
         let pull = h.pull().map_or([f64::NAN; 3], |t| {
             [t.y, h.pull_progress().unwrap_or(f64::NAN), t.scale]
@@ -47,6 +48,7 @@ fn touch_drag_sampled(
     }
     h.touch(1, rune::TouchPhase::Ended, from[0] + d[0], from[1] + d[1]);
     h.frame();
+    h.await_touch_ack();
     out
 }
 

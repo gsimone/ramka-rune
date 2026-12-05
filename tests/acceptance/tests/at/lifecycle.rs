@@ -205,7 +205,16 @@ fn at_l01_opn_028_morph_open_callback_order() {
         vec![MorphPhase::Opening, MorphPhase::None],
         "one opening phase"
     );
-    assert_morph_duration(h.phase_duration(MorphPhase::Opening), "AT-L01");
+    // The morph animates for D from its first animated frame; the phase also spans the capture frame and
+    // ramka.dev's main-thread stall before p = 0 (the binding's `set_open_start_frames`: 3 frames for a
+    // click, DEVIATIONS "L-COMPARE latency (open morph)").
+    assert_morph_duration(h.animation_duration(MorphPhase::Opening), "AT-L01");
+    let lead = h.phase_duration(MorphPhase::Opening).unwrap()
+        - h.animation_duration(MorphPhase::Opening).unwrap();
+    assert!(
+        (lead - 3.0 * ramka_acceptance::FRAME_MS).abs() < 1e-6,
+        "AT-L01: p = 0 three frames after the capture ({lead:.1} ms)"
+    );
     assert!(h.scroll_locked(), "LCK-002: the morph locks at the reveal");
     assert!(waited <= 100, "the open completed after {waited} frames");
 }
@@ -781,7 +790,15 @@ fn at_l13_lck_002_lock_acquire_and_release_points() {
         !revealed(&h),
         "Chrome's capture frame still shows the old state"
     );
-    h.frame();
+    // The reveal runs with the first animated frame, after ramka.dev's main-thread stall
+    // (`set_open_start_frames`): the lock stays deferred until then.
+    while !revealed(&h) && h.t_ms < 200.0 {
+        assert!(
+            !h.scroll_locked(),
+            "LCK-002: still deferred before the reveal"
+        );
+        h.frame();
+    }
     assert!(revealed(&h));
     assert!(h.scroll_locked(), "LCK-002: locked at the reveal");
     h.settle_open();
@@ -907,7 +924,21 @@ fn at_l15_int002_open_superseded_mid_morph_keeps_the_newer_transition() {
         "INT-001: only the newer open completes: {events:?}"
     );
     let completed_at = completed_at.expect("the new open completed");
-    let took = completed_at - superseded_at;
+    // From the newer morph's first animated frame (p = 0; before it, the capture frame and ramka.dev's
+    // emulated main-thread stall, `set_open_start_frames`).
+    let started_at = h
+        .phases
+        .flight_starts
+        .iter()
+        .copied()
+        .rfind(|t| *t > superseded_at)
+        .expect("the newer morph flew");
+    assert!(
+        started_at - superseded_at <= 4.0 * ramka_acceptance::FRAME_MS + 1e-6,
+        "the newer morph started {:.1} ms after the open",
+        started_at - superseded_at
+    );
+    let took = completed_at - started_at;
     assert!(
         (350.0..=384.0).contains(&took),
         "the newer morph really ran ({took:.1} ms)"

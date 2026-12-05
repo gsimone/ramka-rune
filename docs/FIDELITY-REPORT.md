@@ -328,5 +328,5 @@ headless 12. Per row: measured error / tolerance; live = ramka.dev's own worst r
 | UI-700-pull-release-100 | web | op 0.016 / 0.01 (headless 0.000, passes) | op 0.008 | web: the port page's coalesced pointer moves reach Rune's poll after its rAF, so the pull dispatch window cannot take them |
 | UI-710-layout-toggle | both | op 0.033 / 0.01 | op 0.001 | strip re-fade curve after the toggle's View Transition (timing matches, curve does not) |
 
-Not done in this pass: the acceptance harness still runs with the Chrome input-queue emulations off (item 6 of the
-brief); the modes were not unified.
+The acceptance harness runs the shipped binding's Chrome input-queue emulations (no off switch; DEVIATIONS
+"acceptance harness timing").
