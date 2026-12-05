@@ -52,6 +52,23 @@ prefetch), and on any open after the first the chunk is cached and ramka.dev nev
 lazy chunk; emulating a cold-cache network delay would fit a number to ramka.dev's CDN latency, so the port keeps
 the warm behaviour (never disabled at rest). Row unchanged (1 discrete mismatch, live variation).
 
+### GES-154-trackpad-stream: where the ~4.5 px go (re-derived, not changed)
+
+Frame by frame (reference vs headless; wheels every 16 ms, DOM deltas 39.03, 34.34, 30.22, 26.6, 23.4, …):
+47.7 ms +39 / +39.0; 64.4 ms +33 / +34.3 (live already 1.8 px short of the pure sum 3425.8, before any snap);
+81.0 ms the wheel-end snap starts, −3 / −4.1; 97.7 ms +29 / +56.8: live applies only the 32 ms wheel (30.22,
+1.2 px short), the port applies the 32 and 48 ms wheels; 114.4 ms +47 / +23.4: live applies the 48 and 64 ms wheels
+together — Chrome coalesced them into one DOM event (`wheel` at 64 ms, dx 50) — 3 px short of their 50; from
+131 ms both sides apply each wheel's delta exactly and live stays 4.2–4.8 px behind (the row's ±1f 5.9 px is that
+offset plus the 97.7 / 114.4 ms merge difference). So the loss is three short frames (−1.8 before the snap, −1.2
+and −3 under the next two wheel updates), not a snap that keeps its own curve: the previous two-frame-overlap model
+moved 4.1 px in its first snap frame where live moves 3 and broke trackpad-long / trackpad-back / 3notches. The
+second, separate difference is the merge position: the 48 ms wheel reaches ramka.dev's main thread only with the
+64 ms one (main thread busy at the snap frame), while the port's single cut-off (`t − 0.5 ms`) dispatches it with
+the 32 ms wheel; the cut-off that would merge it (wheel 31–34 ms before the handling frame, DEVIATIONS GES-156)
+drifts between sessions. Not modelled: no rule found that produces the three short frames without breaking the
+other wheel rows.
+
 ### Investigated in the pixel / desk-touch pass (2026-12-05, after 3232ad8)
 
 - **Desk touch drags: the every-other-frame model, built and measured, reverted.** Built as a second trigger of
