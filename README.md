@@ -22,12 +22,13 @@ What works:
   focus rings, caption placard, dark mode.
 - **Keyboard and focus**: ramka's Tab order and wrap, Escape, Enter/Space activation, focus restore.
 
-How close it is (2026-12-05): the strict comparator gate passes 35 / 55 scenarios on the web lane and 34 / 55
-headless (median of 3 deterministic runs; the web lane runs the core on the browser's frame time with Chrome's own
-input samples and agrees with headless within 1 px / 0.02 in 44 / 55 scenarios, web run-to-run spread median
-0.07 px). `docs/FIDELITY-REPORT.md` has the per-scenario error table from the live comparator (the port driven with
-the same scripted input as the recordings of ramka.dev), the pixel-similarity scores and, per failing scenario,
-whether it is a Rune limitation, ramka.dev's own variation or an unfixed port difference. Every known difference is
+How close it is (2026-12-05): the strict comparator gate passes 35 / 55 scenarios on the web lane and 36 / 55
+headless (median of 3 deterministic runs). The demo page has ramka.dev's layout around the gallery, so tiles, page
+scroll and morph flights are compared at the same coordinates (flights raw, each run's page geometry checked), and
+inputs follow Chrome's timing (discrete input before the frame, ramka's JS touch/wheel paths after it, ramka.dev's
+touch dispatch during pulls and double taps). `docs/FIDELITY-REPORT.md` has the per-scenario error table from the
+live comparator (the port driven with the same scripted input as the recordings of ramka.dev), the pixel-similarity
+scores and the exact list of what still fails and why. Every known difference is
 listed in [`docs/DEVIATIONS.md`](docs/DEVIATIONS.md).
 
 ## Run it
