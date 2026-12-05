@@ -67,19 +67,16 @@ pub fn pointer_kind(tx: &rune::Tx) -> PointerKind {
     }
 }
 
-/// Web input timing: the latest core frame time a queued input may be applied after (`None` = no core frame
-/// yet: apply at once). Inside a frame whose core frame already ran (`framed ≥ frame_now`), only the previous
-/// core frame counts, so an input applied now does not show in this frame (the headless lane applies an input
-/// after the first core frame its time reaches, and shows it in the next one).
-pub fn delivery_bound(
-    framed: Option<Ms>,
-    framed_prev: Option<Ms>,
-    in_frame: bool,
-    frame_now: Ms,
-) -> Option<Ms> {
+/// Web input timing: the latest input time (minus its slack) a queued input may be applied at now, or `None` to
+/// keep every queued input for the next frame. Chrome handles an input that reached the main thread before a
+/// frame's BeginMainFrame before that frame's rAF and rendering: a poll inside a frame whose core frame has not
+/// run yet applies the inputs the frame's time reaches, at that time, before the core frame. After the frame's
+/// core frame, and between frames (a discrete input task), the inputs wait for the next frame.
+pub fn delivery_bound(framed: Option<Ms>, in_frame: bool, frame_now: Ms) -> Option<Ms> {
     match framed {
-        Some(f) if in_frame && f >= frame_now => framed_prev,
-        f => f,
+        _ if !in_frame => None,
+        Some(f) if f >= frame_now => None,
+        _ => Some(frame_now),
     }
 }
 

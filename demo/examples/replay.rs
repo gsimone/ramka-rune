@@ -27,7 +27,7 @@ use serde_json::Value;
 
 const DT: f64 = 1.0 / 60.0;
 /// How far past a frame's vsync time its callbacks still see new input (ms).
-const FRAME_CALLBACK_SLACK_MS: f64 = 3.0;
+const FRAME_CALLBACK_SLACK_MS: f64 = -1.0;
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -238,10 +238,13 @@ pub fn replay(rec: &Value) -> Vec<String> {
     });
     let mut out = Vec::new();
     while lane.clock - t0 <= duration + 1e-9 {
-        let t_ms = (lane.clock - t0) * 1000.0;
-        // Key steps up to a few ms past this frame's time: Chrome runs a frame's callbacks a few ms after its
-        // vsync time, so a key event that lands just after it still shows in it (pointer/wheel steps keep their
-        // exact times: the core's time-based models read them).
+        // The frame about to run. Chrome handles an input that reached the main thread before a frame's
+        // BeginMainFrame before that frame's rAF and rendering: the frame starts (its clock), the inputs whose time
+        // it reaches are dispatched, then its core frame runs and it is presented.
+        let t_now = (lane.clock - t0) * 1000.0;
+        let t_next = t_now + DT * 1000.0;
+        // Key steps up to a few ms past the frame's time (0: a key 0.5 ms after a vsync shows a frame later on
+        // ramka.dev, UI-006); pointer/wheel steps keep their exact times (the core's time-based models read them).
         let slack = |st: &Value| {
             if st.get("key").is_some() {
                 FRAME_CALLBACK_SLACK_MS
@@ -249,102 +252,137 @@ pub fn replay(rec: &Value) -> Vec<String> {
                 1e-6
             }
         };
-        while next < steps.len()
-            && steps[next]["t"].as_f64().unwrap_or(0.0) <= t_ms + slack(&steps[next])
-        {
-            let st = &steps[next];
-            next += 1;
-            let at = lane.clock;
-            // The step's own time (Rune's headless input carries no arrival time; the scroller's velocity and
-            // fling origin need the real event times, not the frame they are delivered in).
-            ramka::clock::set_replay_input_time(Some(
-                t0 * 1000.0 + st["t"].as_f64().unwrap_or(0.0),
-            ));
-            if let Some(tch) = st.get("touch") {
-                let (mut x, mut y) = (f(tch, "x"), f(tch, "y"));
-                let id = tch["id"].as_u64().unwrap_or(1);
-                let phase = match tch["phase"].as_str() {
-                    Some("start") => TouchPhase::Started,
-                    Some("move") => TouchPhase::Moved,
-                    Some("end") => TouchPhase::Ended,
-                    _ => TouchPhase::Cancelled,
-                };
-                // CDP `touchEnd` coordinates are not a move: Chrome's touchend reports the last moved point.
-                if matches!(phase, TouchPhase::Ended | TouchPhase::Cancelled)
-                    && let Some(&(_, lx, ly)) = last_touch.iter().find(|(i, _, _)| *i == id)
-                {
-                    (x, y) = (lx, ly);
-                }
-                last_touch.retain(|(i, _, _)| *i != id);
-                if !matches!(phase, TouchPhase::Ended | TouchPhase::Cancelled) {
-                    last_touch.push((id, x, y));
-                }
-                lane.rt.touch(id, phase, x, y, at);
-            } else if let Some(m) = st.get("mouse") {
-                let (x, y) = (f(m, "x"), f(m, "y"));
-                match m["phase"].as_str() {
-                    Some("down") => lane.rt.pointer_down(x, y),
-                    Some("up") => lane.rt.pointer_up(x, y),
-                    _ => lane.rt.pointer_move(x, y),
-                }
-            } else if let Some(w) = st.get("wheel") {
-                let (x, y) = (f(w, "x"), f(w, "y"));
-                let (dx, dy) = (f(w, "dx"), f(w, "dy"));
-                let ctrl = w["ctrl"].as_bool() == Some(true);
-                let shift_key = w["shift"].as_bool() == Some(true);
-                if ctrl {
-                    // Rune web: Ctrl+wheel → `pinch_wheel(x, y, rune_dy)` → magnify `rune_dy / 200`.
-                    lane.rt
-                        .magnify_event(MagnifyEvent::new(-dy / 200.0).at(x, y).wheel(true));
+        // ramka's JS handles touch input and the wheels it owns (vertical: pull, Ctrl: zoom) after the frame's rAF
+        // (probes: `pt` after the frame's rAF, the change shows a frame later), so those steps are applied after
+        // the frame their time reaches, like ramka.dev; the rest before it.
+        let after_frame = |st: &Value| {
+            st.get("touch").is_some()
+                || st.get("wheel").is_some_and(|w| {
+                    w["ctrl"].as_bool() == Some(true) || f(w, "dy").abs() > f(w, "dx").abs()
+                })
+        };
+        let due = |i: usize, held: bool| {
+            i < steps.len() && {
+                let t = steps[i]["t"].as_f64().unwrap_or(0.0);
+                if after_frame(&steps[i]) {
+                    t <= t_now + 1e-6
                 } else {
-                    // Chrome swaps Shift+vertical into horizontal before the page sees it off macOS;
-                    // ramka.dev under CDP reports deltaY with shiftKey: Rune's wheel_delta swaps too.
-                    let (dx, dy) = if shift_key && dx == 0.0 {
-                        (dy, 0.0)
+                    held && t <= t_next + slack(&steps[i])
+                }
+            }
+        };
+        let mut held = false;
+        for phase in [false, true] {
+            if phase {
+                if !due(next, true) {
+                    break;
+                }
+                held = true;
+                ramka::clock::set_replay_hold_frame(true);
+                lane.frame();
+                drop(trace::drain());
+            }
+            while due(next, phase) {
+                let st = &steps[next];
+                next += 1;
+                let at = lane.clock;
+                // The step's own time (Rune's headless input carries no arrival time; the scroller's velocity and
+                // fling origin need the real event times, not the frame they are delivered in).
+                ramka::clock::set_replay_input_time(Some(
+                    t0 * 1000.0 + st["t"].as_f64().unwrap_or(0.0),
+                ));
+                if let Some(tch) = st.get("touch") {
+                    let (mut x, mut y) = (f(tch, "x"), f(tch, "y"));
+                    let id = tch["id"].as_u64().unwrap_or(1);
+                    let phase = match tch["phase"].as_str() {
+                        Some("start") => TouchPhase::Started,
+                        Some("move") => TouchPhase::Moved,
+                        Some("end") => TouchPhase::Ended,
+                        _ => TouchPhase::Cancelled,
+                    };
+                    // CDP `touchEnd` coordinates are not a move: Chrome's touchend reports the last moved point.
+                    if matches!(phase, TouchPhase::Ended | TouchPhase::Cancelled)
+                        && let Some(&(_, lx, ly)) = last_touch.iter().find(|(i, _, _)| *i == id)
+                    {
+                        (x, y) = (lx, ly);
+                    }
+                    last_touch.retain(|(i, _, _)| *i != id);
+                    if !matches!(phase, TouchPhase::Ended | TouchPhase::Cancelled) {
+                        last_touch.push((id, x, y));
+                    }
+                    lane.rt.touch(id, phase, x, y, at);
+                } else if let Some(m) = st.get("mouse") {
+                    let (x, y) = (f(m, "x"), f(m, "y"));
+                    match m["phase"].as_str() {
+                        Some("down") => lane.rt.pointer_down(x, y),
+                        Some("up") => lane.rt.pointer_up(x, y),
+                        _ => lane.rt.pointer_move(x, y),
+                    }
+                } else if let Some(w) = st.get("wheel") {
+                    let (x, y) = (f(w, "x"), f(w, "y"));
+                    let (dx, dy) = (f(w, "dx"), f(w, "dy"));
+                    let ctrl = w["ctrl"].as_bool() == Some(true);
+                    let shift_key = w["shift"].as_bool() == Some(true);
+                    if ctrl {
+                        // Rune web: Ctrl+wheel → `pinch_wheel(x, y, rune_dy)` → magnify `rune_dy / 200`.
+                        lane.rt
+                            .magnify_event(MagnifyEvent::new(-dy / 200.0).at(x, y).wheel(true));
                     } else {
-                        (dx, dy)
-                    };
-                    let mut ev = WheelEvent::new(-dx, -dy).at(x, y);
-                    ev.precise = true;
-                    ev.mods = Mods {
-                        shift: shift_key,
-                        ..Mods::default()
-                    };
-                    lane.rt.wheel_event(ev);
-                }
-            } else if let Some(k) = st.get("key") {
-                let name = k["key"].as_str().unwrap_or("");
-                if name == "Shift" {
-                    mods.shift = k["phase"].as_str() == Some("down");
-                    continue;
-                }
-                if let Some(mut ev) = key_event(name) {
-                    ev.mods.shift |= mods.shift;
-                    match k["phase"].as_str() {
-                        Some("up") => {
-                            lane.rt.key_up(ev);
-                        }
-                        Some("down") => lane.rt.key(ev),
-                        _ => {
-                            lane.rt.key(ev.clone());
-                            lane.rt.key_up(ev);
+                        // Chrome swaps Shift+vertical into horizontal before the page sees it off macOS;
+                        // ramka.dev under CDP reports deltaY with shiftKey: Rune's wheel_delta swaps too.
+                        let (dx, dy) = if shift_key && dx == 0.0 {
+                            (dy, 0.0)
+                        } else {
+                            (dx, dy)
+                        };
+                        let mut ev = WheelEvent::new(-dx, -dy).at(x, y);
+                        ev.precise = true;
+                        ev.mods = Mods {
+                            shift: shift_key,
+                            ..Mods::default()
+                        };
+                        lane.rt.wheel_event(ev);
+                    }
+                } else if let Some(k) = st.get("key") {
+                    let name = k["key"].as_str().unwrap_or("");
+                    if name == "Shift" {
+                        mods.shift = k["phase"].as_str() == Some("down");
+                        continue;
+                    }
+                    if let Some(mut ev) = key_event(name) {
+                        ev.mods.shift |= mods.shift;
+                        match k["phase"].as_str() {
+                            Some("up") => {
+                                lane.rt.key_up(ev);
+                            }
+                            Some("down") => lane.rt.key(ev),
+                            _ => {
+                                lane.rt.key(ev.clone());
+                                lane.rt.key_up(ev);
+                            }
                         }
                     }
+                } else if let Some(h) = st.get("hover").and_then(Value::as_array) {
+                    let (x, y) = (h[0].as_f64().unwrap() as f32, h[1].as_f64().unwrap() as f32);
+                    lane.rt.pointer_move(x, y);
+                } else if st.get("gesture").is_some() || st.get("pinch").is_some() {
+                    skipped.push(st.clone());
                 }
-            } else if let Some(h) = st.get("hover").and_then(Value::as_array) {
-                let (x, y) = (h[0].as_f64().unwrap() as f32, h[1].as_f64().unwrap() as f32);
-                lane.rt.pointer_move(x, y);
-            } else if st.get("gesture").is_some() || st.get("pinch").is_some() {
-                skipped.push(st.clone());
+                // Dispatch this step's handlers now (a zero-length frame: the clock does not advance and the held
+                // core frame does not run), so each event sees its own time instead of the frame's last one.
+                lane.rt.frame(0.0);
+                // Its polls are not a presented frame (the frame's core frame presents the result).
+                drop(trace::drain());
             }
-            // Dispatch this step's handlers now (a zero-length frame: the clock and the core frame do not
-            // advance), so each event sees its own time instead of the frame's last one.
-            lane.rt.frame(0.0);
-            // Its polls are not a presented frame (the next 60 Hz frame presents the result).
-            drop(trace::drain());
         }
-        lane.frame();
         ramka::clock::set_replay_input_time(None);
+        if held {
+            // Release the frame: its core frame runs at the same frame time, after the inputs.
+            ramka::clock::set_replay_hold_frame(false);
+            lane.rt.frame(0.0);
+        } else {
+            lane.frame();
+        }
         // Validate trace's composed item rect against Rune's presented rect.
         let v = lane.rt.state.lb.view();
         if v.mounted

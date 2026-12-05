@@ -175,7 +175,7 @@ impl LightboxState {
         #[cfg(target_arch = "wasm32")]
         let (now, in_frame) = self.web_frame(now_s * 1000.0);
         #[cfg(not(target_arch = "wasm32"))]
-        let (now, in_frame) = (now_s * 1000.0, true);
+        let (now, in_frame) = (now_s * 1000.0, !crate::clock::replay_hold_frame());
         self.now_ms = now;
         self.framed_now = false;
         #[cfg(target_arch = "wasm32")]

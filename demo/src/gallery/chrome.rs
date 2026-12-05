@@ -402,11 +402,22 @@ fn layout_toggle(snug: bool, t: Tokens, dark: bool, lb: &Lb<'_, DemoApp>) -> El 
 /// geometry animation. The skin's 250 ms crossfade and the track rebuild happen on the next build (D-SKIN /
 /// D-VIEWER; see `docs/icr/D-CHROME.md` D-CHROME-4).
 fn activate_layout(s: &mut DemoApp, tx: &mut Tx) {
-    // ICR D-CHROME-4: the skin flips, persists and starts the UI-710 crossfade.
+    // ICR D-CHROME-4: the toggle runs in a View Transition (`app::poll` applies it): the first frame after the
+    // click captures the outgoing frame, the new layout and the UI-710 crossfade start at the next one
+    // (UI-710-layout-toggle on ramka.dev: `::view-transition-new(root)` at p = 0 one frame after the capture).
+    // Reduced motion flips at once (`lightbox-chrome.tsx:359`).
     let reduced = s.lb.published_pass().env.reduced_motion;
-    let ghost = crate::gallery::viewer::ghost_frame(s);
-    let now = s.lb.input_now(tx);
-    s.skin.toggle_layout(&mut s.prefs, reduced, ghost, now, tx);
+    if reduced {
+        let now = s.lb.input_now(tx);
+        s.skin
+            .toggle_layout(&mut s.prefs, reduced, Vec::new(), now, tx);
+        return;
+    }
+    if s.skin.pending_layout.is_none() {
+        let ghost = crate::gallery::viewer::ghost_frame(s);
+        s.skin.pending_layout = Some((ghost, false));
+    }
+    tx.wake_after(std::time::Duration::ZERO);
 }
 
 /// UI-617: Base UI's tooltip look on Rune's help overlay.
@@ -836,10 +847,14 @@ mod tests {
     #[test]
     fn ui_616_layout_toggle_flips_and_persists() {
         let mut rt = rt(1280.0);
+        rt.poll = Some(crate::app::poll);
         let (x, y) = rt.find(&keys::control(ControlId::LayoutToggle)).unwrap();
         rt.pointer_down(x, y);
         rt.pointer_up(x, y);
-        rt.frame(0.0);
+        // The toggle's View Transition: the capture frame, then the update.
+        for _ in 0..3 {
+            rt.frame(1.0 / 60.0);
+        }
         assert_eq!(rt.state.prefs.slides_layout, SlidesLayout::Bleed);
         assert_eq!(
             info(&rt, &keys::control(ControlId::LayoutToggle))

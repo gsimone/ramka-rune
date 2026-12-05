@@ -290,6 +290,8 @@ pub struct Skin {
     layout: SlidesLayout,
     /// The running layout crossfade (UI-710), if any.
     crossfade: Option<Crossfade>,
+    /// A layout toggle waiting for its View Transition: `(outgoing frame, capture frame rendered)`.
+    pub pending_layout: Option<(Vec<GhostMedia>, bool)>,
     /// Time of the last poll (ms); accessors sample at it.
     now_ms: Ms,
     /// The gallery's Content was mounted at the last poll (UI-701 insertion).
@@ -323,6 +325,7 @@ impl Default for Skin {
         Skin {
             layout: SlidesLayout::default(),
             crossfade: None,
+            pending_layout: None,
             now_ms: 0.0,
             mounted: false,
             top: Transition::new(0.0),

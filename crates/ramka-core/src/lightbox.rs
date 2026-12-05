@@ -161,6 +161,11 @@ struct Core {
     /// `data-zoomed` / `--lightbox-zoom-progress` on Content (GES-752, written from `ChromeOut`).
     chrome_zoomed: bool,
     chrome_progress: Option<f64>,
+    /// `(core frame count, zoom in / zoom out disabled)` published before a Zoom in / Zoom out activation: the
+    /// buttons' disabled state of a discrete step lands a frame after the step's first frame (AT-F09 on
+    /// ramka.dev: the zoom animation is at p = 0 in the first frame after the activation, `disabled` in the next,
+    /// the focus fix-up one later).
+    controls_hold: Option<(u64, bool, bool)>,
     items: Vec<ItemSpec>,
     triggers: Vec<TriggerSpec>,
     /// Measurements as the binding sent them.
@@ -226,6 +231,7 @@ impl LightboxCore {
             },
             chrome_zoomed: false,
             chrome_progress: None,
+            controls_hold: None,
             items: Vec::new(),
             triggers: Vec::new(),
             raw: Measurements::default(),
@@ -1298,6 +1304,11 @@ impl Core {
                 if !enabled || self.nav_locked() {
                     return;
                 }
+                if self.controls_hold.is_none() {
+                    let c = &self.view.controls;
+                    self.controls_hold =
+                        Some((self.frame, c.zoom_in_disabled, c.zoom_out_disabled));
+                }
                 if a == Action::ZoomIn {
                     self.with_active_session(|s, step, d| s.zoom_in(step, d));
                 } else {
@@ -1327,6 +1338,9 @@ impl Core {
 
     fn frame(&mut self, now: Ms) -> FrameOut {
         self.frame += 1;
+        if self.controls_hold.is_some_and(|(f, ..)| self.frame > f + 1) {
+            self.controls_hold = None;
+        }
         let fc = FrameClock {
             frame: self.frame,
             now,
@@ -1604,8 +1618,12 @@ impl Core {
             controls: ControlsView {
                 prev_disabled: !loop_ && active == 0,
                 next_disabled: !loop_ && active + 1 >= count,
-                zoom_in_disabled: zoom_state.is_none_or(|s| !s.can_zoom_in),
-                zoom_out_disabled: zoom_state.is_none_or(|s| !s.can_zoom_out),
+                zoom_in_disabled: self
+                    .controls_hold
+                    .map_or(zoom_state.is_none_or(|s| !s.can_zoom_in), |h| h.1),
+                zoom_out_disabled: self
+                    .controls_hold
+                    .map_or(zoom_state.is_none_or(|s| !s.can_zoom_out), |h| h.2),
             },
             caption,
             captions_registered,

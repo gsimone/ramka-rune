@@ -1,7 +1,8 @@
 //! Web input timing (wasm only, I-RAWINPUT). The core runs on the **frame time** (`document.timeline`, the rAF
 //! timestamp) instead of Rune's poll time, and pointer, wheel and semantic inputs reach it in the same order
-//! relative to its frames as in the headless lane: an input of time `t` is applied after the first core frame
-//! whose time is ≥ `t` (keyboard activations: ≥ `t − 3 ms`), at that frame's time. Every coalesced DOM pointer
+//! relative to its frames as in the headless lane: an input of time `t` is applied before the first core frame
+//! whose time is ≥ `t` (keyboard activations: ≥ `t − 3 ms`), at that frame's time (Chrome handles input before
+//! the frame's rAF and rendering). Every coalesced DOM pointer
 //! sample is fed with its own position and timestamp (Chrome's compositor sees each device move; Rune merges
 //! them per frame).
 
@@ -22,7 +23,7 @@ fn at_rune(d: &Drag) -> Point {
 
 /// How far past a frame's time a keyboard activation still counts as that frame's input (the headless lane's
 /// `FRAME_CALLBACK_SLACK_MS`).
-const KEY_SLACK_MS: f64 = 3.0;
+const KEY_SLACK_MS: f64 = 0.0;
 
 pub(super) enum Deferred {
     Pointer {
@@ -42,6 +43,19 @@ pub(super) struct Pending {
     t: f64,
     slack: f64,
     item: Deferred,
+}
+
+impl Pending {
+    /// ramka's JS handles touch input and the wheels it owns (vertical: pull) after the frame's rAF on ramka.dev
+    /// (probes: handled after the rAF, shown a frame later): they wait for the frame after the one their time
+    /// reaches, like the headless lane's `after_frame` steps.
+    fn after_frame(&self) -> bool {
+        match &self.item {
+            Deferred::Pointer { kind, .. } => *kind == PointerKind::Touch,
+            Deferred::Wheel(w) => w.dy.abs() > w.dx.abs(),
+            _ => false,
+        }
+    }
 }
 
 #[derive(Default)]
@@ -314,9 +328,9 @@ impl LightboxState {
         }
     }
 
-    /// Apply every queued input whose time a core frame has reached, at that frame's time. Inside a frame whose
-    /// core frame already ran, only inputs the previous core frame reached: the rest would show in this frame,
-    /// one frame before the headless lane shows them.
+    /// Apply every queued input whose time this frame reaches, at the frame's time, before its core frame (Chrome
+    /// handles input before the frame's rAF and rendering). After the frame's core frame and between frames the
+    /// inputs wait for the next frame.
     pub(super) fn web_deliver(&mut self, tx: &mut Tx) {
         if self.web.pending.is_empty() {
             return;
@@ -327,23 +341,29 @@ impl LightboxState {
             .as_ref()
             .is_none_or(|r| r.borrow().discrete_now().is_none());
         let frame_now = self.web_handler_now(tx);
-        let bound = crate::input::delivery_bound(
-            self.web.framed,
-            self.web.framed_prev,
-            in_frame,
-            frame_now,
-        );
-        let due = |p: &Pending| bound.is_none_or(|f| p.t - p.slack <= f);
-        let n = self.web.pending.iter().take_while(|p| due(p)).count();
-        if n > 0 {
-            let items: Vec<Pending> = self.web.pending.drain(..n).collect();
-            let now = self.web.framed.unwrap_or(frame_now);
-            for p in items {
-                self.web_apply(p, now);
+        if let Some(bound) = crate::input::delivery_bound(self.web.framed, in_frame, frame_now) {
+            let prev = self.web.framed;
+            let n = self
+                .web
+                .pending
+                .iter()
+                .take_while(|p| {
+                    if p.after_frame() {
+                        prev.is_some_and(|f| p.t <= f)
+                    } else {
+                        p.t - p.slack <= bound
+                    }
+                })
+                .count();
+            if n > 0 {
+                let items: Vec<Pending> = self.web.pending.drain(..n).collect();
+                for p in items {
+                    self.web_apply(p, frame_now);
+                }
+                self.flush(tx);
             }
-            self.flush(tx);
         }
-        // An input may start an animation after this frame's core frame already ran; queued input needs a frame.
+        // Queued input needs a frame.
         tx.wake_after(Duration::ZERO);
     }
 

@@ -10,6 +10,19 @@ use rune::time::Instant;
 
 thread_local! {
     static REPLAY_TIME: Cell<Option<Ms>> = const { Cell::new(None) };
+    static REPLAY_HOLD: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Headless replays: the current Rune frame has started but its core frame is held until the inputs that reach
+/// it are dispatched (Chrome handles an input before the frame's rAF and rendering). While held, `poll` runs no
+/// core frame; the first poll after the hold is released runs it at the same frame time.
+pub fn set_replay_hold_frame(on: bool) {
+    REPLAY_HOLD.with(|c| c.set(on));
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn replay_hold_frame() -> bool {
+    REPLAY_HOLD.with(Cell::get)
 }
 
 /// Headless replays (L-COMPARE lane, acceptance harness): the lightbox-clock time of the input about to be

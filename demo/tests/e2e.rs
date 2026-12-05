@@ -400,6 +400,9 @@ fn ui_710_layout_toggle_crossfades_the_old_frame() {
         .find(&keys::control(ControlId::LayoutToggle))
         .expect("layout toggle");
     click(&mut rt, x, y);
+    // The toggle's View Transition: the capture frame, the update (crossfade p = 0), then a faded frame.
+    rt.frame(DT);
+    rt.frame(DT);
     rt.frame(DT);
     let ghost = rt
         .presented("demo/layout-ghost")

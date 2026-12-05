@@ -65,8 +65,9 @@ fn at_e09_zoom_in_marks_state() {
         h.zoomed(),
         "content.zoomed must be set after Zoom in (data-ramka-content[data-zoomed])"
     );
+    // The buttons' disabled state lands a frame after the step's first frame (ramka.dev, AT-F09).
     assert!(
-        !h.zoom_out_disabled(),
+        h.wait_for(40, |h| !h.zoom_out_disabled()),
         "Zoom out must be enabled once zoomed"
     );
 

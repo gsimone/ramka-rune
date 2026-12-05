@@ -96,6 +96,20 @@ pub fn view(s: &DemoApp, cx: &mut Cx<DemoApp>) -> El {
 /// ICR D-SKIN-4: the skin must see this frame's published view).
 pub fn poll(s: &mut DemoApp, now: f64, tx: &mut Tx) -> bool {
     let lb = s.lb.poll(now, tx);
+    // UI-710: a layout toggle's View Transition — captured in the first lightbox frame after the click, the
+    // update (layout flip, crossfade start) runs at the next one.
+    if s.lb.framed_now()
+        && let Some((ghost, captured)) = s.skin.pending_layout.take()
+    {
+        if captured {
+            let reduced = s.lb.published_pass().env.reduced_motion;
+            s.skin
+                .toggle_layout(&mut s.prefs, reduced, ghost, s.lb.now_ms(), tx);
+        } else {
+            s.skin.pending_layout = Some((ghost, true));
+        }
+        tx.wake_after(Duration::ZERO);
+    }
     // The skin steps on the lightbox's frame time (web: the frame's rAF time, not Rune's poll time).
     let skin = s.skin.poll(s.lb.now_ms() / 1000.0, &s.lb, tx);
     crate::trace::on_poll(s, now, tx);

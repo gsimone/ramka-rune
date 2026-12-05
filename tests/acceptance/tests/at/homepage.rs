@@ -1065,6 +1065,8 @@ fn at_h11_layout_toggle() {
     );
 
     h.click(&layout_toggle_key());
+    // The toggle's View Transition: the capture frame, the update, its build.
+    h.frame();
     h.frame();
     h.frame();
 
