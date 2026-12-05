@@ -12,7 +12,7 @@ The demo is the ramka.dev homepage gallery, laid out at ramka.dev's page coordin
 recordings of ramka.dev driven by the same scripted input (`tools/live/`):
 
 - **Comparator, strict gate** (55 scenarios; per-frame position, opacity and discrete-event tolerances; 3 runs per
-  scenario on the web): headless 46 / 55, web 43–45 / 55 (two full runs, 2026-12-05).
+  scenario on the web): headless 46 / 55, web 44 / 55 and 45 / 55 in two full runs (2026-12-05); 0 of 330 web runs redone, one row (Ctrl+wheel pinch) varies between them.
 - **Acceptance suite**: 139 passed, 1 ignored (the specs' acceptance tests, several derived from ramka's e2e suite, on a headless harness).
 - **Pixel gates** (24 asserted states, SSIM per region): chrome buttons, glyphs and focus rings 0.97–1.00 in
   both schemes; tooltip 0.95; caption 0.85–0.88 (glyph antialiasing); photos 0.70–0.89 (ramka.dev serves

@@ -7,22 +7,23 @@ tooling (`tools/live/README.md`). Every number below comes from these runs; the 
 
 ## Summary
 
-Re-run 2026-12-05 after the web-determinism / lane-parity pass (commits 2fea464…c884e0e): headless once, the web
-lane **twice end to end**, 3 runs per scenario each (`report/summary.json` = web run 2 + headless,
-`report/web-run1-summary.json` = web run 1). Previous report: `report/prev-summary.json` (commit 89e7e3d).
+Re-run 2026-12-05 after the pixel / desk-touch pass (commits 3232ad8…d9eb4a2): headless once, the web lane **twice
+end to end**, 3 runs per scenario each (`report/summary.json` = web run 2 + headless, `report/web-run1-summary.json`
+= web run 1). Previous report: `report/prev-summary.json` (commit eccf723, its web run 2).
 
-- **Gates**: web **45 / 55** strict in run 1 and **43 / 55** in run 2 (previous pass: 39 and 36), 47 / 55 spread
-  gate in both; headless **46 / 55** strict (unchanged), 49 / 55 spread gate. Tolerances unchanged; nothing skipped.
-- **Determinism**: of 165 web runs per full run, 0 were redone in either run (redo rules below; `report/web-redo.json`).
-  Between the two web runs **2 rows** change their median verdict (previous pass: 5): GES-V4c-reverse-pixel (bimodal,
-  as on ramka.dev) and GES-V8-ctrl-wheel-pinch; GES-156-wheel-notch-600 fails both medians (0/3 and 1/3 runs pass).
-  Every other row has the same verdict in all 6 web runs.
-- **Web vs headless**: same strict verdict on 52 / 55 rows in each run. Web-only failures left:
-  UI-700-pull-release-100 (both runs), GES-156-wheel-notch-600 (both), GES-V8-ctrl-wheel-pinch (run 2 median).
-  Newly passing on web in both runs: MOR-open-click-0, OPN-reduced-motion-open, UI-006-arrow-right,
-  GES-V8-plus-keys, GES-156-wheel-3notches, GES-V4b-flick-300-pixel, FID-dblclick-zoom-out-desk (3/3 each).
-- **Acceptance**: 139 passed, 1 ignored. **Pixel gates**: re-run twice, not reproducible on the ramka.dev side this
-  session (see Pixel gates); previous values kept.
+- **Gates**: web **44 / 55** strict in run 1 and **45 / 55** in run 2 (previous pass: 45 and 43), 48 / 55 spread
+  gate in both; headless **46 / 55** strict, 49 / 55 spread gate (unchanged, no headless row moved). Tolerances
+  unchanged; nothing skipped.
+- **Determinism**: 0 of 165 web runs redone in either run. Between the two web runs **one row** changes its median
+  verdict: GES-V8-ctrl-wheel-pinch (1/3 → 3/3 runs pass; it varies run to run, as in the previous pass);
+  GES-V4c-reverse-pixel passes 1/3 in both (bimodal on ramka.dev). Every other row has the same verdict in all 6
+  web runs.
+- **Web vs headless**: same strict verdict on 54 / 55 rows in run 2 (53 in run 1). Web-only failure left:
+  UI-700-pull-release-100 (both runs; GES-V8-ctrl-wheel-pinch in run 1). GES-156-wheel-notch-600 now passes 3/3 in
+  both web runs (was 0/3 and 1/3): root cause below.
+- **Acceptance**: 139 passed, 1 ignored; the README example's headless test passes. **Pixel gates**:
+  re-established with asserted captures (24 / 24 states); dark-mode glass and focus ring 0.84–0.94 → 0.99–1.00,
+  caption 0.81–0.86 → 0.85–0.88, tooltip 0.93–0.95 → 0.95–0.96 (see Pixel gates).
 
 ### GES-156-wheel-notch-600 on the web (root cause found, fixed)
 
@@ -403,59 +404,59 @@ of ramka.dev's own repeats against the reference.
 | group | scenario | web px ±1f prev → median ±spread | web opacity ±1f prev → median ±spread | web strict/spread (strict passes) | headless px ±1f prev → now | headless opacity ±1f | headless strict/spread | live spread px / opacity / discrete ms |
 |---|---|---|---|---|---|---|---|---|
 | morph | MOR-open-click-0 | 0.50 → 0.50 ±0.00 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 0.50 → 0.50 | 0.00 | ✓/✓ | 0.20 / 0.00 / 16.70 |
-| morph | MOR-open-tap-narrow | 0.37 → 0.37 ±0.03 | 0.00 → 0.00 ±0.00 | ✗/✗ (0/3) | 0.25 → 0.25 | 0.00 | ✗/✗ | 0.26 / 0.00 / 33.40 |
+| morph | MOR-open-tap-narrow | 0.37 → 0.37 ±0.01 | 0.00 → 0.00 ±0.00 | ✗/✗ (0/3) | 0.25 → 0.25 | 0.00 | ✗/✗ | 0.26 / 0.00 / 33.40 |
 | morph | MOR-close-escape-0 | 0.50 → 0.50 ±0.00 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 0.50 → 0.50 | 0.00 | ✓/✓ | 0.11 / 0.00 / 0.10 |
-| morph | FID-escape-narrow | 0.39 → 0.39 ±0.02 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 0.19 → 0.19 | 0.00 | ✓/✓ | 0.31 / 0.00 / 0.10 |
+| morph | FID-escape-narrow | 0.39 → 0.39 ±0.01 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 0.19 → 0.19 | 0.00 | ✓/✓ | 0.31 / 0.00 / 0.10 |
 | morph | FID-close-button-desk | 0.52 → 0.52 ±0.00 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 0.52 → 0.52 | 0.00 | ✓/✓ | 0.30 / 0.00 / 0.10 |
-| morph | EMU-006-close-far | 1.72 → 1.73 ±0.01 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 1.75 → 1.75 | 0.00 | ✓/✓ | 416 / 0.14 / 33.40 |
+| morph | EMU-006-close-far | 1.73 → 1.74 ±0.00 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 1.75 → 1.75 | 0.00 | ✓/✓ | 416 / 0.14 / 33.40 |
 | morph | OPN-reduced-motion-open | 0.00 → 0.00 ±0.00 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 0.00 → 0.00 | 0.00 | ✓/✓ | 0.00 / 0.00 / 66.60 |
 | morph | CLS-003-reduced-motion-close | 0.00 → 0.00 ±0.00 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 0.00 → 0.00 | 0.00 | ✓/✓ | 0.00 / 0.00 / 0.10 |
-| navigation | UI-006-arrow-right | 0.88 → 0.37 ±0.00 | 0.03 → 0.00 ±0.00 | ✓/✓ (3/3) | 0.37 → 0.37 | 0.00 | ✓/✓ | 0.12 / 0.01 / 0.20 |
-| navigation | FID-thumb-click-desk | 1.07 → 1.09 ±0.00 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 1.09 → 1.09 | 0.00 | ✓/✓ | 0.10 / 0.00 / 0.10 |
-| navigation | UI-110-key-repeat | 47.89 → 12.50 ±0.03 | 0.28 → 0.26 ±0.00 | ✗/✗ (0/3) | 12.75 → 12.75 | 0.25 | ✗/✗ | 185 / 0.01 / 33.40 |
-| wheel | GES-156-wheel-notch-40 | 0.46 → 0.45 ±0.01 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 0.43 → 0.43 | 0.00 | ✓/✓ | 0.07 / 0.00 / 0.00 |
-| wheel | GES-156-wheel-notch-100 | 1.41 → 1.40 ±0.00 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 1.40 → 1.40 | 0.00 | ✓/✓ | 0.08 / 0.00 / 0.00 |
-| wheel | GES-156-wheel-notch-100-back | 0.59 → 0.66 ±0.00 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 0.66 → 0.66 | 0.00 | ✓/✓ | 0.15 / 0.00 / 0.00 |
-| wheel | GES-156-wheel-notch-250 | 3.95 → 2.04 ±0.00 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 1.59 → 1.59 | 0.00 | ✓/✓ | 2.37 / 0.00 / 0.10 |
-| wheel | GES-156-wheel-notch-600 | 3.43 → 3.40 ±0.00 | 0.00 → 0.14 ±0.14 | ✗/✗ (1/3) | 3.43 → 3.43 | 0.00 | ✓/✓ | 4.13 / 0.00 / 16.70 |
-| wheel | GES-156-wheel-3notches | 2.41 → 2.59 ±0.01 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 3.45 → 3.45 | 0.00 | ✓/✓ | 0.58 / 0.00 / 0.10 |
-| wheel | UI-711-wheel-1000 | 3.65 → 0.68 ±0.46 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 2.33 → 2.33 | 0.00 | ✓/✓ | 0.10 / 0.00 / 16.70 |
-| wheel | GES-154-trackpad-stream | 5.85 → 5.85 ±0.00 | 0.00 → 0.00 ±0.00 | ✗/✗ (0/3) | 5.86 → 5.86 | 0.00 | ✗/✗ | 2.33 / 0.01 / 0.20 |
-| wheel | GES-154-trackpad-stream-small | 2.19 → 2.15 ±0.01 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 2.26 → 2.26 | 0.00 | ✓/✓ | 1.00 / 0.00 / 0.00 |
-| wheel | GES-154-trackpad-long | 4.20 → 4.24 ±0.01 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 4.25 → 4.25 | 0.00 | ✓/✓ | 2.60 / 0.01 / 16.70 |
-| wheel | FID-trackpad-back-desk | 7.08 → 4.79 ±0.01 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 4.81 → 4.81 | 0.00 | ✓/✓ | 2.33 / 0.00 / 16.60 |
+| navigation | UI-006-arrow-right | 0.37 → 0.37 ±0.00 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 0.37 → 0.37 | 0.00 | ✓/✓ | 0.12 / 0.01 / 0.20 |
+| navigation | FID-thumb-click-desk | 1.09 → 1.09 ±0.00 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 1.09 → 1.09 | 0.00 | ✓/✓ | 0.10 / 0.00 / 0.10 |
+| navigation | UI-110-key-repeat | 12.50 → 12.74 ±0.13 | 0.25 → 0.26 ±0.00 | ✗/✗ (0/3) | 12.75 → 12.75 | 0.25 | ✗/✗ | 185 / 0.01 / 33.40 |
+| wheel | GES-156-wheel-notch-40 | 0.45 → 0.45 ±0.01 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 0.43 → 0.43 | 0.00 | ✓/✓ | 0.07 / 0.00 / 0.00 |
+| wheel | GES-156-wheel-notch-100 | 1.40 → 1.40 ±0.00 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 1.40 → 1.40 | 0.00 | ✓/✓ | 0.08 / 0.00 / 0.00 |
+| wheel | GES-156-wheel-notch-100-back | 0.66 → 0.65 ±0.00 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 0.66 → 0.66 | 0.00 | ✓/✓ | 0.15 / 0.00 / 0.00 |
+| wheel | GES-156-wheel-notch-250 | 2.04 → 2.04 ±0.15 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 1.59 → 1.59 | 0.00 | ✓/✓ | 2.37 / 0.00 / 0.10 |
+| wheel | GES-156-wheel-notch-600 | 3.40 → 3.40 ±0.02 | 0.14 → 0.00 ±0.00 | ✓/✓ (3/3) | 3.43 → 3.43 | 0.00 | ✓/✓ | 4.13 / 0.00 / 16.70 |
+| wheel | GES-156-wheel-3notches | 2.59 → 2.58 ±0.00 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 3.45 → 3.45 | 0.00 | ✓/✓ | 0.58 / 0.00 / 0.10 |
+| wheel | UI-711-wheel-1000 | 0.68 → 0.68 ±0.54 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 2.33 → 2.33 | 0.00 | ✓/✓ | 0.10 / 0.00 / 16.70 |
+| wheel | GES-154-trackpad-stream | 5.85 → 5.84 ±0.01 | 0.00 → 0.00 ±0.00 | ✗/✗ (0/3) | 5.86 → 5.86 | 0.00 | ✗/✗ | 2.33 / 0.01 / 0.20 |
+| wheel | GES-154-trackpad-stream-small | 2.15 → 2.15 ±0.01 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 2.26 → 2.26 | 0.00 | ✓/✓ | 1.00 / 0.00 / 0.00 |
+| wheel | GES-154-trackpad-long | 4.24 → 4.23 ±0.00 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 4.25 → 4.25 | 0.00 | ✓/✓ | 2.60 / 0.01 / 16.70 |
+| wheel | FID-trackpad-back-desk | 4.79 → 4.78 ±0.23 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 4.81 → 4.81 | 0.00 | ✓/✓ | 2.33 / 0.00 / 16.60 |
 | wheel | FID-wheel-edge-start-desk | 0.00 → 0.00 ±0.00 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 0.00 → 0.00 | 0.00 | ✓/✓ | 0.00 / 0.00 / 0.00 |
 | wheel | FID-wheel-edge-end-desk | 0.34 → 0.34 ±0.00 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 0.34 → 0.34 | 0.00 | ✓/✓ | 0.00 / 0.00 / 0.00 |
-| wheel | GES-154-synth-mouse-gesture | 64.41 → 40.11 ±20.50 | 0.27 → 0.25 ±0.04 | ✗/✗ (0/3) | 403 → 403 | 0.00 | ✗/✗ | 6.25 / 0.03 / 15.60 |
-| touch | GES-V1-swipe | 4.43 → 4.35 ±0.01 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 4.31 → 4.31 | 0.00 | ✓/✓ | 1.14 / 0.00 / 16.70 |
-| touch | GES-V4b-flick-300-pixel | 3.90 → 4.10 ±0.01 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 3.16 → 3.16 | 0.00 | ✓/✓ | 3.11 / 0.00 / 33.30 |
-| touch | GES-V4b-flick-800-pixel | 3.27 → 3.20 ±0.00 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 3.28 → 3.28 | 0.00 | ✓/✓ | 0.28 / 0.00 / 0.10 |
-| touch | GES-V4b-flick-2000-pixel | 7.69 → 7.67 ±0.03 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 7.58 → 7.58 | 0.00 | ✓/✓ | 6.82 / 0.00 / 16.70 |
-| touch | GES-V4b-flick-4000-pixel | 15.46 → 15.40 ±0.05 | 0.00 → 0.00 ±0.00 | ✗/✓ (0/3) | 15.16 → 15.16 | 0.00 | ✗/✓ | 18.32 / 0.00 / 16.70 |
-| touch | GES-V4b-flick-800-desk | 10.63 → 10.63 ±0.00 | 0.00 → 0.00 ±0.00 | ✗/✗ (0/3) | 10.73 → 10.73 | 0.00 | ✗/✗ | 1.00 / 0.00 / 0.10 |
-| touch | GES-V4a-drag-0.4-pixel | 3.53 → 3.49 ±0.01 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 3.01 → 3.01 | 0.00 | ✓/✓ | 12.76 / 0.00 / 0.00 |
-| touch | GES-V4a-drag-0.6-pixel | 3.36 → 3.37 ±0.01 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 3.35 → 3.35 | 0.00 | ✓/✓ | 3.04 / 0.00 / 0.20 |
+| wheel | GES-154-synth-mouse-gesture | 38.82 → 70.02 ±36.35 | 0.24 → 0.28 ±0.02 | ✗/✗ (0/3) | 403 → 403 | 0.00 | ✗/✗ | 6.25 / 0.03 / 15.60 |
+| touch | GES-V1-swipe | 4.35 → 4.33 ±0.01 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 4.31 → 4.31 | 0.00 | ✓/✓ | 1.14 / 0.00 / 16.70 |
+| touch | GES-V4b-flick-300-pixel | 4.10 → 4.08 ±0.01 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 3.16 → 3.16 | 0.00 | ✓/✓ | 3.11 / 0.00 / 33.30 |
+| touch | GES-V4b-flick-800-pixel | 3.20 → 3.23 ±0.01 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 3.28 → 3.28 | 0.00 | ✓/✓ | 0.28 / 0.00 / 0.10 |
+| touch | GES-V4b-flick-2000-pixel | 7.69 → 7.71 ±0.02 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 7.58 → 7.58 | 0.00 | ✓/✓ | 6.82 / 0.00 / 16.70 |
+| touch | GES-V4b-flick-4000-pixel | 15.46 → 15.51 ±0.05 | 0.00 → 0.00 ±0.00 | ✗/✓ (0/3) | 15.16 → 15.16 | 0.00 | ✗/✓ | 18.32 / 0.00 / 16.70 |
+| touch | GES-V4b-flick-800-desk | 10.63 → 10.67 ±0.01 | 0.00 → 0.00 ±0.00 | ✗/✗ (0/3) | 10.73 → 10.73 | 0.00 | ✗/✗ | 1.00 / 0.00 / 0.10 |
+| touch | GES-V4a-drag-0.4-pixel | 3.49 → 3.48 ±0.01 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 3.01 → 3.01 | 0.00 | ✓/✓ | 12.76 / 0.00 / 0.00 |
+| touch | GES-V4a-drag-0.6-pixel | 3.37 → 3.38 ±0.01 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 3.35 → 3.35 | 0.00 | ✓/✓ | 3.04 / 0.00 / 0.20 |
 | touch | GES-V4c-reverse-pixel | 431 → 431 ±423 | 0.00 → 0.00 ±0.00 | ✗/✓ (1/3) | 432 → 432 | 0.00 | ✗/✓ | 432 / 0.00 / 16.80 |
 | touch | GES-152-edge-pixel | 0.26 → 0.26 ±0.00 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 0.01 → 0.01 | 0.00 | ✓/✓ | 0.00 / 0.00 / 0.00 |
-| touch | GES-155-interrupt-pixel | 7.68 → 7.62 ±0.01 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 7.54 → 7.54 | 0.00 | ✓/✓ | 3.27 / 0.00 / 16.70 |
-| zoom | GES-V8-double-click-desk | 0.07 → 0.10 ±0.00 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 0.06 → 0.06 | 0.00 | ✓/✓ | 0.32 / 0.00 / 0.00 |
-| zoom | FID-dblclick-zoom-out-desk | 0.23 → 0.15 ±0.01 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 0.09 → 0.09 | 0.00 | ✓/✓ | 0.14 / 0.01 / 0.00 |
+| touch | GES-155-interrupt-pixel | 7.62 → 7.57 ±0.01 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 7.54 → 7.54 | 0.00 | ✓/✓ | 3.27 / 0.00 / 16.70 |
+| zoom | GES-V8-double-click-desk | 0.10 → 0.06 ±0.03 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 0.06 → 0.06 | 0.00 | ✓/✓ | 0.32 / 0.00 / 0.00 |
+| zoom | FID-dblclick-zoom-out-desk | 0.15 → 0.11 ±0.02 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 0.09 → 0.09 | 0.00 | ✓/✓ | 0.14 / 0.01 / 0.00 |
 | zoom | GES-V8-double-tap-pixel | 0.66 → 0.66 ±0.00 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 0.34 → 0.34 | 0.00 | ✓/✓ | 0.23 / 0.00 / 0.00 |
-| zoom | GES-V8-ctrl-wheel-pinch | 2.19 → 5.58 ±4.84 | 0.00 → 0.00 ±0.00 | ✗/✓ (1/3) | 0.76 → 0.76 | 0.00 | ✓/✓ | 11.09 / 0.00 / 0.20 |
-| zoom | FID-pan-coast-desk | 0.42 → 0.19 ±0.01 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 0.12 → 0.12 | 0.00 | ✓/✓ | 0.42 / 0.00 / 0.00 |
+| zoom | GES-V8-ctrl-wheel-pinch | 5.61 → 0.88 ±0.00 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 0.76 → 0.76 | 0.00 | ✓/✓ | 11.09 / 0.00 / 0.20 |
+| zoom | FID-pan-coast-desk | 0.19 → 0.20 ±0.04 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 0.12 → 0.12 | 0.00 | ✓/✓ | 0.42 / 0.00 / 0.00 |
 | zoom | FID-pan-coast-pixel | 0.97 → 0.97 ±0.00 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 6.10 → 6.10 | 0.00 | ✓/✓ | 0.27 / 0.00 / 0.00 |
-| zoom | GES-V8-plus-keys | 5.73 → 0.25 ±0.01 | 0.01 → 0.00 ±0.00 | ✓/✓ (3/3) | 0.21 → 0.21 | 0.00 | ✓/✓ | 2.32 / 0.00 / 17.10 |
-| zoom | FID-zoom-buttons-desk | 0.35 → 0.09 ±0.03 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 0.18 → 0.18 | 0.00 | ✓/✓ | 0.36 / 0.00 / 0.10 |
-| zoom | AT-F09-zoom-in-disable-focus | 4.46 → 0.06 ±0.03 | 0.01 → 0.00 ±0.00 | ✓/✓ (3/3) | 0.21 → 0.21 | 0.00 | ✓/✓ | 0.73 / 0.00 / 0.10 |
+| zoom | GES-V8-plus-keys | 0.26 → 0.31 ±0.09 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 0.21 → 0.21 | 0.00 | ✓/✓ | 2.32 / 0.00 / 17.10 |
+| zoom | FID-zoom-buttons-desk | 0.10 → 0.15 ±0.03 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 0.18 → 0.18 | 0.00 | ✓/✓ | 0.36 / 0.00 / 0.10 |
+| zoom | AT-F09-zoom-in-disable-focus | 0.06 → 0.15 ±0.01 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 0.21 → 0.21 | 0.00 | ✓/✓ | 0.73 / 0.00 / 0.10 |
 | pull | GES-V6-pull-90 | 2.02 → 2.02 ±0.00 | 0.01 → 0.01 ±0.00 | ✗/✓ (0/3) | 1.83 → 1.83 | 0.01 | ✗/✓ | 1.84 / 0.01 / 0.00 |
-| pull | GES-V6-pull-110-narrow | 1.88 → 1.89 ±0.00 | 0.02 → 0.02 ±0.00 | ✗/✗ (0/3) | 2.10 → 2.10 | 0.01 | ✗/✗ | 2.06 / 0.01 / 16.70 |
+| pull | GES-V6-pull-110-narrow | 1.89 → 1.89 ±0.00 | 0.02 → 0.02 ±0.00 | ✗/✗ (0/3) | 2.10 → 2.10 | 0.01 | ✗/✗ | 2.06 / 0.01 / 16.70 |
 | pull | GES-V6-flick-30-narrow | 0.95 → 0.95 ±0.00 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 0.25 → 0.25 | 0.00 | ✓/✓ | 6.81 / 0.05 / 16.70 |
 | pull | UI-700-pull-release-100 | 2.19 → 2.19 ±0.00 | 0.02 → 0.02 ±0.00 | ✗/✗ (0/3) | 0.02 → 0.02 | 0.00 | ✓/✓ | 1.01 / 0.01 / 0.00 |
-| pull | UI-700-pull-reverse-midflight | 0.95 → 1.31 ±0.00 | 0.00 → 0.01 ±0.00 | ✓/✓ (3/3) | 1.12 → 1.12 | 0.01 | ✓/✓ | 1.11 / 0.01 / 0.00 |
+| pull | UI-700-pull-reverse-midflight | 1.31 → 1.32 ±0.00 | 0.01 → 0.01 ±0.00 | ✓/✓ (3/3) | 1.12 → 1.12 | 0.01 | ✓/✓ | 1.11 / 0.01 / 0.00 |
 | pull | GES-850-wheel-pull | 0.43 → 0.43 ±0.00 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 0.43 → 0.43 | 0.00 | ✓/✓ | 0.14 / 0.00 / 0.00 |
 | pull | GES-850-wheel-pull-dismiss | 0.43 → 0.43 ±0.00 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 0.43 → 0.43 | 0.00 | ✓/✓ | 0.15 / 0.00 / 0.10 |
 | keys | UI-202-tab-order | 0.00 → 0.00 ±0.00 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 0.00 → 0.00 | 0.00 | ✓/✓ | 0.00 / 0.00 / 0.10 |
-| keys | UI-208-escape-ring | 0.53 → 0.50 ±0.00 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 0.50 → 0.50 | 0.00 | ✓/✓ | 0.13 / 0.00 / 0.10 |
+| keys | UI-208-escape-ring | 0.50 → 0.50 ±0.00 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 0.50 → 0.50 | 0.00 | ✓/✓ | 0.13 / 0.00 / 0.10 |
 | keys | UI-710-layout-toggle | 0.00 → 0.00 ±0.00 | 0.00 → 0.00 ±0.00 | ✓/✓ (3/3) | 0.00 → 0.00 | 0.00 | ✓/✓ | 0.00 / 0.00 / 0.00 |
 
 Against ramka.dev's own variation (`compare.mjs` envelope, new in this pass): the port's ±1f error against each
@@ -466,15 +467,15 @@ per-frame min–max band (one-frame shift allowed; item_rect only while both sid
 |---|---|---|---|---|
 | MOR-open-click-0 | web | 0.50–0.50 | 0.00–0.20 | 0.00 / 0.00 |
 | MOR-open-click-0 | headless | 0.50–0.50 | 0.00–0.20 | 0.00 / 0.00 |
-| MOR-open-tap-narrow | web | 0.37–0.59 | 0.00–0.26 | 0.26 / 0.00 |
+| MOR-open-tap-narrow | web | 0.37–0.57 | 0.00–0.26 | 0.26 / 0.00 |
 | MOR-open-tap-narrow | headless | 0.17–0.44 | 0.00–0.26 | 0.01 / 0.00 |
 | MOR-close-escape-0 | web | 0.50–0.50 | 0.00–0.11 | 0.00 / 0.00 |
 | MOR-close-escape-0 | headless | 0.50–0.50 | 0.00–0.11 | 0.00 / 0.00 |
-| FID-escape-narrow | web | 0.37–0.48 | 0.00–0.31 | 0.26 / 0.00 |
+| FID-escape-narrow | web | 0.37–0.46 | 0.00–0.31 | 0.26 / 0.00 |
 | FID-escape-narrow | headless | 0.17–0.40 | 0.00–0.31 | 0.01 / 0.00 |
 | FID-close-button-desk | web | 0.50–0.52 | 0.00–0.30 | 0.34 / 0.00 |
 | FID-close-button-desk | headless | 0.50–0.52 | 0.00–0.30 | 0.34 / 0.00 |
-| EMU-006-close-far | web | 1.50–1.73 | 0.00–416 | 0.43 / 0.00 |
+| EMU-006-close-far | web | 1.51–1.76 | 0.00–416 | 0.43 / 0.00 |
 | EMU-006-close-far | headless | 1.50–2.01 | 0.00–416 | 0.43 / 0.00 |
 | OPN-reduced-motion-open | web | 0.00–0.00 | 0.00–0.00 | 0.00 / 0.00 |
 | OPN-reduced-motion-open | headless | 0.00–0.00 | 0.00–0.00 | 0.00 / 0.00 |
@@ -484,75 +485,75 @@ per-frame min–max band (one-frame shift allowed; item_rect only while both sid
 | UI-006-arrow-right | headless | 0.37–0.37 | 0.00–0.12 | 0.37 / 0.00 |
 | FID-thumb-click-desk | web | 1.09–1.09 | 0.00–0.10 | 1.09 / 0.00 |
 | FID-thumb-click-desk | headless | 1.09–1.09 | 0.00–0.10 | 1.09 / 0.00 |
-| UI-110-key-repeat | web | 12.50–246 | 0.00–185 | 5.06 / 0.00 |
+| UI-110-key-repeat | web | 12.74–245 | 0.00–185 | 5.00 / 0.00 |
 | UI-110-key-repeat | headless | 12.75–245 | 0.00–185 | 5.04 / 0.00 |
-| GES-156-wheel-notch-40 | web | 0.45–0.48 | 0.00–0.07 | 0.45 / 0.00 |
+| GES-156-wheel-notch-40 | web | 0.45–0.49 | 0.00–0.07 | 0.45 / 0.00 |
 | GES-156-wheel-notch-40 | headless | 0.43–0.46 | 0.00–0.07 | 0.43 / 0.00 |
-| GES-156-wheel-notch-100 | web | 1.25–1.40 | 0.00–0.08 | 1.38 / 0.00 |
+| GES-156-wheel-notch-100 | web | 1.19–1.40 | 0.00–0.08 | 1.39 / 0.00 |
 | GES-156-wheel-notch-100 | headless | 1.01–1.40 | 0.00–0.08 | 1.38 / 0.00 |
-| GES-156-wheel-notch-100-back | web | 0.53–0.66 | 0.00–0.15 | 0.57 / 0.00 |
+| GES-156-wheel-notch-100-back | web | 0.52–0.65 | 0.00–0.15 | 0.57 / 0.00 |
 | GES-156-wheel-notch-100-back | headless | 0.53–0.66 | 0.00–0.15 | 0.57 / 0.00 |
 | GES-156-wheel-notch-250 | web | 2.04–3.54 | 0.00–2.37 | 2.02 / 0.00 |
 | GES-156-wheel-notch-250 | headless | 1.59–3.09 | 0.00–2.37 | 1.57 / 0.00 |
-| GES-156-wheel-notch-600 | web | 2.65–3.40 | 0.00–4.13 | 0.43 / 0.00 |
+| GES-156-wheel-notch-600 | web | 3.40–104 | 0.00–4.13 | 0.43 / 0.00 |
 | GES-156-wheel-notch-600 | headless | 3.43–104 | 0.00–4.13 | 0.43 / 0.00 |
-| GES-156-wheel-3notches | web | 2.59–2.66 | 0.00–0.58 | 2.26 / 0.00 |
+| GES-156-wheel-3notches | web | 2.58–2.65 | 0.00–0.58 | 2.00 / 0.00 |
 | GES-156-wheel-3notches | headless | 3.45–3.45 | 0.00–0.58 | 3.45 / 0.00 |
 | UI-711-wheel-1000 | web | 0.68–3.62 | 0.00–0.10 | 0.68 / 0.00 |
 | UI-711-wheel-1000 | headless | 2.33–3.64 | 0.00–0.10 | 2.33 / 0.00 |
-| GES-154-trackpad-stream | web | 5.79–5.88 | 0.00–2.33 | 5.79 / 0.00 |
+| GES-154-trackpad-stream | web | 5.77–5.87 | 0.00–2.33 | 5.78 / 0.00 |
 | GES-154-trackpad-stream | headless | 5.82–5.89 | 0.00–2.33 | 5.81 / 0.00 |
-| GES-154-trackpad-stream-small | web | 1.93–2.15 | 0.00–1.00 | 1.11 / 0.00 |
+| GES-154-trackpad-stream-small | web | 1.93–2.15 | 0.00–1.00 | 1.10 / 0.00 |
 | GES-154-trackpad-stream-small | headless | 1.94–2.26 | 0.00–1.00 | 1.20 / 0.00 |
-| GES-154-trackpad-long | web | 4.24–5.59 | 0.00–2.60 | 4.07 / 0.00 |
+| GES-154-trackpad-long | web | 4.23–6.03 | 0.00–2.60 | 4.06 / 0.00 |
 | GES-154-trackpad-long | headless | 4.25–5.51 | 0.00–2.60 | 4.09 / 0.00 |
-| FID-trackpad-back-desk | web | 4.79–9.20 | 0.00–2.33 | 4.63 / 0.00 |
+| FID-trackpad-back-desk | web | 4.78–9.43 | 0.00–2.33 | 4.63 / 0.00 |
 | FID-trackpad-back-desk | headless | 4.81–8.73 | 0.00–2.33 | 4.65 / 0.00 |
 | FID-wheel-edge-start-desk | web | 0.00–0.00 | 0.00–0.00 | 0.00 / 0.00 |
 | FID-wheel-edge-start-desk | headless | 0.00–0.00 | 0.00–0.00 | 0.00 / 0.00 |
 | FID-wheel-edge-end-desk | web | 0.34–0.34 | 0.00–0.00 | 0.34 / 0.00 |
 | FID-wheel-edge-end-desk | headless | 0.34–0.34 | 0.00–0.00 | 0.34 / 0.00 |
-| GES-154-synth-mouse-gesture | web | 33.00–39.54 | 0.00–6.25 | 32.47 / 0.00 |
+| GES-154-synth-mouse-gesture | web | 42.69–48.94 | 0.00–6.25 | 42.06 / 0.00 |
 | GES-154-synth-mouse-gesture | headless | 403–403 | 0.00–6.25 | 403 / 0.00 |
-| GES-V1-swipe | web | 4.35–4.46 | 0.00–1.14 | 4.35 / 0.00 |
+| GES-V1-swipe | web | 4.33–4.44 | 0.00–1.14 | 4.33 / 0.00 |
 | GES-V1-swipe | headless | 4.31–4.42 | 0.00–1.14 | 4.31 / 0.00 |
-| GES-V4b-flick-300-pixel | web | 1.55–4.10 | 0.00–3.11 | 1.18 / 0.00 |
+| GES-V4b-flick-300-pixel | web | 1.98–4.07 | 0.00–3.11 | 1.18 / 0.00 |
 | GES-V4b-flick-300-pixel | headless | 1.19–3.16 | 0.00–3.11 | 1.18 / 0.00 |
-| GES-V4b-flick-800-pixel | web | 3.20–6.19 | 0.00–0.28 | 3.12 / 0.00 |
+| GES-V4b-flick-800-pixel | web | 3.23–5.93 | 0.00–0.28 | 3.15 / 0.00 |
 | GES-V4b-flick-800-pixel | headless | 3.28–5.79 | 0.00–0.28 | 3.20 / 0.00 |
-| GES-V4b-flick-2000-pixel | web | 7.43–7.88 | 0.00–6.82 | 7.51 / 0.00 |
+| GES-V4b-flick-2000-pixel | web | 7.45–7.89 | 0.00–6.82 | 7.52 / 0.00 |
 | GES-V4b-flick-2000-pixel | headless | 7.40–7.83 | 0.00–6.82 | 7.40 / 0.00 |
-| GES-V4b-flick-4000-pixel | web | 15.07–16.04 | 0.00–18.32 | 3.01 / 0.00 |
+| GES-V4b-flick-4000-pixel | web | 15.10–15.98 | 0.00–18.32 | 3.00 / 0.00 |
 | GES-V4b-flick-4000-pixel | headless | 14.84–15.34 | 0.00–18.32 | 1.89 / 0.00 |
-| GES-V4b-flick-800-desk | web | 10.37–10.63 | 0.00–1.00 | 10.56 / 0.00 |
+| GES-V4b-flick-800-desk | web | 10.42–10.68 | 0.00–1.00 | 10.61 / 0.00 |
 | GES-V4b-flick-800-desk | headless | 10.47–10.73 | 0.00–1.00 | 10.66 / 0.00 |
-| GES-V4a-drag-0.4-pixel | web | 2.94–10.46 | 0.00–12.76 | 2.42 / 0.00 |
+| GES-V4a-drag-0.4-pixel | web | 2.94–10.45 | 0.00–12.76 | 2.42 / 0.00 |
 | GES-V4a-drag-0.4-pixel | headless | 2.94–9.52 | 0.00–12.76 | 2.44 / 0.00 |
-| GES-V4a-drag-0.6-pixel | web | 3.34–3.42 | 0.00–3.04 | 3.34 / 0.00 |
+| GES-V4a-drag-0.6-pixel | web | 3.35–3.41 | 0.00–3.04 | 3.35 / 0.00 |
 | GES-V4a-drag-0.6-pixel | headless | 3.29–3.37 | 0.00–3.04 | 3.29 / 0.00 |
-| GES-V4c-reverse-pixel | web | 8.87–431 | 0.00–432 | 7.73 / 0.00 |
+| GES-V4c-reverse-pixel | web | 8.15–431 | 0.00–432 | 7.45 / 0.00 |
 | GES-V4c-reverse-pixel | headless | 8.00–432 | 0.00–432 | 7.80 / 0.00 |
 | GES-152-edge-pixel | web | 0.26–0.26 | 0.00–0.00 | 0.26 / 0.00 |
 | GES-152-edge-pixel | headless | 0.01–0.01 | 0.00–0.00 | 0.01 / 0.00 |
-| GES-155-interrupt-pixel | web | 7.58–7.63 | 0.00–3.27 | 7.44 / 0.00 |
+| GES-155-interrupt-pixel | web | 7.54–7.67 | 0.00–3.27 | 7.48 / 0.00 |
 | GES-155-interrupt-pixel | headless | 7.54–7.69 | 0.00–3.27 | 7.51 / 0.00 |
-| GES-V8-double-click-desk | web | 0.10–0.23 | 0.00–0.32 | 0.00 / 0.00 |
+| GES-V8-double-click-desk | web | 0.06–0.28 | 0.00–0.32 | 0.01 / 0.00 |
 | GES-V8-double-click-desk | headless | 0.06–0.28 | 0.00–0.32 | 0.00 / 0.00 |
-| FID-dblclick-zoom-out-desk | web | 0.05–0.29 | 0.00–0.14 | 0.00 / 0.00 |
+| FID-dblclick-zoom-out-desk | web | 0.02–0.24 | 0.00–0.14 | 0.00 / 0.00 |
 | FID-dblclick-zoom-out-desk | headless | 0.09–0.22 | 0.00–0.14 | 0.00 / 0.00 |
 | GES-V8-double-tap-pixel | web | 0.66–0.66 | 0.00–0.23 | 0.66 / 0.00 |
 | GES-V8-double-tap-pixel | headless | 0.34–0.35 | 0.00–0.23 | 0.34 / 0.00 |
-| GES-V8-ctrl-wheel-pinch | web | 5.61–14.41 | 0.00–11.09 | 16354 / 0.00 |
+| GES-V8-ctrl-wheel-pinch | web | 0.88–14.34 | 0.00–11.09 | 12273 / 0.00 |
 | GES-V8-ctrl-wheel-pinch | headless | 0.76–14.95 | 0.00–11.09 | 52150 / 0.00 |
-| FID-pan-coast-desk | web | 0.19–0.25 | 0.00–0.42 | 0.00 / 0.00 |
+| FID-pan-coast-desk | web | 0.20–0.25 | 0.00–0.42 | 0.00 / 0.00 |
 | FID-pan-coast-desk | headless | 0.05–0.50 | 0.00–0.42 | 0.03 / 0.00 |
 | FID-pan-coast-pixel | web | 0.97–0.97 | 0.00–0.27 | 0.97 / 0.00 |
 | FID-pan-coast-pixel | headless | 5.88–6.10 | 0.00–0.27 | 5.95 / 0.00 |
-| GES-V8-plus-keys | web | 0.26–2.25 | 0.00–2.32 | 0.00 / 0.00 |
+| GES-V8-plus-keys | web | 0.31–2.31 | 0.00–2.32 | 0.00 / 0.00 |
 | GES-V8-plus-keys | headless | 0.21–2.53 | 0.00–2.32 | 0.00 / 0.00 |
-| FID-zoom-buttons-desk | web | 0.10–0.36 | 0.00–0.36 | 0.00 / 0.00 |
+| FID-zoom-buttons-desk | web | 0.15–0.25 | 0.00–0.36 | 0.00 / 0.00 |
 | FID-zoom-buttons-desk | headless | 0.10–0.54 | 0.00–0.36 | 0.10 / 0.00 |
-| AT-F09-zoom-in-disable-focus | web | 0.06–0.77 | 0.00–0.73 | 0.00 / 0.00 |
+| AT-F09-zoom-in-disable-focus | web | 0.09–0.86 | 0.00–0.73 | 0.02 / 0.00 |
 | AT-F09-zoom-in-disable-focus | headless | 0.21–0.65 | 0.00–0.73 | 0.00 / 0.00 |
 | GES-V6-pull-90 | web | 1.96–2.02 | 0.00–1.84 | 1.94 / 0.01 |
 | GES-V6-pull-90 | headless | 1.23–1.83 | 0.00–1.84 | 1.22 / 0.00 |
@@ -560,9 +561,9 @@ per-frame min–max band (one-frame shift allowed; item_rect only while both sid
 | GES-V6-pull-110-narrow | headless | 0.32–4.97 | 0.00–2.06 | 0.06 / 0.00 |
 | GES-V6-flick-30-narrow | web | 0.95–6.75 | 0.00–6.81 | 0.95 / 0.00 |
 | GES-V6-flick-30-narrow | headless | 0.25–6.56 | 0.00–6.81 | 0.01 / 0.00 |
-| UI-700-pull-release-100 | web | 2.15–2.19 | 0.00–1.01 | 2.13 / 0.02 |
+| UI-700-pull-release-100 | web | 2.16–2.19 | 0.00–1.01 | 2.13 / 0.02 |
 | UI-700-pull-release-100 | headless | 0.02–1.06 | 0.00–1.01 | 0.01 / 0.00 |
-| UI-700-pull-reverse-midflight | web | 0.95–1.31 | 0.00–1.11 | 0.95 / 0.00 |
+| UI-700-pull-reverse-midflight | web | 0.95–1.32 | 0.00–1.11 | 0.95 / 0.00 |
 | UI-700-pull-reverse-midflight | headless | 0.02–1.12 | 0.00–1.11 | 0.02 / 0.00 |
 | GES-850-wheel-pull | web | 0.43–0.43 | 0.00–0.14 | 0.43 / 0.00 |
 | GES-850-wheel-pull | headless | 0.43–7.67 | 0.00–0.14 | 0.43 / 0.00 |
@@ -668,25 +669,27 @@ Remaining (not port-fixable or not the lightbox):
 
 ## What still differs
 
-See docs/DEVIATIONS.md for the full list with spec ids. Strict-gate failures: web 12 (run 2) / 10 (run 1), headless
-9. Per row: measured error / tolerance (web run 2; run 1 where it differs); live = ramka.dev's own worst repeat
-against the reference (`live-spread.json`); px = ±1f position error, op = ±1f opacity error, disc = worst discrete
-offset / mismatches.
+See docs/DEVIATIONS.md for the full list with spec ids. Strict-gate failures: web 11 (run 1) / 10 (run 2),
+headless 9. Per row: measured error / tolerance (web run 2; run 1 where it differs); live = ramka.dev's own worst
+repeat against the reference (`live-spread.json`); px = ±1f position error, op = ±1f opacity error, disc = worst
+discrete offset / mismatches.
 
 | scenario | lanes | measured / tolerance | live spread | reason |
 |---|---|---|---|---|
-| MOR-open-tap-narrow | both | disc 33.3 / 16.8 ms, 1 mismatch (zoom_in_disabled), op 0.001 | 0.26 px, 33.4 ms | ramka.dev shows Zoom in disabled on the prepare frame in 4 of 6 recorded runs, the port never; live variation |
-| UI-110-key-repeat | both | px 12.5 web / 12.8 headless / 8.05; 8 discrete mismatches | 185 px, 33.4 ms | key repeat steps while React renders between steps (DEVIATIONS UI-110 trigger); inside live's 185 px spread |
-| GES-156-wheel-notch-600 | web | op 0.139 / 0.01, disc 33.4 ms (index a frame late in 2 of 3 runs both times; 0/3, 1/3 pass) | 4.13 px, 16.7 ms | the wheel lands 0.17 ms after a vsync (phase 16.5); the web host hands it to the scroller on either side of its dispatch frame; not resolved; headless passes |
-| GES-154-trackpad-stream | both | disc 16.8 / 16.8 ms (px 5.9 / 8.05) | 2.33 px, 0.2 ms | ramka.dev's snap back keeps running under the next wheel updates (4.2 px); a two-frame overlap model broke three other wheel rows (see "Investigated in this pass") |
-| GES-154-synth-mouse-gesture | both | px 38.8 web / 403 headless / 8.05 | 6.25 px | CDP `synthesizeScrollGesture` (phased input + Chrome's fling; headless has no equivalent) |
+| MOR-open-tap-narrow | both | disc 33.3 / 16.8 ms, 1 mismatch (zoom_in_disabled), op 0.001 | 0.26 px, 33.4 ms | ramka.dev's lazy zoom chunk loads over the network from the tap's `pointerdown` (cold cache): Zoom in disabled until 63.8–146.9 ms across 7 identical runs; the port has no lazy chunk |
+| UI-110-key-repeat | both | px 12.7 web / 12.8 headless / 8.05; 8 discrete mismatches | 185 px, 33.4 ms | key repeat steps while React renders between steps (DEVIATIONS UI-110 trigger); inside live's 185 px spread |
+| GES-154-trackpad-stream | both | disc 16.8 / 16.8 ms (px 5.9 / 8.05) | 2.33 px, 0.2 ms | three short frames on ramka.dev (−1.8, −1.2, −3 px) around the wheel-end snap and Chrome coalescing the 48 + 64 ms wheels into one event (re-derived above); no rule found that keeps the other wheel rows |
+| GES-154-synth-mouse-gesture | both | px 48.8 web (58.6–69.7 run 1) / 403 headless / 8.05 | 6.25 px | CDP `synthesizeScrollGesture` (phased input + Chrome's fling; headless has no equivalent) |
 | GES-V4b-flick-4000-pixel | both | px 15.5 web / 15.2 headless / 8.64 | 18.3 px | inside live's spread (passes the spread gate) |
-| GES-V4b-flick-800-desk | both | px 10.6 / 8.05 | 1.00 px | desk touch drags scroll every other frame until the active index changes (probed in this pass); not modelled yet |
-| GES-V4c-reverse-pixel | both | px 431 / 8.64, 3 mismatches (web run 1: 8.6 px, passes) | 432 px | bimodal on ramka.dev; the web port now lands in either mode (2/3 and 1/3 runs) |
-| GES-V8-ctrl-wheel-pinch | web run 2 | zoom scale 0.011 / 0.01 (px 5.6 / 8.05), 1/3 runs pass (run 1: 2/3, median passes) | 11.1 px | web run-to-run; not resolved; headless passes |
+| GES-V4b-flick-800-desk | both | px 10.7 / 8.05 | 1.00 px | desk touch drags update every other frame until the index changes, plus compositor-side updates; the model fixes this row (3.2 px) but regresses flick-2000 / reverse / sweep-6000-desk, so it is not kept |
+| GES-V4c-reverse-pixel | both | px 431 / 8.64, 3 mismatches (1/3 web runs pass, 8.4 px) | 432 px | bimodal on ramka.dev |
+| GES-V8-ctrl-wheel-pinch | web run 1 | zoom scale 0.011 / 0.01 (px 5.5 / 8.05), 1/3 runs pass (run 2: 3/3, 0.88 px) | 11.1 px | web run-to-run; headless passes |
 | GES-V6-pull-90 | both | op 0.014 / 0.01 (px 1.8–2.0) | op 0.014 | at live's own spread (passes the spread gate) |
-| GES-V6-pull-110-narrow | both | op 0.015 / 0.01 | op 0.015 (new probes: up to 0.059) | Chrome coalesces different early moves every run on ramka.dev (probed); the port matches the uncoalesced run |
+| GES-V6-pull-110-narrow | both | op 0.015 / 0.01 | op 0.015 (probes: up to 0.059) | Chrome coalesces different early moves every run on ramka.dev; the port matches the uncoalesced run |
 | UI-700-pull-release-100 | web | op 0.016 / 0.01 (headless 0.000) | op 0.008 | the Rune page receives the 128 ms move after the frame that should show it (Chrome's touch delivery to Rune's canvas) |
+
+Pixel differences left: photos (ramka.dev's re-encoded images), glyph antialiasing in caption and tooltip, the
+tooltip arrow shape (UI-617) and the port's lower page sections (headings only, UI-600) seen through a pull.
 
 The acceptance harness runs the shipped binding's Chrome input-queue emulations (no off switch; DEVIATIONS
 "acceptance harness timing").
