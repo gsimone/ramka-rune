@@ -19,5 +19,9 @@ web-sys = { workspace = true, features = [
     "TouchList", "Touch", "Performance", "MediaQueryList", "AnimationTimeline", "DocumentTimeline",
 ] }
 
+[[example]]
+name = "minimal"
+test = true   # `cargo test -p ramka` runs its headless test (the README example)
+
 [lints]
 workspace = true
