@@ -71,6 +71,9 @@ pub(super) struct WebClock {
     pub(super) raf: Option<f64>,
     /// Pointer id of the drag Rune routed to Content.
     drag_id: Option<i32>,
+    /// The frame time a discrete input task applied inputs at (the predicted next frame): that frame runs at
+    /// exactly this time, so its core frame does not run a fraction of a ms before the inputs it follows.
+    ahead: Option<f64>,
 }
 
 impl LightboxState {
@@ -105,17 +108,34 @@ impl LightboxState {
         if let Some(f) = self.web.framed {
             now = now.max(f);
         }
+        if !in_frame {
+            // Inputs this task applied run at the next frame's time: so do its later polls (their measurements).
+            if let Some(a) = self.web.ahead {
+                now = now.max(a);
+            }
+        } else if let Some(a) = self.web.ahead.take()
+            && (now - a).abs() < 2.0
+        {
+            now = a;
+        }
         (now, in_frame)
     }
 
-    /// The lightbox time an input handler runs at: the current frame time (between frames: the last one's).
-    pub(super) fn web_handler_now(&self, tx: &Tx) -> f64 {
+    /// The current frame's time on the lightbox clock (between frames: the last one's).
+    fn web_frame_base(&self, tx: &Tx) -> f64 {
         let off = self.web.raw.as_ref().and_then(|r| r.borrow().off);
         let t = crate::raw_web::timeline_now()
             .zip(off)
             .map(|(t, off)| t - off);
         let now = t.unwrap_or(tx.clock() * 1000.0);
         self.web.framed.map_or(now, |f| now.max(f))
+    }
+
+    /// The lightbox time an input handler runs at: the current frame time (between frames: the last one's, or
+    /// the next one's once this task applied inputs at it).
+    pub(super) fn web_handler_now(&self, tx: &Tx) -> f64 {
+        let now = self.web_frame_base(tx);
+        self.web.ahead.map_or(now, |a| now.max(a))
     }
 
     /// `LightboxState::input_now` on the web: the frame time if the input's time is not past it, else the next
@@ -370,6 +390,35 @@ impl LightboxState {
                 for p in items {
                     self.web_apply(p, frame_now);
                 }
+                self.flush(tx);
+            }
+        } else if !in_frame {
+            // A discrete input task between frames (click, key, mouse press/release): the inputs the next
+            // frame's time reaches are applied now, at that frame's time, so Rune's immediate commit of this
+            // task builds and lays out what they change (a mounted overlay) before the frame — the headless
+            // lane dispatches them in zero-length frames before the frame's core frame, and ramka.dev renders
+            // and lays out in the event task (flushSync). The core frame still runs in the next frame.
+            let next = self.web_frame_base(tx) + 1000.0 / 60.0;
+            let n = self
+                .web
+                .pending
+                .iter()
+                .take_while(|p| !p.after_frame() && p.t - p.slack <= next)
+                .count();
+            if n > 0 {
+                let items: Vec<Pending> = self.web.pending.drain(..n).collect();
+                for p in items {
+                    if js_sys::Reflect::get(&js_sys::global(), &"__ramkaDebug".into())
+                        .ok()
+                        .is_some_and(|v| v.is_truthy())
+                    {
+                        web_sys::console::log_1(
+                            &format!("apply-in-task t {:.2} at {next:.2}", p.t).into(),
+                        );
+                    }
+                    self.web_apply(p, next);
+                }
+                self.web.ahead = Some(next);
                 self.flush(tx);
             }
         }

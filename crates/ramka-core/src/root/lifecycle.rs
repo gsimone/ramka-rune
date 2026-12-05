@@ -749,8 +749,9 @@ impl Root {
         self.after_update(f);
     }
 
-    /// Focus was returned by a `requestAnimationFrame` callback of the current frame: the page's own rAF
-    /// callbacks registered before it (ramka.dev's sampler) still saw the previous focus.
+    /// Focus was returned by a `requestAnimationFrame` callback of the current frame, or by the morph close's
+    /// `finished` settling in it: the page's own rAF callbacks registered before it (ramka.dev's sampler) still
+    /// saw the previous focus.
     pub fn focus_returned_in_raf(&self) -> bool {
         self.raf_focus_frame == Some(self.clock.frame)
     }
@@ -1616,6 +1617,11 @@ impl Root {
         self.unlock_scroll();
         self.preparing = false;
         self.mounted = false;
+        if self.in_frame {
+            // The morph's `finished` settles in the frame's animation update, after its rAF callbacks: the
+            // page's rAF code (ramka.dev's sampler) reads the returned focus a frame later, as for a rAF return.
+            self.raf_focus_frame = Some(self.clock.frame);
+        }
         self.focus_return_target(trigger);
         self.push_event(LightboxEvent::OpenChangeComplete(false));
     }

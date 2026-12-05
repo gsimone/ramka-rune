@@ -95,6 +95,9 @@ pub struct LightboxState {
     now_ms: f64,
     /// Clock (s) of the Rune frame in which the core frame waited for the freshly mounted overlay's layout.
     mount_waited: Option<f64>,
+    /// The focus the effects of the current poll asked Rune for (`Some(None)`: blur); Rune moves it at this
+    /// frame's commit, after the poll (web trace: the presented focus).
+    focus_asked: Option<Option<String>>,
     sent_items: Option<Vec<ItemSpec>>,
     sent_triggers: Option<Vec<TriggerSpec>>,
     sent_env: Option<Environment>,
@@ -150,6 +153,7 @@ impl LightboxState {
             framed_now: false,
             now_ms: 0.0,
             mount_waited: None,
+            focus_asked: None,
             sent_items: None,
             sent_triggers: None,
             sent_env: None,
@@ -189,6 +193,7 @@ impl LightboxState {
         let (now, in_frame) = (now_s * 1000.0, !crate::clock::replay_hold_frame());
         self.now_ms = now;
         self.framed_now = false;
+        self.focus_asked = None;
         #[cfg(target_arch = "wasm32")]
         match crate::raw_web::perf_now().and_then(|p| self.web_ms(p)) {
             Some(t) => self.clock.anchor(t),
@@ -230,6 +235,15 @@ impl LightboxState {
                 .is_none_or(|m| m.content.is_none());
         if !mounted {
             self.mount_waited = None;
+        } else if self.mount_waited.is_none()
+            && self
+                .sent_measurements
+                .as_ref()
+                .is_some_and(|m| m.content.is_some())
+        {
+            // Measured before its first frame (laid out by the input's own commit): the mount needs no wait,
+            // and a later unmeasured Content (the close ghost) must not start one.
+            self.mount_waited = Some(now_s);
         }
         if defer {
             self.deferred_at = Some(now_s);
@@ -258,6 +272,28 @@ impl LightboxState {
             }
         }
         self.flush(tx);
+        #[cfg(target_arch = "wasm32")]
+        if js_sys::Reflect::get(&js_sys::global(), &"__ramkaDebug".into())
+            .ok()
+            .is_some_and(|v| v.is_truthy())
+        {
+            let v = self.view();
+            web_sys::console::log_1(
+                &format!(
+                    "poll perf {:.2} now {now:.2} in_frame {in_frame} framed {} raf {:?} mounted {} open {} morph {:?} flight {:?} focused {:?} asked {:?}",
+                    crate::raw_web::perf_now().unwrap_or(0.0),
+                    self.framed_now,
+                    self.web.raf,
+                    v.mounted,
+                    v.open,
+                    v.morph.phase,
+                    v.morph.flight.map(|f| f.clip.left),
+                    tx.focused(),
+                    self.focus_asked
+                )
+                .into(),
+            );
+        }
         self.rebuild_needed()
     }
 
@@ -303,6 +339,12 @@ impl LightboxState {
         {
             tx.clock() * 1000.0
         }
+    }
+
+    /// The focus this poll's effects asked for (`Some(None)`: blur), applied by Rune at this frame's commit.
+    #[doc(hidden)]
+    pub fn focus_asked(&self) -> Option<Option<&str>> {
+        self.focus_asked.as_ref().map(|k| k.as_deref())
     }
 
     /// Focus was returned by a rAF callback of the current frame (`LightboxCore::focus_returned_in_raf`).
@@ -1024,8 +1066,14 @@ impl LightboxState {
                 Effect::Focus { target, visible } => {
                     let ring = visible.unwrap_or_else(|| tx.focus_visible());
                     match keys::focus_key(target) {
-                        Some(key) => tx.focus(key, ring),
-                        None if target == FocusTarget::None => tx.blur(),
+                        Some(key) => {
+                            self.focus_asked = Some(Some(key.clone()));
+                            tx.focus(key, ring);
+                        }
+                        None if target == FocusTarget::None => {
+                            self.focus_asked = Some(None);
+                            tx.blur();
+                        }
                         None => {}
                     }
                 }

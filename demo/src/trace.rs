@@ -400,12 +400,23 @@ pub fn trace_record(s: &DemoApp, now_ms: f64, tx: &Tx) -> String {
     // overlay, so keys reach nothing: the equivalent of ramka.dev's `body` focus between commit and return.
     // After the ghost, Rune's focus may still name the removed overlay for a frame before the return lands: a
     // DOM focus on a removed element is `body` too.
-    let focus = focus_name(tx.focused());
-    let focus = if ghost || (!v.mounted && !focus.starts_with("trigger-") && focus != "body") {
-        "body".to_string()
-    } else {
-        focus
+    // Web: the poll reads Rune's focus before this frame's commit moves it; the frame presents the focus this
+    // poll's effects asked for (the headless replay reads the presented focus after the frame).
+    let focused = match s.lb.focus_asked() {
+        Some(asked) if cfg!(target_arch = "wasm32") => asked,
+        _ => tx.focused(),
     };
+    let focus = focus_name(focused);
+    // A focus returned by a rAF callback of this frame runs after ramka.dev's sampler (registered a frame
+    // earlier), which still reads `body` (the headless replay applies the same rule to the presented focus).
+    let raf_return = cfg!(target_arch = "wasm32") && s.lb.focus_returned_in_raf();
+    let focus =
+        if ghost || raf_return || (!v.mounted && !focus.starts_with("trigger-") && focus != "body")
+        {
+            "body".to_string()
+        } else {
+            focus
+        };
     o.bool("focus_visible", focus != "body" && tx.focus_visible());
     o.str("focus", Some(&focus));
     if let Some(m) = s.lb.measurements() {

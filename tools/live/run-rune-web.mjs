@@ -155,7 +155,12 @@ async function runOne(browser, base, id, rep = null) {
   const ctx = await contextFor(browser, sc);
   const page = await ctx.newPage();
   const logs = [];
-  page.on('console', (m) => { if (m.type() === 'error') logs.push(m.text()); });
+  const debug = [];
+  page.on('console', (m) => {
+    if (m.type() === 'error') logs.push(m.text());
+    else if (process.env.RAMKA_DEBUG) debug.push(m.text());
+  });
+  if (process.env.RAMKA_DEBUG) await page.addInitScript(() => { window.__ramkaDebug = false; });
   const cdp = await ctx.newCDPSession(page);
   let p = await bootPort(page, base);
   await sleep(1500); // image uploads
@@ -182,6 +187,7 @@ async function runOne(browser, base, id, rep = null) {
   const t0 = lock.t0;
   await page.evaluate(async () => {
     const m = await import('/app.js');
+    if ('__ramkaDebug' in window) window.__ramkaDebug = true;
     m.ramka_trace_start();
     window.__ramkaSampler.start({});
   });
@@ -233,6 +239,7 @@ async function runOne(browser, base, id, rep = null) {
   const firstRaf = origin == null ? null : rafs.filter((t) => t != null && t >= origin).sort((a, b) => a - b)[0];
   const header = { lane: 'web', id, dpr: sc.dpr, geometry, origin_perf: origin, phase_wanted: phase, clock: lock.map, phase: firstRaf == null ? null : Math.round((firstRaf - origin) * 100) / 100, events: events.filter((e) => INPUT.test(e.type)).map((e) => ({ ...e, t: origin == null ? e.t : Math.round((e.t - origin) * 100) / 100 })), console_errors: logs.slice(0, 5) };
   fs.mkdirSync(RUN_DIR, { recursive: true });
+  if (process.env.RAMKA_DEBUG) fs.writeFileSync(path.join(RUN_DIR, id + '.web.debug.log'), `origin_perf ${origin}\n` + debug.join('\n') + '\n');
   fs.writeFileSync(path.join(RUN_DIR, id + (rep == null ? '.web.jsonl' : `.web.r${rep}.jsonl`)), [JSON.stringify(header), ...frames.map((f) => JSON.stringify(f))].join('\n') + '\n');
   const gaps = rafs.filter((t) => t != null).sort((a, b) => a - b).map((t, i, a) => (i ? t - a[i - 1] : null)).filter((d) => d != null).sort((a, b) => a - b);
   const frameMs = gaps.length ? gaps[gaps.length >> 1] : null;
