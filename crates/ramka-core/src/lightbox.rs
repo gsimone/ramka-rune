@@ -217,6 +217,13 @@ pub struct LightboxCore {
 /// frame (UI-700-pull-release-100), one after a still finger shows at once (GES-V6-pull-90). Touch input that
 /// would show in the frame right after a dispatch is held and applied at the start of the next frame (moves
 /// with their own times; a lift at its dispatch time: the snap-back starts there).
+/// How far past the vsync of the frame before the one that shows them a pull's paired touch dispatch still
+/// takes moves (ms). Probes `recordings/probes/UI-700-pull-release-100.{0,1,2}` (`pt` = handler entry): the
+/// first handler of each pair runs 6.0–7.4 ms after that vsync. The references bound the cut-off (rAF times
+/// rounded to 0.1 ms): moves 5.4 ms (UI-700-pull-release-100, 128 ms) and 5.9 ms (GES-V6-pull-90, 136 ms)
+/// past the vsync are carried, one 6.0 ms past is not (GES-V6-pull-90, 336 ms).
+pub const JS_TOUCH_DISPATCH_MS: Ms = 5.95;
+
 #[derive(Clone, Debug, Default)]
 struct JsTouchDispatch {
     enabled: bool,
@@ -347,6 +354,19 @@ impl LightboxCore {
     /// Emulate ramka.dev's every-other-frame touch dispatch during a pull ([`JsTouchDispatch`]).
     pub fn set_pull_touch_cadence(&mut self, on: bool) {
         self.js_touch.enabled = on;
+    }
+
+    /// How far past the last frame's time (ms) touch input still reaches the next frame's dispatch: during a
+    /// pull's every-other-frame phase ramka.dev handles each pair of touch events
+    /// [`JS_TOUCH_DISPATCH_MS`] after the vsync of the frame before the one that shows them, so it carries the
+    /// moves up to then; 0 otherwise (the input waits for the frame after the one its time reaches).
+    pub fn touch_dispatch_window(&self) -> Ms {
+        let paired = self.js_touch.enabled
+            && self
+                .js_touch
+                .engaged
+                .is_some_and(|e| self.core.frame + 1 >= e + 3);
+        if paired { JS_TOUCH_DISPATCH_MS } else { 0.0 }
     }
 
     /// Fires timers with `due <= t` first (PLAN §3.2 step 1), then dispatches synchronously.

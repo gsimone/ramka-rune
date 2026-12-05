@@ -347,6 +347,7 @@ impl LightboxState {
         let frame_now = self.web_handler_now(tx);
         if let Some(bound) = crate::input::delivery_bound(self.web.framed, in_frame, frame_now) {
             let prev = self.web.framed;
+            let touch_window = self.touch_dispatch_window();
             let n = self
                 .web
                 .pending
@@ -354,10 +355,9 @@ impl LightboxState {
                 .take_while(|p| {
                     if p.after_frame() {
                         // A wheel just past the frame's vsync is still dispatched with it.
-                        let slack = if matches!(p.item, Deferred::Wheel(_)) {
-                            ramka_core::input::WHEEL_DISPATCH_SLACK_MS
-                        } else {
-                            0.0
+                        let slack = match &p.item {
+                            Deferred::Wheel(_) => ramka_core::input::WHEEL_DISPATCH_SLACK_MS,
+                            _ => touch_window,
                         };
                         prev.is_some_and(|f| p.t - slack <= f)
                     } else {

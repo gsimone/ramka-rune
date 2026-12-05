@@ -534,6 +534,13 @@ impl LightboxState {
     }
 
     /// ramka.dev's every-other-frame touch dispatch during a pull (default on; off: the reference's timing).
+    /// `LightboxCore::touch_dispatch_window` (0 without a core).
+    pub fn touch_dispatch_window(&self) -> f64 {
+        self.core
+            .as_ref()
+            .map_or(0.0, |c| c.touch_dispatch_window())
+    }
+
     pub fn set_pull_touch_cadence(&mut self, on: bool) {
         if let Some(core) = self.core.as_mut() {
             core.set_pull_touch_cadence(on);

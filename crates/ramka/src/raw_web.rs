@@ -49,6 +49,15 @@ pub struct RawPointer {
     pub time_stamp: f64,
 }
 
+/// `MouseEvent.clientX/Y` as the double Chrome reports (web-sys binds them as `i32`, which truncates the
+/// fractional coordinates of touch and pen input).
+fn client(e: &web_sys::MouseEvent, name: &str) -> f64 {
+    js_sys::Reflect::get(e, &wasm_bindgen::JsValue::from_str(name))
+        .ok()
+        .and_then(|v| v.as_f64())
+        .unwrap_or(0.0)
+}
+
 /// One DOM wheel event as Chrome dispatched it (rAF-aligned, before the frame's rAF callbacks).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RawWheel {
@@ -250,8 +259,8 @@ pub fn install() -> Option<Rc<RefCell<RawTap>>> {
                     phase,
                     kind,
                     id,
-                    x: f64::from(e.client_x()),
-                    y: f64::from(e.client_y()),
+                    x: client(e, "clientX"),
+                    y: client(e, "clientY"),
                     time_stamp: e.time_stamp(),
                 };
                 match ty.as_str() {
@@ -334,8 +343,8 @@ pub fn install() -> Option<Rc<RefCell<RawTap>>> {
                     dx: e.delta_x() * lx,
                     dy: e.delta_y() * ly,
                     precise: e.delta_mode() == 0,
-                    x: f64::from(e.client_x()),
-                    y: f64::from(e.client_y()),
+                    x: client(&e, "clientX"),
+                    y: client(&e, "clientY"),
                     ctrl: e.ctrl_key(),
                     meta: e.meta_key(),
                     shift: e.shift_key(),
