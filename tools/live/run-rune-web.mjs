@@ -236,7 +236,27 @@ async function runOne(browser, base, id, rep = null) {
   fs.writeFileSync(path.join(RUN_DIR, id + (rep == null ? '.web.jsonl' : `.web.r${rep}.jsonl`)), [JSON.stringify(header), ...frames.map((f) => JSON.stringify(f))].join('\n') + '\n');
   const gaps = rafs.filter((t) => t != null).sort((a, b) => a - b).map((t, i, a) => (i ? t - a[i - 1] : null)).filter((d) => d != null).sort((a, b) => a - b);
   const frameMs = gaps.length ? gaps[gaps.length >> 1] : null;
-  return { frames: frames.length, origin, phase: header.phase, wanted: phase, frameMs };
+  // Frames headless Chromium dropped inside the scenario (page rAF and the port's own frames): a gap over 1.5
+  // frames between t = −50 ms and the end. Such a run is not the input → frame mapping the recording had.
+  const inWindow = (t) => origin != null && t >= origin - 50 && t <= origin + sc.duration_ms;
+  const dropsOf = (ts) => {
+    const s = ts.filter((t) => t != null && inWindow(t)).sort((a, b) => a - b);
+    return s.slice(1).map((t, i) => t - s[i]).filter((d) => frameMs != null && d > 1.5 * frameMs).length;
+  };
+  const dropped = { page: dropsOf(rafs), port: dropsOf(frames.map((f) => f.raf)) };
+  // Circular: a phase of 16.5 against a wanted 0.1 is the same input landing 0.3 ms before the other side of a vsync.
+  const pd = header.phase == null || phase == null ? null : Math.abs(header.phase - phase);
+  const phaseErr = pd == null ? null : Math.min(pd, Math.abs((frameMs ?? 1000 / 60) - pd));
+  return { frames: frames.length, origin, phase: header.phase, wanted: phase, frameMs, dropped, phaseErr };
+}
+
+/** Why a run is not comparable (redone): 30 Hz pacing, dropped frames, or a frame phase off the recording's. */
+function badRun(r) {
+  if (r.origin == null) return 'no input seen';
+  if (r.frameMs != null && r.frameMs > 25) return `frame pacing ${r.frameMs.toFixed(1)} ms`;
+  if (r.dropped.page || r.dropped.port) return `dropped frames page ${r.dropped.page} port ${r.dropped.port}`;
+  if (r.phaseErr != null && r.phaseErr > 0.5) return `phase ${r.phase} / ${r.wanted}`;
+  return null;
 }
 
 async function main() {
@@ -259,24 +279,33 @@ async function main() {
   const browser = await launchGpu();
   try {
     const repeat = Number(opt('repeat', '0'));
+    const stats = { runs: 0, redone: 0, reasons: {}, still_bad: [] };
     for (const id of ids) {
       for (const f of fs.existsSync(RUN_DIR) ? fs.readdirSync(RUN_DIR) : []) if (f.startsWith(id + '.web.r')) fs.rmSync(path.join(RUN_DIR, f));
       for (let k = 0; k < Math.max(1, repeat); k++) {
         const t = Date.now();
         try {
-          // Headless Chromium sometimes paces a page at 30 Hz for a while: such a run is not comparable with a
-          // 60 Hz recording, so it is repeated (at most twice).
+          // Headless Chromium sometimes paces a page at 30 Hz for a while or drops a frame: such a run is not
+          // comparable with the 60 Hz recording, so it is redone (at most 4 times; counted in report/web-redo.json).
           let r = await runOne(browser, base, id, repeat ? k : null);
-          for (let retry = 0; retry < 2 && r.frameMs != null && r.frameMs > 25; retry++) {
-            console.log(id, 'frame pacing', r.frameMs.toFixed(1), 'ms — rerun');
+          stats.runs++;
+          let why = badRun(r);
+          for (let retry = 0; retry < 4 && why; retry++) {
+            console.log(id, why, '— rerun');
+            stats.redone++;
+            stats.reasons[why.split(' ')[0]] = (stats.reasons[why.split(' ')[0]] ?? 0) + 1;
             r = await runOne(browser, base, id, repeat ? k : null);
+            why = badRun(r);
           }
+          if (why) stats.still_bad.push(`${id}#${k}: ${why}`);
           console.log(id, repeat ? `#${k}` : '', (Date.now() - t) + 'ms', 'frames', r.frames, 'phase', r.phase, '/', r.wanted, 'frame', r.frameMs?.toFixed(1), r.origin == null ? 'NO INPUT SEEN' : '');
         } catch (e) {
           console.error(id, 'FAILED', e.message);
         }
       }
     }
+    console.log(`web runs ${stats.runs}, redone ${stats.redone} (${stats.runs ? ((100 * stats.redone) / stats.runs).toFixed(1) : 0} %)`, JSON.stringify(stats.reasons), stats.still_bad.length ? 'still bad: ' + stats.still_bad.join('; ') : '');
+    fs.writeFileSync(path.join(HERE, 'report', 'web-redo.json'), JSON.stringify({ at: new Date().toISOString(), scenarios: ids.length, ...stats }, null, 1));
   } finally {
     await browser.close();
     server.close();
