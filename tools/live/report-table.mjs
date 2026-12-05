@@ -24,3 +24,19 @@ for (const id of ids) {
   const wop = w ? `${f(pw?.summary.opacity_max_1f)} → ${f(wsp ? wsp.opacity_max_1f.median : w.summary.opacity_max_1f)} ±${f(wsp ? wsp.opacity_max_1f.spread : 0)}` : '–';
   console.log(`| ${(w ?? h).group} | ${id} | ${wpx} | ${wop} | ${gate(w?.summary)} (${wsp ? `${wsp.pass}/${wsp.n}` : '–'}) | ${f(ph?.summary.px_max_1f)} → ${f(h?.summary.px_max_1f)} | ${f(h?.summary.opacity_max_1f)} | ${gate(h?.summary)} | ${ls ? `${f(ls.px_1f)} / ${f(ls.opacity_1f)} / ${f(ls.discrete_ms)}` : '–'} |`);
 }
+
+// Against ramka.dev's own variation (compare.mjs `envelope`): the port's ±1f error against each live repeat
+// (min–max) next to the live repeats' own spread against the reference, and how far the port lies outside the
+// repeats' per-frame min–max band (0 = inside).
+console.log('');
+console.log('| scenario | lane | port vs each live run px ±1f (min–max) | live repeats vs reference px ±1f (min–max) | outside live band px / opacity |');
+console.log('|---|---|---|---|---|');
+const mm = (v) => (v && v.length ? `${f(Math.min(...v))}–${f(Math.max(...v))}` : '–');
+for (const id of ids) {
+  for (const lane of ['web', 'headless']) {
+    const r = get(now, id, lane);
+    if (!r?.envelope) continue;
+    const ls = spread[id];
+    console.log(`| ${id} | ${lane} | ${mm(r.envelope.vs_runs.px_1f)} | ${ls ? mm(ls.runs.map((x) => x.px_1f).concat([0])) : '–'} | ${f(r.envelope.px)} / ${f(r.envelope.opacity)} |`);
+  }
+}

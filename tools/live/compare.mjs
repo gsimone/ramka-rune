@@ -463,6 +463,64 @@ function liveSpread(list) {
 
 const SPREAD_FILE = path.join(HERE, 'report', 'live-spread.json');
 
+/** ramka.dev's phase-locked repeats of a scenario (the promoted reference is one of them). */
+function liveRepeats(id) {
+  const dir = path.join(REC_DIR, 'repeats');
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir).filter((f) => f.startsWith(id + '.') && /^\d+\.json$/.test(f.slice(id.length + 1))).sort()
+    .map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')));
+}
+
+// Channels of the envelope check (scalar or vector; the unit decides px vs opacity).
+const ENVELOPE_CH = ['scroll_left', 'item_rect', 'zoom_tx', 'strip_track_x', 'pull_progress', 'zoom_progress', 'content_opacity', 'backdrop_opacity', 'chrome_opacity', 'strip_opacity'];
+
+/**
+ * The port against ramka.dev's own run-to-run variation: (1) the port's ±1f error against each live repeat;
+ * (2) the envelope check — at every reference frame time in [0, duration], the live repeats' min–max per channel
+ * component, and how far the port (allowed the same one-frame shift) lies outside it (0 = inside live's band).
+ */
+function liveEnvelope(rec, reps, portIn, lane) {
+  if (reps.length < 2) return null;
+  const vs = reps.map((L) => compareOne(L, portIn.map((f) => ({ ...f })), lane).summary);
+  const r = compareOne(rec, portIn.map((f) => ({ ...f })), lane);
+  const port = r.aligned ?? [];
+  const dur = (NOTES[rec.id] ?? {}).until_ms ?? rec.scenario.duration_ms;
+  const lives = reps.map((L) => liveAsPort(L));
+  const out = { px: 0, opacity: 0, worst: null };
+  for (const ch of ENVELOPE_CH) {
+    const ls = lives.map((l) => sampler(l, PORT[ch]));
+    const ps = sampler(port, PORT[ch]);
+    for (const f of rec.frames) {
+      const t = f.raf ?? f.t;
+      if (t == null || t < 0 || t > dur) continue;
+      const vals = ls.map((s) => s(t)).filter(Boolean);
+      if (vals.length < reps.length) continue;
+      // As the comparator: the active item's box only while both sides show the same active index.
+      if (ch === 'item_rect' && nearest(port, t)?.active_index !== f.active_index) continue;
+      let best = Infinity;
+      for (const dt of [-FRAME, -FRAME / 2, 0, FRAME / 2, FRAME]) {
+        const pv = ps(t + dt);
+        if (!pv || pv.length !== vals[0].length) continue;
+        const d = Math.max(...pv.map((v, i) => {
+          const c = vals.map((x) => x[i]);
+          const lo = Math.min(...c);
+          const hi = Math.max(...c);
+          return v < lo ? lo - v : v > hi ? v - hi : 0;
+        }));
+        best = Math.min(best, d);
+      }
+      if (!Number.isFinite(best)) continue;
+      const unit = UNIT[ch] === 'opacity' ? 'opacity' : 'px';
+      if (best > out[unit]) {
+        out[unit] = best;
+        if (unit === 'px') out.worst = { ch, t };
+      }
+    }
+  }
+  out.vs_runs = { px_1f: vs.map((s) => s.px_max_1f), opacity_1f: vs.map((s) => s.opacity_max_1f), discrete_mismatch: vs.map((s) => s.discrete_mismatch) };
+  return out;
+}
+
 /**
  * Spread gate: the port within ramka.dev's own run-to-run spread. Per scenario the tolerance is the larger of
  * the PLAN §7.4 tolerance and the worst live repeat's error against the reference recording (same metric,
@@ -533,7 +591,7 @@ async function main() {
       if (!files.length) continue;
       const runs = files.map((f) => {
         const port = readJsonl(f);
-        return { port, r: compareOne(rec, port, lane) };
+        return { port, file: f, r: compareOne(rec, port, lane) };
       }).sort((a, b) => a.r.summary.px_aligned / a.r.summary.px_tol + a.r.summary.opacity_aligned * 50 - (b.r.summary.px_aligned / b.r.summary.px_tol + b.r.summary.opacity_aligned * 50));
       const { r } = runs[(runs.length - 1) >> 1];
       r.repeats = runs.length;
@@ -541,15 +599,20 @@ async function main() {
       r.summary.spread_gate = spreadGate(r.summary, SPREAD[id]);
       if (r.spread.n > 1 && r.summary.spread_gate) r.spread.spread_pass = runs.filter((x) => spreadGate(x.r.summary, SPREAD[id])?.pass).length;
       if (runs.length > 1) console.log(`${''.padEnd(32)} ${lane.padEnd(8)} runs ${runs.length}: px±1f ${runs.map((x) => f2(x.r.summary.px_max_1f)).join(' ')} | op±1f ${runs.map((x) => f2(x.r.summary.opacity_max_1f)).join(' ')} | pass ${runs.filter((x) => x.r.summary.pass).length}/${runs.length}`);
+      if (!flag('no-envelope')) {
+        const reps = liveRepeats(id);
+        if (reps.length >= 2) r.envelope = liveEnvelope(rec, reps, readJsonl(runs[(runs.length - 1) >> 1].file), lane);
+      }
       results.push(r);
       const main = { morph: ['flight_rect', 'backdrop_opacity'], pull: ['item_rect', 'chrome_opacity'], zoom: ['zoom_scale', 'zoom_tx'], keys: ['strip_track_x'] }[r.group] ?? ['scroll_left', 'strip_track_x'];
       plots[id + lane] = main.map((ch) => svgPlot(rec, r.aligned, ch)).join(' ');
       const s = r.summary;
+      if (r.envelope) console.log(`${''.padEnd(32)} ${lane.padEnd(8)} vs live runs px±1f ${r.envelope.vs_runs.px_1f.map(f2).join(' ')} | op±1f ${r.envelope.vs_runs.opacity_1f.map(f2).join(' ')} | outside live's band px ${f2(r.envelope.px)} op ${f2(r.envelope.opacity)}`);
       console.log(`${id.padEnd(32)} ${lane.padEnd(8)} px ${f2(s.px_max).padStart(7)} ±1f ${f2(s.px_max_1f).padStart(6)} | lat ${f2(s.latency_ms).padStart(6)} px ${f2(s.px_aligned).padStart(6)} op ${f2(s.opacity_aligned).padStart(5)} disc ${f2(s.discrete_ms_aligned).padStart(5)}/${s.discrete_mismatch} tol ${f2(s.px_tol)} ${s.pass ? 'PASS' : s.shape_pass ? 'shape-ok' : 'FAIL'}${s.spread_gate ? ` | spread tol ${f2(s.spread_gate.px_tol)}/${f2(s.spread_gate.op_tol)} ${s.spread_gate.pass ? 'PASS' : 'FAIL'}` : ''}`);
     }
   }
   fs.mkdirSync(OUT, { recursive: true });
-  fs.writeFileSync(path.join(OUT, 'summary.json'), JSON.stringify(results.map((r) => ({ id: r.id, lane: r.lane, group: r.group, summary: r.summary, spread: r.spread, channels: Object.fromEntries(Object.entries(r.channels).map(([k, c]) => [k, { unit: c.unit, max: c.max, rms: c.rms, max1f: c.max1f, n: c.n }])), flight: r.flight && { start_ms: r.flight.start_ms, end_ms: r.flight.end_ms }, discrete: Object.fromEntries(Object.entries(r.discrete).map(([k, d]) => [k, { pairs: d.pairs, extra: d.extra }])) })), null, 1));
+  fs.writeFileSync(path.join(OUT, 'summary.json'), JSON.stringify(results.map((r) => ({ id: r.id, lane: r.lane, group: r.group, summary: r.summary, spread: r.spread, envelope: r.envelope, channels: Object.fromEntries(Object.entries(r.channels).map(([k, c]) => [k, { unit: c.unit, max: c.max, rms: c.rms, max1f: c.max1f, n: c.n }])), flight: r.flight && { start_ms: r.flight.start_ms, end_ms: r.flight.end_ms }, discrete: Object.fromEntries(Object.entries(r.discrete).map(([k, d]) => [k, { pairs: d.pairs, extra: d.extra }])) })), null, 1));
   fs.writeFileSync(path.join(OUT, 'index.html'), html(results, plots));
   console.log('report:', path.join(OUT, 'index.html'));
 }
