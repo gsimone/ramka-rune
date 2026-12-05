@@ -555,6 +555,33 @@ impl Scroller {
             {
                 self.frame_interval = dt;
             }
+            // A wheel the host delivers in (or after) the frame that shows it on ramka.dev applies in this frame:
+            // its dispatch frame plus latency is already reached (the web host: Chrome hands the Rune page a wheel
+            // 0.2 ms past a vsync two frames later, in its show frame, GES-156-wheel-notch-600). The countdown
+            // below is set at the end of the arrival frame, which can only apply it a frame later.
+            let interval = self.frame_interval;
+            let slack = self.params.wheel_dispatch_slack_ms;
+            for q in self.queued.iter_mut() {
+                if q.frames_left.is_some() || q.t > now {
+                    continue;
+                }
+                let late = ((now - q.t + slack) / interval).floor().max(0.0) as u32;
+                if late == 0 {
+                    continue;
+                }
+                // This frame is not in the history yet: the dispatch frame is the `late`-th entry from the end.
+                let moving = self
+                    .moving_hist
+                    .len()
+                    .checked_sub(late as usize)
+                    .map_or_else(
+                        || self.moving_hist.first().copied().unwrap_or(false),
+                        |i| self.moving_hist[i],
+                    );
+                if self.wheel_latency + u32::from(moving) <= late {
+                    q.frames_left = Some(0);
+                }
+            }
             // Queued wheel events reach the scroll on their frame (`last_frame`, still the previous frame here, is
             // the compositor frame that applied them).
             let mut due = Vec::new();

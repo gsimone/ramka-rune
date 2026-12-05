@@ -24,6 +24,18 @@ lane **twice end to end**, 3 runs per scenario each (`report/summary.json` = web
 - **Acceptance**: 139 passed, 1 ignored. **Pixel gates**: re-run twice, not reproducible on the ramka.dev side this
   session (see Pixel gates); previous values kept.
 
+### GES-156-wheel-notch-600 on the web (root cause found, fixed)
+
+The web page receives the CDP wheel (timestamp 0.17 ms after a vsync) 34–35 ms late: the sampler's handler time
+(`pt`) is inside the second frame after it (3 runs: 34.3, 34.6, 35.5 ms), which is the frame that shows the wheel
+on ramka.dev (dispatched in the main frame of the vsync 0.17 ms before it, shown two frames later). The scroller
+handled a wheel delivered after its dispatch frame by setting its countdown at the end of the arrival frame, so a
+wheel arriving in its own show frame could only apply in the next one: the scroll and the index a frame late
+(the run-to-run 0/3 vs 1/3 was whether Chrome delivered it in that frame or the one before). A queued wheel whose
+dispatch frame plus latency is already reached now applies at the start of the arrival frame
+(`slides/scroller.rs`). Web 0/3 and 1/3 → 3/3 (px 3.40, discrete 16.7 → 0 extra frames: scroll 3952 at 33.2 ms
+like ramka.dev's 3949); headless unchanged (46 / 55, no row moved).
+
 ### Investigated in the pixel / desk-touch pass (2026-12-05, after 3232ad8)
 
 - **Desk touch drags: the every-other-frame model, built and measured, reverted.** Built as a second trigger of
