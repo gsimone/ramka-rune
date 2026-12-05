@@ -83,8 +83,13 @@ const SEGMENT_W: f32 = 36.0;
 const SEGMENT_H: f32 = 34.0;
 /// Divider inset from the segment's top and bottom: 22 % of 34 px (UI-614, Appendix A3).
 const DIVIDER_INSET: f32 = SEGMENT_H * 0.22;
-/// Backdrop blur standard deviation, CSS `blur(40px)` (UI-613/706).
-const GLASS_BLUR: f32 = 40.0;
+/// UI-613/706: `backdrop-filter: blur(40px) saturate(1.5)`, drawn by the demo's compositor at an effect slot
+/// ahead of the element's own fill (`crate::glass`: Chrome filters only the backdrop inside the border box).
+fn glass_backdrop(e: El) -> El {
+    e.effect(crate::glass::GLASS_MARK)
+        .effect_backdrop(true)
+        .effect_applies_opacity(true)
+}
 /// Press scale (UI-613).
 const PRESS_SCALE: f32 = 0.96;
 /// Tooltips: provider delay, warm window and enter/exit (UI-617, AT-H10).
@@ -151,8 +156,8 @@ fn glass_button(mut e: El, t: &Tokens, dark: bool, disabled: bool) -> El {
         .radius(BUTTON / 2.0)
         .center()
         .fill(t.glass_fill)
-        .border(1.0, t.glass_border)
-        .backdrop_blur(GLASS_BLUR);
+        .border(1.0, t.glass_border);
+    e = glass_backdrop(e);
     e = glass_shadows(e, dark);
     if disabled {
         // UI-613: opacity 0.3 and no hover tint, press or tooltip (Rune's `disabled` removes the pointer).
@@ -275,8 +280,8 @@ fn zoom_capsule<'a>(lb: &'a Lb<'a, DemoApp>, cx: &mut Cx<DemoApp>, t: Tokens, da
         .fill(t.glass_fill)
         .border(1.0, t.glass_border)
         // The 1 px border is part of the 74 × 36 box (UI-614); the segments live in the 72 × 34 content box.
-        .border_layout()
-        .backdrop_blur(GLASS_BLUR);
+        .border_layout();
+    capsule = glass_backdrop(capsule);
     capsule = glass_shadows(capsule, dark);
 
     let out = parts::zoom_out(lb)
@@ -690,7 +695,15 @@ mod tests {
         assert_eq!(close.fill, light.glass_fill);
         assert_eq!(close.border_color, Some(light.glass_border));
         assert_eq!(close.radius, 18.0);
-        assert_eq!(close.backdrop_blur, GLASS_BLUR);
+        assert_eq!(
+            close.backdrop_blur, 0.0,
+            "the glass compositor filters the backdrop"
+        );
+        assert!(
+            rt.effect_slots().any(|e| e.mark == crate::glass::GLASS_MARK
+                && e.rect[2..] == [36.0 * e.scale, 36.0 * e.scale]),
+            "the Close button is a glass backdrop slot"
+        );
         assert_eq!(close.rect[2..], [36.0, 36.0]);
 
         let rt = rt_at(1280.0, 720.0, true, view_state(rest_controls()));

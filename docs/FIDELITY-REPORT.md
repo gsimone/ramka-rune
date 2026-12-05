@@ -521,57 +521,80 @@ Reading the table:
 
 ## Pixel gates
 
-Not re-established in this pass. `pixels.mjs` was run twice after the lane-parity changes (no rendering code
-changed): in each run a different set of states (zoomed / pull / tooltip, both viewports) scored 0.0–0.6 because the
-ramka.dev capture was in another state (e.g. pull-1280x720-dark run 2: ramka.dev's pull already dismissed and the
-page scrolled to the hero, the port held at +160 px), while several of them matched the previous
-scores in the other run (pull-1280x720-dark run 1, zoomed-1280x720-dark and pull-412x839 run 2). The table keeps the previous pass's values (input-queue pass, unchanged since); the capture
-harness's live-side flakiness is unresolved.
+Re-established 2026-12-05 with an asserting harness (`tools/live/pixels.mjs`, commit 3232ad8). The earlier
+runs captured ramka.dev in other states for some zoomed / pull / tooltip captures (a pull already dismissed, the
+page scrolled) and the report carried stale values. Every capture is now checked: each side (fresh context) is
+driven into the state and polled until the state holds on 6 consecutive reads with nothing animating (open,
+active index 0, zoom scale, pull progress / `data-pulling`, focus on Close with `:focus-visible`, the tooltip
+open at opacity 1 on ramka.dev / the hovered Close on the port plus a visible change in the tooltip's box, page
+scroll equal to the scroll at the open), captured, and re-read after the capture (a disturbed state is
+discarded). The two sides must then agree on page scroll, zoom, pull progress (±0.01) and the media box (±2 px).
+A side that does not get there is rebuilt up to 4 times, then the run fails naming the state (nothing stale is
+kept). Final run: 24 / 24 states captured, no retry needed. Scroll-driven animations (the narrow strip track) are
+not counted as animating.
 
 `node tools/live/pixels.mjs`: ramka.dev and the Rune web build in the same state, viewport and scheme at DPR 2;
 per region SSIM (luma, 8×8 windows; 1 = identical) / mean absolute RGB difference (0–255). Side-by-side images:
-`tools/live/report/pixels/<state>-<viewport>-<scheme>.side.jpg` (live left, port right, regions outlined).
+`tools/live/report/pixels/<state>-<viewport>-<scheme>.side.jpg` (live left, port right, regions outlined); the
+asserted state of both sides is in `scores.json` (`_state`).
 
 | state | viewport | scheme | region SSIM / mean abs RGB diff |
 |---|---|---|---|
-| home | 1280x720 | light | tiles 0.884 / 6.1 |
-| open | 1280x720 | light | close 0.994 / 4.0; zoom_capsule 0.966 / 6.1; layout_toggle 0.993 / 3.8; icon_close 0.998 / 6.4; icon_zoom_in 0.991 / 7.8; caption 0.860 / 11.1; strip 0.977 / 1.8; media 0.698 / 7.8 |
-| zoomed | 1280x720 | light | close 0.996 / 0.8; zoom_capsule 0.973 / 1.7; layout_toggle 1.000 / 0.0; icon_close 1.000 / 0.9; icon_zoom_in 0.992 / 2.9; caption 0.544 / 17.7; strip 0.771 / 6.6; media 0.723 / 7.3 |
-| pull | 1280x720 | light | close 1.000 / 0.0; zoom_capsule 1.000 / 0.0; layout_toggle 1.000 / 0.0; icon_close 1.000 / 0.0; icon_zoom_in 1.000 / 0.0; caption 0.688 / 10.8; strip 0.926 / 2.7; media 0.774 / 6.3 |
-| tooltip | 1280x720 | light | close 0.994 / 3.8; zoom_capsule 0.966 / 6.1; layout_toggle 0.993 / 3.8; icon_close 0.998 / 6.2; icon_zoom_in 0.991 / 7.8; caption 0.860 / 11.1; strip 0.977 / 1.8; media 0.698 / 7.8; tooltip 0.934 / 5.2 |
-| focus | 1280x720 | light | close 0.995 / 4.1; zoom_capsule 0.966 / 6.1; layout_toggle 0.993 / 3.8; icon_close 0.998 / 6.4; icon_zoom_in 0.991 / 7.8; caption 0.860 / 11.1; strip 0.977 / 1.8; media 0.697 / 7.8 |
+| home | 1280x720 | light | tiles 0.884 / 6.0 |
+| open | 1280x720 | light | close 0.996 / 0.4; zoom_capsule 0.974 / 1.4; layout_toggle 0.995 / 0.8; icon_close 1.000 / 0.0; icon_zoom_in 0.994 / 2.1; caption 0.875 / 9.4; strip 0.978 / 1.8; media 0.698 / 7.8 |
+| zoomed | 1280x720 | light | close 0.996 / 0.4; zoom_capsule 0.974 / 1.6; layout_toggle 1.000 / 0.0; icon_close 1.000 / 0.0; icon_zoom_in 0.994 / 2.1; caption 0.544 / 17.7; strip 0.771 / 6.6; media 0.723 / 7.3 |
+| pull | 1280x720 | light | close 1.000 / 0.0; zoom_capsule 1.000 / 0.0; layout_toggle 1.000 / 0.0; icon_close 1.000 / 0.0; icon_zoom_in 1.000 / 0.0; caption 0.689 / 10.8; strip 0.926 / 2.7; media 0.775 / 6.3 |
+| tooltip | 1280x720 | light | close 0.995 / 0.5; zoom_capsule 0.974 / 1.4; layout_toggle 0.995 / 0.8; icon_close 1.000 / 0.0; icon_zoom_in 0.994 / 2.1; caption 0.875 / 9.4; strip 0.977 / 1.8; media 0.698 / 7.8; tooltip 0.952 / 3.3 |
+| focus | 1280x720 | light | close 0.996 / 0.6; zoom_capsule 0.974 / 1.4; layout_toggle 0.995 / 0.8; icon_close 1.000 / 0.0; icon_zoom_in 0.994 / 2.1; caption 0.875 / 9.4; strip 0.977 / 1.8; media 0.698 / 7.8 |
 | home | 1280x720 | dark | tiles 0.878 / 5.9 |
-| open | 1280x720 | dark | close 0.878 / 8.0; zoom_capsule 0.837 / 10.7; layout_toggle 0.918 / 6.7; icon_close 0.838 / 14.3; icon_zoom_in 0.939 / 13.9; caption 0.813 / 14.1; strip 0.976 / 1.9; media 0.699 / 7.9 |
-| zoomed | 1280x720 | dark | close 0.994 / 1.1; zoom_capsule 0.992 / 0.9; layout_toggle 1.000 / 0.0; icon_close 0.992 / 1.8; icon_zoom_in 0.991 / 3.1; caption 0.544 / 17.7; strip 0.771 / 6.6; media 0.724 / 7.3 |
+| open | 1280x720 | dark | close 0.999 / 0.2; zoom_capsule 0.992 / 0.6; layout_toggle 0.998 / 0.5; icon_close 1.000 / 0.0; icon_zoom_in 0.993 / 2.2; caption 0.847 / 10.1; strip 0.976 / 1.9; media 0.699 / 7.9 |
+| zoomed | 1280x720 | dark | close 0.999 / 0.2; zoom_capsule 0.992 / 0.7; layout_toggle 1.000 / 0.0; icon_close 1.000 / 0.0; icon_zoom_in 0.993 / 2.2; caption 0.544 / 17.7; strip 0.771 / 6.6; media 0.724 / 7.3 |
 | pull | 1280x720 | dark | close 1.000 / 0.0; zoom_capsule 1.000 / 0.0; layout_toggle 1.000 / 0.0; icon_close 1.000 / 0.0; icon_zoom_in 1.000 / 0.0; caption 0.688 / 10.8; strip 0.924 / 2.7; media 0.775 / 6.3 |
-| tooltip | 1280x720 | dark | close 0.958 / 7.9; zoom_capsule 0.837 / 10.7; layout_toggle 0.918 / 6.7; icon_close 0.950 / 14.1; icon_zoom_in 0.939 / 13.9; caption 0.813 / 14.1; strip 0.976 / 1.9; media 0.699 / 7.9; tooltip 0.952 / 4.1 |
-| focus | 1280x720 | dark | close 0.885 / 8.2; zoom_capsule 0.837 / 10.7; layout_toggle 0.918 / 6.7; icon_close 0.838 / 14.3; icon_zoom_in 0.939 / 13.9; caption 0.813 / 14.1; strip 0.976 / 1.9; media 0.699 / 7.9 |
+| tooltip | 1280x720 | dark | close 0.998 / 0.7; zoom_capsule 0.992 / 0.6; layout_toggle 0.998 / 0.5; icon_close 1.000 / 0.9; icon_zoom_in 0.993 / 2.2; caption 0.847 / 10.1; strip 0.976 / 1.9; media 0.699 / 7.9; tooltip 0.956 / 3.0 |
+| focus | 1280x720 | dark | close 0.997 / 0.5; zoom_capsule 0.992 / 0.6; layout_toggle 0.998 / 0.5; icon_close 1.000 / 0.0; icon_zoom_in 0.993 / 2.2; caption 0.847 / 10.1; strip 0.976 / 1.9; media 0.698 / 7.9 |
 | home | 412x839 | light | tiles 0.911 / 5.4 |
-| open | 412x839 | light | close 0.996 / 0.5; icon_close 1.000 / 0.1; caption 0.860 / 11.1; strip 0.985 / 1.5; media 0.887 / 4.0 |
-| zoomed | 412x839 | light | close 1.000 / 0.7; icon_close 1.000 / 0.7; caption 0.871 / 7.8; strip 0.826 / 7.2; media 0.852 / 5.5 |
-| pull | 412x839 | light | close 0.855 / 3.3; icon_close 0.744 / 6.4; caption 0.993 / 0.9; strip 0.922 / 3.4; media 0.869 / 4.5 |
-| tooltip | 412x839 | light | close 0.995 / 0.6; icon_close 1.000 / 0.1; caption 0.860 / 11.1; strip 0.985 / 1.5; media 0.887 / 4.0; tooltip 0.935 / 5.0 |
-| focus | 412x839 | light | close 0.996 / 0.7; icon_close 1.000 / 0.1; caption 0.860 / 11.1; strip 0.985 / 1.5; media 0.887 / 4.0 |
-| home | 412x839 | dark | tiles 0.908 / 5.4 |
-| open | 412x839 | dark | close 0.981 / 1.8; icon_close 0.979 / 2.9; caption 0.813 / 14.1; strip 0.982 / 1.6; media 0.887 / 4.0 |
-| zoomed | 412x839 | dark | close 1.000 / 0.7; icon_close 1.000 / 0.7; caption 0.873 / 7.7; strip 0.827 / 7.2; media 0.853 / 5.5 |
-| pull | 412x839 | dark | close 0.845 / 3.0; icon_close 0.698 / 6.8; caption 0.993 / 0.9; strip 0.919 / 3.5; media 0.866 / 4.5 |
-| tooltip | 412x839 | dark | close 0.993 / 2.3; icon_close 0.994 / 3.8; caption 0.813 / 14.1; strip 0.982 / 1.6; media 0.887 / 4.0; tooltip 0.950 / 4.0 |
-| focus | 412x839 | dark | close 0.980 / 2.1; icon_close 0.979 / 2.9; caption 0.813 / 14.1; strip 0.982 / 1.6; media 0.887 / 4.0 |
+| open | 412x839 | light | close 0.996 / 0.4; icon_close 1.000 / 0.0; caption 0.875 / 9.4; strip 0.985 / 1.5; media 0.887 / 4.0 |
+| zoomed | 412x839 | light | close 1.000 / 0.7; icon_close 1.000 / 0.7; caption 0.872 / 7.8; strip 0.827 / 7.2; media 0.853 / 5.5 |
+| pull | 412x839 | light | close 0.968 / 0.9; icon_close 0.966 / 1.8; caption 0.993 / 0.9; strip 0.922 / 3.4; media 0.868 / 4.5 |
+| tooltip | 412x839 | light | close 0.995 / 0.5; icon_close 1.000 / 0.0; caption 0.875 / 9.4; strip 0.985 / 1.5; media 0.887 / 4.0; tooltip 0.953 / 3.3 |
+| focus | 412x839 | light | close 0.996 / 0.6; icon_close 1.000 / 0.0; caption 0.875 / 9.4; strip 0.985 / 1.5; media 0.887 / 4.0 |
+| home | 412x839 | dark | tiles 0.909 / 5.4 |
+| open | 412x839 | dark | close 0.999 / 0.2; icon_close 1.000 / 0.0; caption 0.847 / 10.1; strip 0.982 / 1.6; media 0.887 / 4.0 |
+| zoomed | 412x839 | dark | close 1.000 / 0.7; icon_close 1.000 / 0.7; caption 0.872 / 7.8; strip 0.827 / 7.2; media 0.853 / 5.5 |
+| pull | 412x839 | dark | close 0.974 / 0.7; icon_close 0.987 / 1.3; caption 0.993 / 0.9; strip 0.919 / 3.5; media 0.867 / 4.5 |
+| tooltip | 412x839 | dark | close 0.998 / 0.7; icon_close 1.000 / 0.9; caption 0.847 / 10.1; strip 0.982 / 1.6; media 0.887 / 4.0; tooltip 0.953 / 3.3 |
+| focus | 412x839 | dark | close 0.997 / 0.5; icon_close 1.000 / 0.0; caption 0.847 / 10.1; strip 0.982 / 1.6; media 0.887 / 4.0 |
 
-Notes:
+Fixes in this pass (before → after, SSIM):
 
-- **Chrome buttons and icons** (close, zoom capsule, layout toggle and their glyphs) score 0.97–1.00 in light mode;
-  dark mode 0.84–0.94 at rest (the dark glass lacks `saturate(1.5)` and its fill/ring differ slightly), ≥ 0.99 when
-  zoomed (opaque chrome).
-- **Tooltip** 0.93–0.95: same text, size and placement; Rune's triangle arrow and text rasterisation differ.
-- **Caption** 0.81–0.87 and the **homepage tiles** 0.88–0.91: text antialiasing and image resampling (Rune's GPU
-  sampler vs Chrome's high-quality downscale); **media** 0.70–0.89 for the same reason (the photo is downscaled from
-  2–3× its size).
-- **Mid-pull** regions: the translucent backdrop shows the same page section on both sides now (the port has
-  ramka.dev's page layout); the 412 close button and glyph (0.70–0.86) differ by the faded chrome's exact opacity at
-  the screenshot instant.
-- **Focus ring** state (Tab to Close at 1280, ring visible): the Close region scores 0.995 (light) / 0.885 (dark); at 412 0.996 / 0.980.
+- **Glass backdrop** (`demo/src/glass.rs`). Chrome's `backdrop-filter` reads only the backdrop inside the border
+  box (mirrored edges), then `saturate(1.5)`. Rune's `backdrop_blur` samples the window around the element: the
+  neighbouring slide's sky, 20 px below the chrome, tinted the dark glass blue (fill 22,28,32 where ramka.dev has
+  10,10,10; ring 80,85,88 vs 71). The glass elements are now effect slots (backdrop copy, ahead of their fill)
+  and the demo's compositor draws the box-clipped, mirror-edged 40 px Gaussian plus the saturate matrix there.
+  Dark 1280 open: close 0.879 → 0.999, zoom capsule 0.838 → 0.992, layout toggle 0.918 → 0.998, Close glyph
+  0.838 → 1.000; focus ring (dark) 0.886 → 0.997; light close 0.994 → 0.996 (mean diff 3.9 → 0.4). The
+  saturate deviation (UI-613) is gone with it.
+- **Font smoothing**. The docs app's `<body class="… antialiased">` makes macOS Chrome draw text without font
+  smoothing's outline dilation; the port drew Rune's Mac default (`FontSmoothing::On`, dilated). Font file
+  (Inter 4.001 Medium; ramka.dev's variable Inter at wght 500, opsz auto = 14 at 13 px), size 13 px, line height
+  16.25 px, tracking normal and colour (#171717 / #fafafa) already matched. The app now uses
+  `FontSmoothing::Off`: caption 0.860 → 0.875 (light), 0.813 → 0.847 (dark); tooltip 0.934 → 0.952 / 0.952 →
+  0.956. The rest is glyph antialiasing and subpixel placement (Rune's rasteriser vs Skia).
+- **Page header glyphs**. Mid-pull at 412 the translucent backdrop shows the page header, whose GitHub and
+  theme-toggle (Moon / Sun) glyphs the port did not draw: pull 412 "close" region 0.855 → 0.968 (light),
+  0.845 → 0.974 (dark); its glyph region 0.744 → 0.966, 0.698 → 0.987.
+
+Remaining (not port-fixable or not the lightbox):
+
+- **Media 0.70–0.89, homepage tiles 0.88–0.91, zoomed "caption" region 0.54 (the caption is hidden while zoomed,
+  so the region holds the photo), strip 0.77–0.98**: ramka.dev serves the photos through Next.js's image
+  optimiser (`/_next/image?…&w=…&q=75`, re-encoded at the srcset width), the port draws the original JPEGs with
+  Rune's GPU sampler; the pixels differ before any rendering does.
+- **Caption 0.85–0.88, tooltip 0.95**: glyph antialiasing and subpixel pen placement; the tooltip arrow is Rune's
+  triangle (UI-617).
+- **Pull 1280 caption / strip 0.69 / 0.92**: the caption and strip fade with the pull and the page section behind
+  them shows through; the port's lower page sections draw only their headings (DEVIATIONS UI-600).
 
 ## What still differs
 

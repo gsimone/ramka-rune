@@ -16,6 +16,7 @@
 
 use rune::{Align, Color, El, TextStyle, col, el, row, text};
 
+use crate::icons::IconKind;
 use crate::theme::Tokens;
 
 /// `max-w-5xl` (header, gallery and lower sections).
@@ -54,7 +55,9 @@ pub fn header(tokens: &Tokens, md: bool, dark: bool) -> El {
                 Color::WHITE
             })
             .border(1.0, neutral(dark, "#e5e5e5", "#262626"))
+            .center()
     };
+    let glyph = neutral(dark, "#404040", "#d4d4d4");
     let bar = row()
         .key(HEADER_KEY)
         .h(if md { 72.0 } else { 56.0 })
@@ -65,7 +68,17 @@ pub fn header(tokens: &Tokens, md: bool, dark: bool) -> El {
                 .font(TextStyle::new(14.0, 600.0).lh(20.0).tracking(-0.35))
                 .color(neutral(dark, "#171717", "#fafafa")),
         )
-        .child(row().gap(8.0).child(button()).child(button()));
+        .child(
+            row()
+                .gap(8.0)
+                // `text-neutral-700 dark:text-neutral-300`, `h-4 w-4` glyphs; the toggle shows Sun when dark.
+                .child(button().child(crate::icons::github_icon(16.0, glyph)))
+                .child(button().child(crate::icons::icon(
+                    if dark { IconKind::Sun } else { IconKind::Moon },
+                    16.0,
+                    glyph,
+                ))),
+        );
     let _ = tokens;
     centred(bar, MAX_5XL)
 }

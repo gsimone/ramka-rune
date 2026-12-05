@@ -8,6 +8,7 @@
 pub mod app;
 pub mod fixtures;
 pub mod gallery;
+pub mod glass;
 pub mod icons;
 pub mod landing;
 pub mod page;

@@ -181,5 +181,9 @@ pub fn run(kind: FixtureKind) {
     rune::App::new(spec)
         .tab_visits_controls(true)
         .modifier_keys()
+        // `<body class="… antialiased">` (apps/docs/app/layout.tsx): macOS Chrome draws the page's text without
+        // font smoothing's outline dilation, which is Rune's `Off`.
+        .font_smoothing(rune::FontSmoothing::Off)
+        .compositor(crate::glass::GlassCompositor::default())
         .run();
 }

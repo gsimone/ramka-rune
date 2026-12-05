@@ -20,6 +20,8 @@ webgl = ["rune/webgl"]             # wasm: WebGL2 fallback when WebGPU is missin
 [dependencies]
 rune.workspace = true
 ramka.workspace = true
+# The glass compositor (src/glass.rs); the same wgpu Rune builds on.
+wgpu = { version = "~30.0.1", default-features = false, features = ["wgsl"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen.workspace = true

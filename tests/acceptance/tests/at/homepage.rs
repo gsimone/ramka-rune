@@ -1538,10 +1538,18 @@ fn at_h15_dark_mode() {
         Some(rune::color::hex("#ffffff").unwrap().alpha(0.25)),
         "glass border white 25 %"
     );
-    // The glass button's backdrop blur is still the 40 px σ (UI-613/706).
+    // The glass button's backdrop filter (40 px σ blur, saturate 1.5; UI-613/706) is the demo's glass
+    // compositor at an effect slot over the button, not Rune's window-sampling backdrop blur.
+    assert_eq!(close.backdrop_blur, 0.0, "no Rune backdrop blur");
+    assert_eq!(ramka_demo::glass::GLASS_BLUR_PX, 40.0);
+    assert_eq!(ramka_demo::glass::GLASS_SATURATE, 1.5);
     assert!(
-        (close.backdrop_blur - 40.0).abs() <= 1e-6,
-        "glass backdrop blur"
+        h.rt.effect_slots().any(|s| {
+            s.mark == ramka_demo::glass::GLASS_MARK
+                && (s.rect[0] / s.scale - close.rect[0]).abs() < 0.01
+                && (s.rect[2] / s.scale - close.rect[2]).abs() < 0.01
+        }),
+        "glass backdrop slot over Close"
     );
     // Counter: dark-neutral-400 (UI-618). It is sr-only here, so the element paints its glyphs
     // transparent (AT-H05); the dark token is what a visible counter would use.
