@@ -388,6 +388,19 @@ impl LightboxState {
             if n > 0 {
                 let items: Vec<Pending> = self.web.pending.drain(..n).collect();
                 for p in items {
+                    if js_sys::Reflect::get(&js_sys::global(), &"__ramkaDebug".into())
+                        .ok()
+                        .is_some_and(|v| v.is_truthy())
+                    {
+                        web_sys::console::log_1(
+                            &format!(
+                                "apply-in-frame t {:.2} at {frame_now:.2} prev {prev:?} window {touch_window} left {}",
+                                p.t,
+                                self.web.pending.len()
+                            )
+                            .into(),
+                        );
+                    }
                     self.web_apply(p, frame_now);
                 }
                 self.flush(tx);
