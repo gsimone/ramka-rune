@@ -317,9 +317,18 @@ export function compareOne(rec, portIn, lane) {
   if (fe) res.flight = fe;
   const g = header.geometry;
   if (g) res.geometry_px = Math.max(g.trigger_max_px ?? 0, Math.abs((g.live_scroll ?? 0) - (g.port_scroll ?? 0)));
+  // Discrete offsets are counted on the recording's frame grid: a port frame within 1 ms of a live frame is that
+  // frame (both clocks are quantised to 0.1 ms and the web lane's phase lock is good to ±0.2 ms, so a change one
+  // frame late measured 16.5–16.9 ms and the verdict flipped on the stamp noise).
+  const liveTimes = live.map((f) => f.t).filter((t) => t != null).sort((x, y) => x - y);
+  const onGrid = (t) => {
+    let best = null;
+    for (const lt of liveTimes) if (Math.abs(lt - t) <= 1 && (best == null || Math.abs(lt - t) < Math.abs(best - t))) best = lt;
+    return best ?? t;
+  };
   for (const [k, fnc] of Object.entries(DISCRETE)) {
     const a = changes(live, fnc, dur);
-    const b = changes(port, fnc, dur);
+    const b = changes(port, fnc, dur).map((c) => ({ ...c, t: onGrid(c.t) }));
     const pairs = [];
     let j = 0;
     for (const c of a) {

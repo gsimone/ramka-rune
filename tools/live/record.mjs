@@ -214,7 +214,55 @@ async function runSetup(page, cdp, sc) {
 // listeners make Chromium ack each touchmove only after the next rAF-aligned dispatch, which would
 // otherwise stretch the scenario timing. Every command carries the planned timestamp so Chromium's
 // velocity tracker and event.timeStamp see the scenario's clock, not the CDP round-trip.
-function makeDispatcher(page, cdp, epochAt) {
+// Playwright's US layout entries for the keys the scenarios press (code, key, Windows key code, text).
+const KEY_DESC = {
+  Escape: { code: 'Escape', key: 'Escape', vk: 27 },
+  Enter: { code: 'Enter', key: 'Enter', vk: 13, text: '\r' },
+  Tab: { code: 'Tab', key: 'Tab', vk: 9 },
+  ArrowRight: { code: 'ArrowRight', key: 'ArrowRight', vk: 39 },
+  ArrowLeft: { code: 'ArrowLeft', key: 'ArrowLeft', vk: 37 },
+  ArrowUp: { code: 'ArrowUp', key: 'ArrowUp', vk: 38 },
+  ArrowDown: { code: 'ArrowDown', key: 'ArrowDown', vk: 40 },
+  ' ': { code: 'Space', key: ' ', vk: 32, text: ' ' },
+  '+': { code: 'Equal', key: '+', vk: 187, text: '+' },
+  '=': { code: 'Equal', key: '=', vk: 187, text: '=' },
+  '-': { code: 'Minus', key: '-', vk: 189, text: '-' },
+  Shift: { code: 'ShiftLeft', key: 'Shift', vk: 16, location: 1 },
+};
+const MOD_BIT = { Shift: 8, Control: 2, Alt: 1, Meta: 4 };
+const heldMods = new Set();
+
+/**
+ * Playwright's `keyboard.press/down/up` as CDP key events stamped with the scenario time (`ts`, CDP seconds): the
+ * page's `event.timeStamp` is the planned time, not the arrival (which lags 1–3 ms and varies between runs), so
+ * the key's place in the frame is the recording's every run (the headless lane uses the step time too).
+ */
+async function stampedKey(cdp, k, ts) {
+  const parts = k.key === '+' ? ['+'] : k.key.split('+');
+  const main = parts.pop();
+  const mods = () => [...heldMods].reduce((m, x) => m | (MOD_BIT[x] ?? 0), 0);
+  const down = async (name, autoRepeat = false) => {
+    const d = KEY_DESC[name];
+    if (!d) throw new Error('stampedKey: no key description for ' + name);
+    if (MOD_BIT[name]) heldMods.add(name);
+    await cdp.send('Input.dispatchKeyEvent', { type: d.text ? 'keyDown' : 'rawKeyDown', modifiers: mods(), windowsVirtualKeyCode: d.vk, code: d.code, key: d.key, text: d.text, unmodifiedText: d.text, autoRepeat, location: d.location ?? 0, timestamp: ts });
+  };
+  const up = async (name) => {
+    const d = KEY_DESC[name];
+    if (MOD_BIT[name]) heldMods.delete(name);
+    await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', modifiers: mods(), windowsVirtualKeyCode: d.vk, code: d.code, key: d.key, location: d.location ?? 0, timestamp: ts });
+  };
+  if (k.phase === 'press') {
+    for (const m of parts) await down(m);
+    await down(main);
+    await up(main);
+    for (const m of parts.reverse()) await up(m);
+  } else if (k.phase === 'down') await down(main, !!k.repeat);
+  else await up(main);
+}
+
+function makeDispatcher(page, cdp, epochAt, { stampKeys = false } = {}) {
+  heldMods.clear();
   const touches = new Map();
   const inflight = [];
   const send = (method, params, st) => {
@@ -254,6 +302,8 @@ function makeDispatcher(page, cdp, epochAt) {
         type: 'mouseWheel', x: w.x, y: w.y, deltaX: w.dx ?? 0, deltaY: w.dy ?? 0,
         modifiers: (w.ctrl ? 2 : 0) | (w.shift ? 8 : 0) | (w.meta ? 4 : 0), pointerType: 'mouse',
       }, st);
+    } else if (st.key && stampKeys) {
+      await stampedKey(cdp, st.key, epochAt(st.t));
     } else if (st.key) {
       const k = st.key;
       if (k.phase === 'press') await page.keyboard.press(k.key);

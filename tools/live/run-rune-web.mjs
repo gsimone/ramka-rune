@@ -185,7 +185,7 @@ async function runOne(browser, base, id, rep = null) {
     m.ramka_trace_start();
     window.__ramkaSampler.start({});
   });
-  const dispatch = makeDispatcher(page, cdp, lock.epochAt);
+  const dispatch = makeDispatcher(page, cdp, lock.epochAt, { stampKeys: true });
   // A wheel over a point implies the cursor is there (a real mouse/trackpad moves first), but CDP's mouseWheel
   // does not move Rune's pointer, which Rune uses for the pinch-wheel anchor and the wheel hit test. Move the
   // mouse to the wheel position first (ramka.dev ignores the move: wheels carry clientX/Y).
