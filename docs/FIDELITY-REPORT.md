@@ -24,6 +24,31 @@ lane **twice end to end**, 3 runs per scenario each (`report/summary.json` = web
 - **Acceptance**: 139 passed, 1 ignored. **Pixel gates**: re-run twice, not reproducible on the ramka.dev side this
   session (see Pixel gates); previous values kept.
 
+### Investigated in the pixel / desk-touch pass (2026-12-05, after 3232ad8)
+
+- **Desk touch drags: the every-other-frame model, built and measured, reverted.** Built as a second trigger of
+  the pull's touch dispatch (`JsTouchDispatch`): from the first frame that shows a claimed carousel drag at
+  ≥ 768 px, input in flight is held so the carousel updates every other frame, until the active index differs
+  from the drag's start index; moves up to W ms past the dispatch frame's vsync are carried; the lift keeps its
+  own time. Headless ±1f on all 18 desk touch recordings (before → W 5.95 → W 7 while paired, 0 after the index
+  change): flick-800-desk 10.73 → 3.22 → 3.22 (passes), sweep-600 2.37 → 6.48 → 2.37, sweep-1500 5.62 → 17.44 →
+  5.57, sweep-3000 9.97 → 9.68, forward-desk 10.80 → 14.36 → 10.80, but flick-2000-desk 7.66 → 16.59,
+  reverse-desk 11.04 → 23.48, sweep-6000 46.1 → 91.1, drag-1.4/1.6/1.9 3.35/3.32/3.25 → 3.78/3.56/3.97. Not kept
+  (rows regress). What the recordings show: in all four probed rows the updates land in frames
+  touchstart-frame + 2k + 1 (the hold rule reproduces that), but (1) flick-2000-desk adds one compositor update
+  (43.4 ms, 23 px) before the paired ones when the claiming move was handled in the touchstart's task, (2)
+  sweep-6000-desk (moves at 16, 24 ms, lift at 24) scrolled 85 px by 31.7 ms, before the page handled any move —
+  in fast sweeps the compositor does not wait for the page — and (3) after the index change ramka.dev janks
+  (forward-desk: 4, 8, 0, 38, 48 px per frame after a 30 ms handler), which the old (window 0) timing happens to
+  fit. Lift at its dispatch time instead of its own time: much worse (flick-800 20.5, reverse 57.9). The
+  carried-move window: sweep-600 needs a move 6.4 ms past the dispatch vsync carried; the probes carried +4.9 and
+  not +8.9; 7–8 ms fits the sweeps, ≥ 9.6 breaks the drags.
+- **Phone width and the pull.** 412 px carousel drags scroll every frame before and after the index change
+  (drag-0.6-pixel, flick-800-pixel, V1-swipe): the alternation is desk-only. The pull's alternation (any width,
+  after its first three frames) is the same dispatch mechanism (ramka's blocking touch listeners: pairs handled
+  6–7 ms after every other vsync, the same carried window), with a different trigger; the desk rows additionally
+  need the compositor-side updates above, so the two are not one rule yet.
+
 ### Changes in the web-determinism / lane-parity pass
 
 1. **Key input on the phase lock** (2fea464). The web runner sent keys with Playwright's `keyboard.press` (no CDP
