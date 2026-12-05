@@ -247,6 +247,13 @@ fn at_l02_opn_028_plain_open_callback_order() {
         "LCK-002: the plain open locks in the click"
     );
 
+    // The Content fade starts with the frame that renders the commit: ramka.dev's late plain-open frame
+    // holds the transitions two frames past the overlay's first frame (`SkinView::transitions_held`).
+    let held = run_until(&mut h, 10, |h| !h.view().skin.transitions_held, &mut events);
+    assert_eq!(
+        held, 3,
+        "the fades start two frames after the overlay's first frame"
+    );
     let waited = run_until_event(&mut h, 70, &Lc::Complete(true), &mut events)
         .unwrap_or_else(|| panic!("OPN-011: the plain open never completed: {events:?}"));
     let took = waited as f64 * FRAME_MS;

@@ -315,6 +315,9 @@ pub struct Skin {
     /// dock (`lightbox-demo-chrome-hide` + `@starting-style`) and the strip (`data-positioned`) fade in again
     /// (L-COMPARE `UI-710-layout-toggle`: strip chain opacity 0 → 1 over 200 ms after the click).
     dock_mount: Transition,
+    /// The insertion fades wait for the frame that starts a plain open's transitions
+    /// (`SkinView::transitions_held`).
+    held: bool,
     /// `--lightbox-pull-progress` at the last poll (0 when unset).
     pull_progress: f64,
     /// `--lightbox-zoom-progress` at the last poll (0 when unset).
@@ -338,6 +341,7 @@ impl Default for Skin {
             strip: Transition::new(0.0),
             neighbour: Transition::new(1.0),
             dock_mount: Transition::new(1.0),
+            held: false,
             pull_progress: 0.0,
             zoom_progress: 0.0,
             sample: Sample::rest(),
@@ -408,6 +412,7 @@ impl Skin {
         if inserting {
             self.insert(now, view);
         } else if lb.framed_now() {
+            self.release(now, view);
             self.step(now, view);
         }
         // Otherwise the poll ran no lightbox frame: CSS sees a style change at the next style recalc, so a change
@@ -545,6 +550,23 @@ impl Skin {
         );
         self.neighbour = Transition::new(1.0 - NEIGHBOUR_OPACITY_FACTOR * self.pull_progress);
         self.crossfade = None;
+        self.held = view.skin.transitions_held;
+        if self.held {
+            self.top.restart_at(f64::INFINITY, &spec);
+            self.bottom.restart_at(f64::INFINITY, &spec);
+            self.strip.restart_at(f64::INFINITY, &strip_mount());
+        }
+    }
+
+    /// The frame that renders a plain open's commit starts the fades its insertion created.
+    fn release(&mut self, now: Ms, view: &ViewState) {
+        if self.held && !view.skin.transitions_held {
+            self.held = false;
+            let spec = chrome_mount();
+            self.top.restart_at(now, &spec);
+            self.bottom.restart_at(now, &spec);
+            self.strip.restart_at(now, &strip_mount());
+        }
     }
 
     /// One steady-state frame: every target and spec from the reference's CSS cascade.

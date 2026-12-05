@@ -127,6 +127,9 @@ impl LightboxState {
         // FID-pan-coast-pixel / GES-V8-double-tap-pixel).
         core.set_touch_double_tap_delay_frames(2);
         core.set_pull_touch_cadence(true);
+        // ramka.dev's plain (reduced-motion) open: the overlay's first frame commits ~33 ms late, so the CSS
+        // transitions it creates start two frames on (DEVIATIONS "OPN-020 plain open start").
+        core.set_plain_open_start_frames(2);
         let mut s = LightboxState {
             cfg,
             core: Some(core),

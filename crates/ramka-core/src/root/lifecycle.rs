@@ -351,6 +351,10 @@ pub struct Root {
     trigger_hide_start: BTreeMap<TriggerId, u8>,
     /// Set while [`Root::commit_scroll_index`] runs.
     unforced_commit: bool,
+    /// Frames a plain open's late first frame delays the CSS transitions it creates ([`Root::set_plain_open_start_frames`]).
+    plain_open_start_frames: u64,
+    /// Frame at which the transitions created by a plain open's commit start (`None`: no hold).
+    style_hold_until: Option<u64>,
     /// Last synced registrations: `(itemId, overflow, attached)` (IDX-008 re-sync detection).
     synced_triggers: BTreeMap<TriggerId, (ItemId, Vec<ItemId>, bool)>,
     in_frame: bool,
@@ -435,6 +439,20 @@ impl Root {
         self.open_start_frames = [mouse.max(1), touch.max(1)];
     }
 
+    /// Frames after a plain open's first frame at which the CSS transitions its commit created start (0: at
+    /// that frame, the reference's timing). ramka.dev renders the plain open's overlay in the click task and
+    /// its first frame commits ~33 ms late (OPN-reduced-motion-open, 3/3 repeats: the overlay frame's rAF runs
+    /// 33 ms after its vsync), so its transitions' start time resolves to the vsync two frames on.
+    pub fn set_plain_open_start_frames(&mut self, frames: u64) {
+        self.plain_open_start_frames = frames;
+    }
+
+    /// The CSS transitions created by a plain open's commit have not started yet ([`Root::set_plain_open_start_frames`]):
+    /// they hold their start values until the frame that starts them.
+    pub fn transitions_held(&self) -> bool {
+        self.style_hold_until.is_some_and(|f| self.clock.frame < f)
+    }
+
     pub fn new(cfg: RootConfig) -> Self {
         let mut registry = Registry::new();
         registry.set_item_ids(cfg.item_ids.clone());
@@ -500,6 +518,8 @@ impl Root {
             trigger_hide: BTreeMap::new(),
             trigger_hide_start: BTreeMap::new(),
             unforced_commit: false,
+            plain_open_start_frames: 0,
+            style_hold_until: None,
             synced_triggers: BTreeMap::new(),
             in_frame: false,
             outs: Vec::new(),
@@ -1403,6 +1423,9 @@ impl Root {
     fn run_without_view_transition(&mut self, next: bool, f: &RootFacts) {
         if next {
             self.commit_open();
+            // The commit is first rendered at the next frame; its transitions start `plain_open_start_frames` on.
+            self.style_hold_until = (self.plain_open_start_frames > 0)
+                .then(|| self.clock.frame + 1 + self.plain_open_start_frames);
             let generation = self.generation;
             let mut req = FrameRequest::new();
             req.request(self.clock.frame);
@@ -2177,6 +2200,11 @@ impl Root {
         let ids: Vec<TriggerId> = self.registry.triggers().iter().map(|t| t.id).collect();
         self.trigger_hide.retain(|id, _| ids.contains(id));
         let spec = morph_target_hide_spec();
+        // A plain open's transitions start at its hold frame (`set_plain_open_start_frames`).
+        let held_frames = self
+            .style_hold_until
+            .filter(|_| self.transitions_held())
+            .map(|f| u8::try_from(f - self.clock.frame).unwrap_or(u8::MAX));
         for id in ids {
             let on = target == Some(id);
             let entry = self
@@ -2191,7 +2219,11 @@ impl Root {
                 } else if !entry.0 || entry.1.target() != 0.0 {
                     entry.1.set_target(0.0, Some(&spec), now);
                     if !self.in_frame && entry.1.is_running(now) {
-                        let frames = if self.unforced_commit { 2 } else { 1 };
+                        let frames = match held_frames {
+                            Some(n) => n,
+                            None if self.unforced_commit => 2,
+                            None => 1,
+                        };
                         // Not started yet: the tile keeps its opacity until the frame that starts it.
                         entry.1.restart_at(f64::INFINITY, &spec);
                         self.trigger_hide_start.insert(id, frames);

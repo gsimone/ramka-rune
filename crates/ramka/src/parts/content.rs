@@ -178,6 +178,7 @@ mod tests {
             skin: SkinView {
                 content_opacity: 1.0,
                 backdrop_opacity: 1.0,
+                transitions_held: false,
             },
             ..ViewState::default()
         }

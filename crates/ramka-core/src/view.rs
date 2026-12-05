@@ -363,6 +363,9 @@ pub struct InputBlock {
 pub struct SkinView {
     pub content_opacity: f64,
     pub backdrop_opacity: f64,
+    /// The CSS transitions a plain open's commit created have not started (ramka.dev's late first frame,
+    /// `Root::set_plain_open_start_frames`): skin fades inserted with it hold their start values until then.
+    pub transitions_held: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

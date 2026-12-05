@@ -504,7 +504,9 @@ fn open_fade_samples(h: &mut H, ms: f64) -> Vec<FadeSample> {
     let mut out = Vec::new();
     let mut waited = 0.0;
     while waited < ms {
-        if h.present() && t0.is_none() {
+        // t = 0 at the frame that starts the fades: ramka.dev's late plain-open frame holds them for two
+        // frames after the overlay's first frame (`SkinView::transitions_held`).
+        if h.present() && !h.view().skin.transitions_held && t0.is_none() {
             t0 = Some(h.t_ms);
         }
         if let Some(t0) = t0 {

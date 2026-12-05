@@ -121,6 +121,8 @@ struct Skin {
     /// synchronously, before the closed state committed, so the exit transition the close starts is not
     /// one it waits for, and a sampled open fade it replaces counts as settled (CLS-003, ICR C-ROOT-6).
     internal_close: bool,
+    /// The mount fades wait for the frame that starts the plain open's transitions (`Root::transitions_held`).
+    held: bool,
 }
 
 /// One mounted Item's placeholder bookkeeping (PLH-001…011).
@@ -264,6 +266,7 @@ impl LightboxCore {
                 content: Transition::new(0.0),
                 backdrop: Transition::new(0.0),
                 internal_close: false,
+                held: false,
             },
             chrome_zoomed: false,
             chrome_progress: None,
@@ -444,6 +447,10 @@ impl LightboxCore {
     /// keyboard and a touch activation (`Root::set_open_start_frames`).
     pub fn set_open_start_frames(&mut self, mouse: u64, touch: u64) {
         self.core.root.set_open_start_frames(mouse, touch);
+    }
+    /// Emulate ramka.dev's late plain-open frame ([`Root::set_plain_open_start_frames`]).
+    pub fn set_plain_open_start_frames(&mut self, frames: u64) {
+        self.core.root.set_plain_open_start_frames(frames);
     }
     /// Emulate ramka.dev's touch double tap: its zoom starts `frames` after the frame its touchend reaches.
     pub fn set_touch_double_tap_delay_frames(&mut self, frames: u64) {
@@ -1255,7 +1262,26 @@ impl Core {
                 (Some(spec), true) => Transition::mount(backdrop_target, spec, now),
                 _ => Transition::new(backdrop_target),
             };
+            self.skin.held = self.root.transitions_held();
+            if self.skin.held {
+                if let Some(spec) = &skin.content {
+                    self.skin.content.restart_at(f64::INFINITY, spec);
+                }
+                if let Some(spec) = &backdrop_spec {
+                    self.skin.backdrop.restart_at(f64::INFINITY, spec);
+                }
+            }
             return;
+        }
+        if self.skin.held && !self.root.transitions_held() {
+            // The frame that renders the plain open's commit starts its fades.
+            self.skin.held = false;
+            if let Some(spec) = &skin.content {
+                self.skin.content.restart_at(now, spec);
+            }
+            if let Some(spec) = &backdrop_spec {
+                self.skin.backdrop.restart_at(now, spec);
+            }
         }
         if self.skin.content.target() != content_target {
             self.skin
@@ -1778,6 +1804,7 @@ impl Core {
                 SkinView {
                     content_opacity: self.skin.content.value(now),
                     backdrop_opacity: self.skin.backdrop.value(now),
+                    transitions_held: self.root.transitions_held(),
                 }
             } else {
                 SkinView::default()
