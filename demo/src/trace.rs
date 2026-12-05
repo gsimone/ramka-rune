@@ -29,6 +29,8 @@ struct Buf {
     /// The host waker: starting a web trace wakes the host so polling (one record per frame) starts before the
     /// first input instead of at the first event that wakes Rune.
     waker: Option<rune::Waker>,
+    /// A page scroll the web runner asked for (`ramka_scroll_page`), applied at the next poll.
+    scroll_page: Option<f32>,
 }
 
 thread_local! {
@@ -56,6 +58,13 @@ pub fn wake() {
     }
 }
 
+/// Scroll the page instantly to `y` at the next poll (the web runner's `scroll_page` setup and Playwright's
+/// scroll-into-view before a click).
+pub fn request_page_scroll(y: f32) {
+    BUF.with(|b| b.borrow_mut().scroll_page = Some(y));
+    wake();
+}
+
 /// Take the collected JSONL records.
 pub fn drain() -> Vec<String> {
     BUF.with(|b| std::mem::take(&mut b.borrow_mut().lines))
@@ -69,6 +78,10 @@ pub fn probe() -> String {
 /// Called by `app::poll` after the lightbox and the skin polled: append this frame's record when enabled and
 /// refresh the probe.
 pub fn on_poll(s: &DemoApp, _now_s: f64, tx: &mut Tx) {
+    if let Some(y) = BUF.with(|b| b.borrow_mut().scroll_page.take()) {
+        tx.scroll_to_instant(ramka::keys::page(), 0.0, y);
+        tx.wake_after(std::time::Duration::ZERO);
+    }
     let on = BUF.with(|b| {
         let mut b = b.borrow_mut();
         if b.on {
@@ -462,6 +475,12 @@ mod web {
     #[wasm_bindgen]
     pub fn ramka_trace() -> String {
         super::drain().join("\n")
+    }
+
+    /// Scroll the page instantly to `y` (applied at the next poll).
+    #[wasm_bindgen]
+    pub fn ramka_scroll_page(y: f32) {
+        super::request_page_scroll(y);
     }
 
     /// The latest hit-geometry probe (JSON).

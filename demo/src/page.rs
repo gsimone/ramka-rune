@@ -66,6 +66,7 @@ use rune::{
 
 use crate::app::DemoApp;
 use crate::fixtures::FixtureKind;
+use crate::landing;
 use crate::photos::{PHOTOS, Photo};
 use crate::theme::{self, Tokens};
 
@@ -167,6 +168,7 @@ fn home_body<'a>(
     md: bool,
     cx: &mut Cx<DemoApp>,
 ) -> El {
+    let dark = cx.system_dark();
     let section = col()
         .key(SECTION_KEY)
         .w_full()
@@ -175,9 +177,16 @@ fn home_body<'a>(
         .pt(if md { 96.0 } else { 64.0 })
         .pb(SECTION_BOTTOM)
         .child(hint(tokens))
-        .child(home_grid(s, lb, tokens, md, cx));
-    // `mx-auto` (UI-600): centre the max-width section in the page's full width.
-    row().w_full().justify_center().child(section)
+        .child(home_grid(s, lb, tokens, md, cx))
+        .child(landing::trusted_by(md, dark));
+    // `mx-auto` (UI-600): centre the max-width section in the page's full width; the header and hero above it
+    // and the sections below it put the tiles at ramka.dev's page coordinates.
+    col()
+        .w_full()
+        .child(landing::header(tokens, md, dark))
+        .child(landing::hero(md, dark))
+        .child(row().w_full().justify_center().child(section))
+        .child(landing::below(md, dark))
 }
 
 fn hint(tokens: &Tokens) -> El {
@@ -623,8 +632,8 @@ mod tests {
         assert!((section[0] - 128.0).abs() < 0.01, "{section:?}");
         assert!((section[2] - 1024.0).abs() < 0.01, "{section:?}");
         assert!(
-            (section[3] - (96.0 + 20.0 + 24.0 + 623.5 + 96.0)).abs() < 0.01,
-            "UI-600 padding + UI-630 column height: {section:?}"
+            (section[3] - (96.0 + 20.0 + 24.0 + 623.5 + 80.0 + 25.0 + 96.0)).abs() < 0.01,
+            "UI-600 padding + UI-630 column height + trusted-by: {section:?}"
         );
         let grid = rect(&rt, GRID_KEY);
         assert!(
@@ -670,6 +679,30 @@ mod tests {
             "pt-16 below md: {grid:?} {section:?}"
         );
         assert_eq!(trigger_info(&rt, 0).radius, 10.0);
+    }
+
+    /// UI-600: header + hero above the section and the sections below it put the grid and the document
+    /// end where ramka.dev has them (measured: grid top 721.5 / 613, document 4204 / 4992).
+    #[test]
+    fn page_geometry_matches_ramka_dev() {
+        for (w, h, grid_top, section_top, doc) in [
+            (1280.0, 720.0, 721.5, 581.5, 4204.0),
+            (412.0, 839.0, 613.0, 505.0, 4991.563),
+        ] {
+            let rt = runtime(app(FixtureKind::Home), w, h);
+            let grid = rect(&rt, GRID_KEY);
+            assert!((grid[1] - grid_top).abs() < 0.01, "{w}: grid {grid:?}");
+            let section = rect(&rt, SECTION_KEY);
+            assert!(
+                (section[1] - section_top).abs() < 0.01,
+                "{w}: section {section:?}"
+            );
+            let below = rect(&rt, landing::BELOW_KEY);
+            assert!(
+                (below[1] + below[3] - doc).abs() < 0.01,
+                "{w}: document end {below:?}"
+            );
+        }
     }
 
     /// AT-H03: the breakpoint is 768 px — 800 keeps 4 columns (gap 12, radius 14), 760 falls to 3

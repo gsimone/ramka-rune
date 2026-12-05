@@ -12,9 +12,9 @@
 // per-frame state comes from the wasm trace hook (`ramka_trace()`, demo/src/trace.rs), whose `perf` stamp is
 // performance.now() at the poll.
 //
-// The port's page is the gallery section only (no hero, DEVIATIONS UI-600), so the closed page's tiles sit
-// elsewhere: pointer steps that land on a tile while the lightbox is closed are remapped onto the port's
-// rect of the same tile (same relative point). `setup.scroll_page` is therefore ignored.
+// The port's page has ramka.dev's layout (demo/src/landing.rs), so the steps' coordinates are used as recorded;
+// `setup.scroll_page` scrolls the port's page and `open` scrolls like Playwright's scrollIntoViewIfNeeded. The
+// header's `geometry` reports the page scroll and tile rects at the start against the recording's.
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -90,59 +90,62 @@ export async function waitPortSettled(page, maxMs = 4000) {
   return p;
 }
 
-const inView = (r, vp) => r && r[1] >= 0 && r[1] + r[3] <= vp[1];
+/** Scroll the port's page instantly to `y` (`ramka_scroll_page`) and wait until the probe shows it. */
+export async function scrollPort(page, y) {
+  await page.evaluate(async (y) => (await import('/app.js')).ramka_scroll_page(y), y);
+  for (let n = 0; n < 50; n++) {
+    await sleep(20);
+    const p = await probe(page);
+    if (p && p.page_scroll && Math.abs(p.page_scroll[0] - Math.min(y, p.page_scroll[1])) < 0.01) return p;
+  }
+  return probe(page);
+}
+
+/**
+ * Playwright's `scrollIntoViewIfNeeded` (CDP `DOM.scrollIntoViewIfNeeded`, Blink `ScrollAlignment::CenterIfNeeded`):
+ * a visible tile stays, a hidden one is centred, a partly visible one is scrolled to the nearest edge; Chrome keeps
+ * the document scroll in whole CSS px.
+ */
+export function scrollIntoViewTarget(r, scroll, vh) {
+  const top = r[1];
+  const bottom = r[1] + r[3];
+  if (top >= 0 && bottom <= vh) return null;
+  let d;
+  if (bottom <= 0 || top >= vh) d = top + r[3] / 2 - vh / 2;
+  else d = top < 0 ? top : bottom - vh;
+  return Math.max(0, Math.round(scroll + d));
+}
 
 async function openTile(page, cdp, i, touch) {
   let p = await probe(page);
-  for (let n = 0; n < 40 && !inView(p.triggers[i], p.viewport); n++) {
-    const r = p.triggers[i];
-    const dy = r ? Math.max(-400, Math.min(400, r[1] + r[3] / 2 - p.viewport[1] / 2)) : 300;
-    await cdp.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: p.viewport[0] / 2, y: p.viewport[1] / 2, deltaX: 0, deltaY: dy, pointerType: 'mouse' });
-    await sleep(120);
-    p = await probe(page);
-  }
+  const y = scrollIntoViewTarget(p.triggers[i], p.page_scroll[0], p.viewport[1]);
+  if (y != null) p = await scrollPort(page, y);
   await sleep(300);
   p = await probe(page);
   const r = p.triggers[i];
   const x = r[0] + r[2] / 2;
-  const y = r[1] + r[3] / 2;
+  const yc = r[1] + r[3] / 2;
   if (touch) {
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 1 }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: yc, id: 1 }] });
     await sleep(40);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   } else {
-    await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'none', pointerType: 'mouse' });
-    await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', buttons: 1, clickCount: 1, pointerType: 'mouse' });
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y: yc, button: 'none', pointerType: 'mouse' });
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y: yc, button: 'left', buttons: 1, clickCount: 1, pointerType: 'mouse' });
     await sleep(40);
-    await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', buttons: 0, clickCount: 1, pointerType: 'mouse' });
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y: yc, button: 'left', buttons: 0, clickCount: 1, pointerType: 'mouse' });
   }
   await sleep(600);
 }
 
-const hit = (r, x, y) => r && x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3];
-
-/** Remap the first click/tap on a tile (lightbox closed) onto the port's rect of the same tile. */
-export function remapSteps(steps, liveTriggers, portTriggers) {
-  const out = steps.map((s) => JSON.parse(JSON.stringify(s)));
-  if (!liveTriggers) return { steps: out, remap: null };
-  const first = out.find((s) => s.mouse?.phase === 'down' || s.touch?.phase === 'start');
-  if (!first) return { steps: out, remap: null };
-  const pt = first.mouse ?? first.touch;
-  const i = liveTriggers.findIndex((r) => hit(r, pt.x, pt.y));
-  if (i < 0 || !portTriggers[i]) return { steps: out, remap: null };
-  const L = liveTriggers[i];
-  const P = portTriggers[i];
-  const map = (o) => {
-    o.x = P[0] + ((o.x - L[0]) / L[2]) * P[2];
-    o.y = P[1] + ((o.y - L[1]) / L[3]) * P[3];
-  };
-  for (const s of out) {
-    const o = s.mouse ?? s.touch;
-    if (!o) continue;
-    if (o.x != null) map(o);
-    if (o.phase === 'up' || o.phase === 'end') break;
+/** Page scroll and tile rects of the port against the recording's (`pre.scroll_y`, `pre.triggers`). */
+export function geometryCheck(rec, p) {
+  let tmax = 0;
+  for (const [i, l] of (rec.pre?.triggers ?? []).entries()) {
+    const q = p.triggers?.[i];
+    if (l && q) for (let k = 0; k < 4; k++) tmax = Math.max(tmax, Math.abs(l[k] - q[k]));
   }
-  return { steps: out, remap: { trigger: i, live: L, port: P } };
+  return { live_scroll: rec.pre?.scroll_y ?? null, port_scroll: p.page_scroll?.[0] ?? null, trigger_max_px: Math.round(tmax * 1000) / 1000 };
 }
 
 async function runOne(browser, base, id, rep = null) {
@@ -159,6 +162,7 @@ async function runOne(browser, base, id, rep = null) {
   const touch = sc.input === 'touch';
   for (const s of sc.setup || []) {
     if ('open' in s) await openTile(page, cdp, s.open, touch);
+    else if ('scroll_page' in s) p = await scrollPort(page, s.scroll_page);
     else if ('wait' in s) p = await waitPortSettled(page);
     else if ('wait_ms' in s) await sleep(s.wait_ms);
     else if ('key' in s) await page.keyboard.press(s.key);
@@ -168,7 +172,8 @@ async function runOne(browser, base, id, rep = null) {
   if (!touch) await page.mouse.move(sc.park_mouse?.[0] ?? 2, sc.park_mouse?.[1] ?? 2).catch(() => {});
   await sleep(200);
   p = await probe(page);
-  const { steps, remap } = p.mounted ? { steps: sc.steps_expanded, remap: null } : remapSteps(sc.steps_expanded, rec.pre?.triggers, p.triggers);
+  const steps = sc.steps_expanded;
+  const geometry = geometryCheck(rec, p);
 
   // t = 0 at the recording's frame phase (record.mjs `phaseLock`): the same input → frame mapping as ramka.dev.
   const phase = flag('no-lock') ? null : recPhase(rec);
@@ -226,7 +231,7 @@ async function runOne(browser, base, id, rep = null) {
   }
   const frames = [...byFrame.values()].map((r) => ({ ...r, t: origin == null ? null : Math.round(((r.raf ?? r.perf) - origin) * 100) / 100 }));
   const firstRaf = origin == null ? null : rafs.filter((t) => t != null && t >= origin).sort((a, b) => a - b)[0];
-  const header = { lane: 'web', id, dpr: sc.dpr, remap, origin_perf: origin, phase_wanted: phase, clock: lock.map, phase: firstRaf == null ? null : Math.round((firstRaf - origin) * 100) / 100, events: events.filter((e) => INPUT.test(e.type)).map((e) => ({ ...e, t: origin == null ? e.t : Math.round((e.t - origin) * 100) / 100 })), console_errors: logs.slice(0, 5) };
+  const header = { lane: 'web', id, dpr: sc.dpr, geometry, origin_perf: origin, phase_wanted: phase, clock: lock.map, phase: firstRaf == null ? null : Math.round((firstRaf - origin) * 100) / 100, events: events.filter((e) => INPUT.test(e.type)).map((e) => ({ ...e, t: origin == null ? e.t : Math.round((e.t - origin) * 100) / 100 })), console_errors: logs.slice(0, 5) };
   fs.mkdirSync(RUN_DIR, { recursive: true });
   fs.writeFileSync(path.join(RUN_DIR, id + (rep == null ? '.web.jsonl' : `.web.r${rep}.jsonl`)), [JSON.stringify(header), ...frames.map((f) => JSON.stringify(f))].join('\n') + '\n');
   const gaps = rafs.filter((t) => t != null).sort((a, b) => a - b).map((t, i, a) => (i ? t - a[i - 1] : null)).filter((d) => d != null).sort((a, b) => a - b);

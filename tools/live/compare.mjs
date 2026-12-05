@@ -189,45 +189,14 @@ function changes(frames, fn, dur) {
   return out;
 }
 
-/** Flight comparison in endpoint-normalised form when the two sides fly between different rects. */
-function flightNormalised(live, port) {
+/** The flight's first/last rects and times on each side (reported; the flight itself is compared raw). */
+function flightEnds(live, port) {
   const lf = live.filter((f) => morphRect(f));
   const pf = port.filter((f) => f.flight);
-  if (lf.length < 2 || pf.length < 2) return null;
-  const ends = (arr, fn) => [fn(arr[0]), fn(arr[arr.length - 1])];
-  const [l0, l1] = ends(lf, morphRect);
-  const [p0, p1] = ends(pf, (f) => f.flight.clip);
-  // Per component: both sides travel → progress error × the live travel; neither travels → raw px error;
-  // only one travels (the two pages put the tile elsewhere, UI-600) → not comparable, skipped.
-  const lspan = l1.map((v, i) => v - l0[i]);
-  const pspan = p1.map((v, i) => v - p0[i]);
-  // A component whose two travels differ in sign or by more than 3× is not comparable either: the morph's
-  // path terms (the vertical arc, a scaled edge) keep their absolute size, so normalising them by a short
-  // travel on one side and a long one on the other compares different curves (the close of a pull that
-  // starts where both pages have the item but ends at tiles 30 px vs 460 px away).
-  const comparable = (a, b) => Math.sign(a) === Math.sign(b) && Math.max(Math.abs(a), Math.abs(b)) <= 3 * Math.min(Math.abs(a), Math.abs(b));
-  const mode = lspan.map((ls, i) => (Math.abs(ls) >= 1 && Math.abs(pspan[i]) >= 1 ? (comparable(ls, pspan[i]) ? 'norm' : 'skip') : Math.abs(ls) < 1 && Math.abs(pspan[i]) < 1 ? 'raw' : 'skip'));
-  const ps = sampler(pf, (f) => f.flight.clip);
-  let max = 0;
-  let sq = 0;
-  let n = 0;
-  for (const f of lf) {
-    const pr = ps(f.t);
-    if (!pr) continue;
-    const lr = morphRect(f);
-    let e = 0;
-    for (let i = 0; i < 4; i++) {
-      if (mode[i] === 'norm') e = Math.max(e, Math.abs((lr[i] - l0[i]) / lspan[i] - (pr[i] - p0[i]) / pspan[i]) * Math.abs(lspan[i]));
-      else if (mode[i] === 'raw') e = Math.max(e, Math.abs(lr[i] - pr[i]));
-    }
-    max = Math.max(max, e);
-    sq += e * e;
-    n++;
-  }
+  if (!lf.length || !pf.length) return null;
   return {
-    n, max, rms: n ? Math.sqrt(sq / n) : 0,
     start_ms: pf[0].t - lf[0].t, end_ms: pf[pf.length - 1].t - lf[lf.length - 1].t,
-    live_from: l0, live_to: l1, port_from: p0, port_to: p1, components: mode,
+    live_from: morphRect(lf[0]), live_to: morphRect(lf[lf.length - 1]), port_from: pf[0].flight.clip, port_to: pf[pf.length - 1].flight.clip,
   };
 }
 
@@ -342,16 +311,12 @@ export function compareOne(rec, portIn, lane) {
     res.latency_ms = res.morph_start_ms;
     res.aligned = Object.fromEntries(Object.entries(res.channels).map(([k, c]) => [k, { ...c, max: c.max1f }]));
   }
-  // The flight rect is only meaningful raw when both sides fly between the same rects.
-  const fn = flightNormalised(live, port);
-  if (fn) {
-    res.flight = fn;
-    const same = err(fn.live_from, fn.port_from) < 1 && err(fn.live_to, fn.port_to) < 1;
-    if (!same) {
-      res.channels.flight_rect = { unit: 'px', n: fn.n, max: fn.max, rms: fn.rms, max1f: fn.max, normalised: true };
-      if (res.aligned) res.aligned = { ...res.aligned, flight_rect: res.channels.flight_rect };
-    }
-  }
+  // The port's page has ramka.dev's layout (demo/src/landing.rs): the flight is compared raw, endpoints
+  // included. The page geometry the run started from (page scroll, every tile rect) is checked separately.
+  const fe = flightEnds(live, port);
+  if (fe) res.flight = fe;
+  const g = header.geometry;
+  if (g) res.geometry_px = Math.max(g.trigger_max_px ?? 0, Math.abs((g.live_scroll ?? 0) - (g.port_scroll ?? 0)));
   for (const [k, fnc] of Object.entries(DISCRETE)) {
     const a = changes(live, fnc, dur);
     const b = changes(port, fnc, dur);
@@ -386,7 +351,6 @@ function summarise(res, rec) {
     if (c.unit === 'px' && k !== 'flight_radius') pxa = Math.max(pxa, c.max);
     else if (c.unit === 'opacity') opa = Math.max(opa, c.max);
   }
-  if (res.channels.flight_rect?.normalised) pxa = Math.max(pxa, res.channels.flight_rect.max);
   for (const [k, c] of Object.entries(res.channels)) {
     if (c.unit === 'px' && k !== 'flight_radius') {
       px = Math.max(px, c.max);
@@ -413,9 +377,11 @@ function summarise(res, rec) {
   const rafs = rec.frames.map((f) => f.raf).filter((v) => v != null);
   const gaps = rafs.slice(1).map((v, i) => v - rafs[i]).filter((d) => d > 8 && d < 25).sort((a, b) => a - b);
   const frameTol = (gaps.length ? gaps[gaps.length >> 1] : TOL.ms) + 0.1;
-  const pass = px1 <= pxTol && op1 <= TOL.opacity && zs <= 0.01 && ms <= frameTol && missing === 0;
-  const shape = pxa <= pxTol && opa <= TOL.opacity && missing === 0;
-  return { frame_tol_ms: frameTol, px_max: px, px_max_1f: px1, opacity_max: op, opacity_max_1f: op1, zoom_scale_1f: zs, discrete_ms: ms, discrete_mismatch: missing, px_tol: pxTol, morph_start_ms: morph, latency_ms: res.latency_ms ?? 0, px_aligned: pxa, opacity_aligned: opa, discrete_ms_aligned: msa, pass, shape_pass: shape };
+  // The run must start from ramka.dev's page geometry (page scroll and tile rects within 0.5 px).
+  const geo = res.geometry_px ?? 0;
+  const pass = px1 <= pxTol && op1 <= TOL.opacity && zs <= 0.01 && ms <= frameTol && missing === 0 && geo <= TOL.px;
+  const shape = pxa <= pxTol && opa <= TOL.opacity && missing === 0 && geo <= TOL.px;
+  return { geometry_px: geo, frame_tol_ms: frameTol, px_max: px, px_max_1f: px1, opacity_max: op, opacity_max_1f: op1, zoom_scale_1f: zs, discrete_ms: ms, discrete_mismatch: missing, px_tol: pxTol, morph_start_ms: morph, latency_ms: res.latency_ms ?? 0, px_aligned: pxa, opacity_aligned: opa, discrete_ms_aligned: msa, pass, shape_pass: shape };
 }
 
 /** Median and spread (max − min) of the per-run summaries of repeated port runs. */
@@ -457,7 +423,7 @@ function html(results, plots) {
     return `<tr class="${s.pass ? 'ok' : 'bad'}"><td>${r.group}</td><td><a href="#${r.id}-${r.lane}">${r.id}</a></td><td>${r.lane}</td><td>${f2(s.px_max)}</td><td>${f2(s.px_max_1f)}</td><td>${f2(s.px_tol)}</td><td>${f2(s.opacity_max)}</td><td>${f2(s.opacity_max_1f)}</td><td>${f2(s.discrete_ms)}</td><td>${s.discrete_mismatch}</td><td>${f2(s.latency_ms)}</td><td>${f2(s.px_aligned)}</td><td>${f2(s.opacity_aligned)}</td><td>${s.pass ? 'pass' : s.shape_pass ? 'shape ok' : 'FAIL'}</td></tr>`;
   });
   const details = results.map((r) => {
-    const chs = Object.entries(r.channels).map(([k, c]) => `<tr><td>${k}${c.normalised ? ' (normalised)' : ''}</td><td>${c.unit}</td><td>${c.n}</td><td>${f2(c.max)}</td><td>${f2(c.rms)}</td><td>${f2(c.max1f)}</td><td>${c.worst ? `t=${f2(c.worst.t)} live=${JSON.stringify(c.worst.live)} port=${JSON.stringify(c.worst.port && c.worst.port.map((v) => +v.toFixed(2)))}` : ''}</td></tr>`).join('');
+    const chs = Object.entries(r.channels).map(([k, c]) => `<tr><td>${k}</td><td>${c.unit}</td><td>${c.n}</td><td>${f2(c.max)}</td><td>${f2(c.rms)}</td><td>${f2(c.max1f)}</td><td>${c.worst ? `t=${f2(c.worst.t)} live=${JSON.stringify(c.worst.live)} port=${JSON.stringify(c.worst.port && c.worst.port.map((v) => +v.toFixed(2)))}` : ''}</td></tr>`).join('');
     const ds = Object.entries(r.discrete).map(([k, d]) => `<tr><td>${k}</td><td colspan="6">${d.pairs.map((p) => `${JSON.stringify(p.v)}: live ${f2(p.live)} / port ${f2(p.port)}`).join('; ')}${d.extra > 0 ? ` (+${d.extra} extra port changes: ${JSON.stringify(d.port)})` : ''}</td></tr>`).join('');
     return `<h3 id="${r.id}-${r.lane}">${r.id} — ${r.lane}</h3>${r.note ? `<p><i>${r.note}</i></p>` : ""}<p>${plots[r.id + r.lane] ?? ''}</p><table>${chs}${ds}</table>`;
   });
@@ -507,7 +473,7 @@ function spreadGate(s, ls) {
   const px = Math.max(s.px_tol, ls.px_1f);
   const op = Math.max(TOL.opacity, ls.opacity_1f);
   const ms = Math.max(s.frame_tol_ms, ls.discrete_ms + 0.1);
-  return { px_tol: px, op_tol: op, ms_tol: ms, pass: s.px_max_1f <= px && s.opacity_max_1f <= op && s.discrete_ms <= ms && s.discrete_mismatch <= ls.discrete_mismatch };
+  return { px_tol: px, op_tol: op, ms_tol: ms, pass: s.px_max_1f <= px && s.opacity_max_1f <= op && s.discrete_ms <= ms && s.discrete_mismatch <= ls.discrete_mismatch && (s.geometry_px ?? 0) <= TOL.px };
 }
 
 /**

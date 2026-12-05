@@ -9,14 +9,13 @@
 //
 // States: home (gallery grid), open (tile 0, snug), zoomed (double click, 2×), pull (touch pull +160 px held),
 // tooltip (hover Close 1.2 s), focus (Tab ×3 → Close with its ring). Regions come from ramka.dev's DOM
-// (getBoundingClientRect), which the port lays out identically (UI-630); the homepage regions are relative to
-// tile 0, whose position differs (the port's page is the gallery section only, DEVIATIONS UI-600): both pages
-// are scrolled so tile 0 sits at the same viewport point.
+// (getBoundingClientRect), which the port lays out identically (UI-630, and the page around the gallery,
+// demo/src/landing.rs): both pages are scrolled to the same offset (tile 0 140 / 108 px down).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { contextFor, sleep } from './record.mjs';
-import { serve, launchGpu, bootPort, waitPortSettled } from './run-rune-web.mjs';
+import { serve, launchGpu, bootPort, waitPortSettled, scrollPort, scrollIntoViewTarget } from './run-rune-web.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const OUT_DEFAULT = path.join(HERE, 'report', 'pixels');
@@ -82,18 +81,18 @@ async function liveRegions(page, state) {
 /** Drive one side into `state`. `port` = Rune web build (probe-driven), else ramka.dev. */
 async function enterState(page, cdp, state, vp, port) {
   if (state === 'home') {
-    if (!port) {
-      // Put tile 0 where the port shows it (the port's page has no hero above the gallery).
-      const p = await page.evaluate(() => document.querySelector('[data-ramka-trigger]').getBoundingClientRect().y + scrollY);
-      const target = vp[0] >= 768 ? 140 : 108;
-      await page.evaluate((y) => window.scrollTo(0, y), Math.max(0, p - target));
-    }
+    // The same page offset on both sides (the port's page has ramka.dev's layout): tile 0 140 / 108 px down.
+    const y = vp[0] >= 768 ? 721.5 - 140 : 613 - 108;
+    if (port) await scrollPort(page, Math.round(y));
+    else await page.evaluate((y) => window.scrollTo(0, y), Math.round(y));
     await sleep(600);
     return;
   }
   // Open tile 0.
   if (port) {
-    const pr = await probe(page);
+    let pr = await probe(page);
+    const sy = scrollIntoViewTarget(pr.triggers[0], pr.page_scroll[0], pr.viewport[1]);
+    if (sy != null) pr = await scrollPort(page, sy);
     const t = pr.triggers[0];
     await page.mouse.click(t[0] + t[2] / 2, t[1] + t[3] / 2);
   } else {
@@ -252,15 +251,16 @@ async function main() {
           await bootPort(pp, base);
           await sleep(2000);
           const pcdp = await pctx.newCDPSession(pp);
+          await enterState(pp, pcdp, state, vp, true);
+          if (state !== 'home') await waitPortSettled(pp, 1500);
           let portShift = [0, 0];
           if (state === 'home') {
-            // Align the homepage regions on tile 0.
+            // Both pages sit at the same offset; any residual tile 0 offset is shifted out (and reported).
             const pr = await probe(pp);
             const lt = regions.tile0;
             if (lt && pr.triggers[0]) portShift = [pr.triggers[0][0] - lt[0], pr.triggers[0][1] - lt[1]];
+            if (Math.abs(portShift[0]) > 0.5 || Math.abs(portShift[1]) > 0.5) console.log(state, vp, 'tile 0 offset', portShift);
           }
-          await enterState(pp, pcdp, state, vp, true);
-          if (state !== 'home') await waitPortSettled(pp, 1500);
           const port = await pp.screenshot();
           await lctx.close();
           await pctx.close();

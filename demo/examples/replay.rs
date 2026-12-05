@@ -12,9 +12,10 @@
 //! `rt.key`/`key_up`. `gesture`/`pinch` (CDP synthesized gestures) have no headless equivalent and are skipped
 //! (reported in the header record). Inputs are delivered at the first frame whose time is ≥ the step time.
 //!
-//! Setup: `open: i` clicks (mouse) or taps (touch) trigger `i` after scrolling it into view, then waits for
-//! the lightbox to settle; `scroll_page`/`wait*` are no-ops (the port's page is the gallery section only, so
-//! closed-page coordinates are remapped onto the same tile, see `remap`).
+//! Setup: `open: i` clicks (mouse) or taps (touch) trigger `i` after scrolling it into view (Playwright's
+//! centring), then waits for the lightbox to settle; `scroll_page: y` scrolls the page instantly; `wait*` are
+//! no-ops. The port's page has ramka.dev's layout, so step coordinates are used as recorded; the header's
+//! `geometry` reports the page scroll and tile rects against the recording's.
 
 use std::io::Write as _;
 
@@ -159,31 +160,17 @@ pub fn replay(rec: &Value) -> Vec<String> {
     lane.run(0.5);
 
     let mut skipped = Vec::new();
-    // Closed-page coordinate remap: live tile → port tile (the port's page has no hero above the gallery).
-    let mut remap: Option<(usize, [f64; 4])> = None;
-    if let Some(r) = rec["pre"]["triggers"].as_array() {
-        // The tile the first pointer/touch lands on in the recording.
-        let first = sc["steps_expanded"].as_array().and_then(|s| {
-            s.iter().find_map(|st| {
-                let p = st.get("mouse").or_else(|| st.get("touch"))?;
-                Some((p["x"].as_f64()?, p["y"].as_f64()?))
-            })
-        });
-        if let Some((x, y)) = first {
-            for (i, t) in r.iter().enumerate() {
-                let Some(a) = t.as_array() else { continue };
-                let b: Vec<f64> = a.iter().filter_map(Value::as_f64).collect();
-                if b.len() == 4 && x >= b[0] && x <= b[0] + b[2] && y >= b[1] && y <= b[1] + b[3] {
-                    remap = Some((i, [b[0], b[1], b[2], b[3]]));
-                    break;
-                }
-            }
-        }
-    }
+    // ramka.dev's page scroll after its setup (checked against the port's in the header).
+    let live_scroll = rec["pre"]["scroll_y"].as_f64();
 
     for s in sc["setup"].as_array().into_iter().flatten() {
         if let Some(i) = s["open"].as_u64() {
             open(&mut lane, i as usize, touch);
+        } else if let Some(y) = s["scroll_page"].as_f64() {
+            lane.rt.update(move |_, tx| {
+                tx.scroll_to_instant(keys::page(), 0.0, y as f32);
+            });
+            lane.run(0.3);
         } else if let Some(k) = s["key"].as_str() {
             if let Some(ev) = key_event(k) {
                 lane.rt.key(ev.clone());
@@ -210,29 +197,28 @@ pub fn replay(rec: &Value) -> Vec<String> {
     }
     lane.run(0.2);
 
-    // Shift for closed-page steps: live tile rect → the port's rect of the same tile (same relative point).
-    let shift = remap.and_then(|(i, live)| {
-        if lane.rt.state.lb.view().mounted {
-            return None;
-        }
-        // Scroll the port's tile into view first if needed.
-        let port = trigger_rect(&lane.rt, i)?;
-        Some((i, live, port))
-    });
-    let map_xy = |x: f32, y: f32, mounted: bool| -> (f32, f32) {
-        match (shift, mounted) {
-            (Some((_, live, port)), false) => {
-                let u = (f64::from(x) - live[0]) / live[2];
-                let v = (f64::from(y) - live[1]) / live[3];
-                (
-                    (port[0] + u * port[2]) as f32,
-                    (port[1] + v * port[3]) as f32,
-                )
+    // The port's page is ramka.dev's page layout (`demo/src/landing.rs`): no coordinate remap. Record how far
+    // the port's page scroll and tile rects are from the recording's (`pre.scroll_y`, `pre.triggers`).
+    let port_scroll = lane.rt.state.lb.measurements().map(|m| m.page_scroll.y);
+    let mut trigger_max: f64 = 0.0;
+    for (i, t) in rec["pre"]["triggers"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .enumerate()
+    {
+        let live: Vec<f64> = t
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_f64)
+            .collect();
+        if let (4, Some(p)) = (live.len(), trigger_rect(&lane.rt, i)) {
+            for k in 0..4 {
+                trigger_max = trigger_max.max((live[k] - p[k]).abs());
             }
-            _ => (x, y),
         }
-    };
-
+    }
     trace::enable();
     // Frame phase: the virtual 60 Hz frames land on the recording's rAF times (mod one frame), so the per-frame
     // browser models (fling updates, snap starts) see the same input-to-frame offsets as ramka.dev did.
@@ -248,7 +234,7 @@ pub fn replay(rec: &Value) -> Vec<String> {
         "lane": "headless",
         "id": rec["id"],
         "dt_ms": DT * 1000.0,
-        "remap": shift.map(|(i, live, port)| serde_json::json!({"trigger": i, "live": live, "port": port})),
+        "geometry": {"live_scroll": live_scroll, "port_scroll": port_scroll, "trigger_max_px": trigger_max},
     });
     let mut out = Vec::new();
     while lane.clock - t0 <= duration + 1e-9 {
@@ -268,7 +254,6 @@ pub fn replay(rec: &Value) -> Vec<String> {
         {
             let st = &steps[next];
             next += 1;
-            let mounted = lane.rt.state.lb.view().mounted;
             let at = lane.clock;
             // The step's own time (Rune's headless input carries no arrival time; the scroller's velocity and
             // fling origin need the real event times, not the frame they are delivered in).
@@ -276,7 +261,7 @@ pub fn replay(rec: &Value) -> Vec<String> {
                 t0 * 1000.0 + st["t"].as_f64().unwrap_or(0.0),
             ));
             if let Some(tch) = st.get("touch") {
-                let (mut x, mut y) = map_xy(f(tch, "x"), f(tch, "y"), mounted);
+                let (mut x, mut y) = (f(tch, "x"), f(tch, "y"));
                 let id = tch["id"].as_u64().unwrap_or(1);
                 let phase = match tch["phase"].as_str() {
                     Some("start") => TouchPhase::Started,
@@ -296,7 +281,7 @@ pub fn replay(rec: &Value) -> Vec<String> {
                 }
                 lane.rt.touch(id, phase, x, y, at);
             } else if let Some(m) = st.get("mouse") {
-                let (x, y) = map_xy(f(m, "x"), f(m, "y"), mounted);
+                let (x, y) = (f(m, "x"), f(m, "y"));
                 match m["phase"].as_str() {
                     Some("down") => lane.rt.pointer_down(x, y),
                     Some("up") => lane.rt.pointer_up(x, y),
@@ -441,7 +426,18 @@ fn open(lane: &mut Lane, i: usize, touch: bool) {
             .lb
             .measurements()
             .map_or(0.0, |m| m.page_scroll.y);
-        let target = (scroll + r[1] + r[3] / 2.0 - vh / 2.0).max(0.0);
+        // Playwright's `scrollIntoViewIfNeeded` (CDP `DOM.scrollIntoViewIfNeeded`, Blink `CenterIfNeeded`): a
+        // hidden tile is centred, a partly visible one goes to the nearest edge; Chrome keeps the document
+        // scroll offset in whole CSS px (`run-rune-web.mjs` `scrollIntoViewTarget`).
+        let (top, bottom) = (r[1], r[1] + r[3]);
+        let d = if bottom <= 0.0 || top >= vh {
+            top + r[3] / 2.0 - vh / 2.0
+        } else if top < 0.0 {
+            top
+        } else {
+            bottom - vh
+        };
+        let target = (scroll + d).max(0.0).round();
         lane.rt.update(move |_, tx| {
             tx.scroll_to_instant(keys::page(), 0.0, target as f32);
         });

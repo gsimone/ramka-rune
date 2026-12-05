@@ -408,8 +408,27 @@ impl H {
         panic!("zoom transform never settled within 5000 ms");
     }
 
-    /// Click the centre of the element keyed `key` (mouse: move, down, up in one frame).
+    /// Playwright's actionability scroll (`scrollIntoViewIfNeeded`, centre alignment): a page element not
+    /// fully inside the viewport is scrolled to the viewport's centre (instant, clamped by the page).
+    pub fn scroll_into_view(&mut self, key: &str) {
+        let Some(r) = self.rect_opt(key) else { return };
+        let (_, vh) = self.viewport();
+        if r[1] >= 0.0 && r[1] + r[3] <= vh {
+            return;
+        }
+        let Some(scroll) = self.rt.state.lb.measurements().map(|m| m.page_scroll.y) else {
+            return;
+        };
+        let target = (scroll as f32 + r[1] + r[3] / 2.0 - vh / 2.0).max(0.0);
+        self.rt
+            .update(move |_, tx| tx.scroll_to_instant(ramka::keys::page(), 0.0, target));
+        self.frame();
+    }
+
+    /// Click the centre of the element keyed `key` (mouse: move, down, up in one frame), scrolled into view
+    /// first like Playwright's `click`.
     pub fn click(&mut self, key: &str) {
+        self.scroll_into_view(key);
         let at = self.centre_of(key);
         self.click_at(at[0], at[1]);
     }
@@ -424,6 +443,7 @@ impl H {
 
     /// Double-click the centre of `key` (two clicks a frame apart, inside Rune's 500 ms interval).
     pub fn double_click(&mut self, key: &str) {
+        self.scroll_into_view(key);
         let at = self.centre_of(key);
         self.click_at(at[0], at[1]);
         self.click_at(at[0], at[1]);
@@ -431,6 +451,7 @@ impl H {
 
     /// Tap the centre of the element keyed `key` with a real touch sequence (Playwright `tap`).
     pub fn tap(&mut self, key: &str) {
+        self.scroll_into_view(key);
         let at = self.centre_of(key);
         self.tap_at(at[0], at[1]);
     }

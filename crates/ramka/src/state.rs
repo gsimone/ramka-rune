@@ -974,7 +974,9 @@ impl LightboxState {
         for effect in effects {
             match effect {
                 Effect::ScrollPageTo { x, y } => {
-                    tx.scroll_to_instant(keys::page(), x as f32, y as f32);
+                    // Chrome keeps the document's scroll offset in whole CSS px (no fractional scroll
+                    // offsets): ramka.dev's nearest-edge reveal of a tile 11.25 px below the fold lands on 11.
+                    tx.scroll_to_instant(keys::page(), x.round() as f32, y.round() as f32);
                 }
                 Effect::Focus { target, visible } => {
                     let ring = visible.unwrap_or_else(|| tx.focus_visible());

@@ -112,9 +112,11 @@ open report/index.html                            # per-scenario table + live/po
 - **Headless lane** (`cargo run -p ramka-demo --example replay -- <recording.json> <out.jsonl>`): Rune's in-process
   `Runtime`, virtual 60 Hz clock, inputs delivered at the first frame ≥ their time. CDP `synthesizeScrollGesture`/
   `synthesizePinchGesture` steps have no equivalent there and are skipped (web lane only).
-- **Closed-page remap:** the port's page is the gallery section only (no hero, DEVIATIONS UI-600), so a click/tap on a
-  tile while the lightbox is closed is remapped onto the port's rect of the same tile; morph flights are then compared
-  in endpoint-normalised form (progress between each side's own first/last flight rect × the live travel).
+- **Page geometry:** the port's page has ramka.dev's layout around the gallery (header, hero, the sections below;
+  `demo/src/landing.rs`), so steps are replayed at their recorded coordinates; `scroll_page` scrolls the port's page
+  and `open` scrolls like Playwright's `scrollIntoViewIfNeeded` (hidden → centred, partly visible → nearest edge,
+  whole CSS px). Each run's header carries `geometry` (page scroll and every tile rect at the start against the
+  recording's `pre`); a run more than 0.5 px off fails the gate. Morph flights are compared raw, endpoints included.
 - **Morph alignment:** when both sides fly, continuous channels are aligned on the first flight frame and the input →
   first morph frame latency is reported separately (`morph start Δ`).
 - **Metrics:** per channel `max`/`rms` of |port − live| at the live frame times (port linearly interpolated), and

@@ -55,7 +55,28 @@ fn key(rt: &mut Runtime<DemoApp>, k: Key) {
     rt.frame(DT);
 }
 
+/// Playwright's actionability scroll: centre an off-screen tile in the viewport (instant).
+fn scroll_into_view(rt: &mut Runtime<DemoApp>, tile: u64) {
+    let key = keys::trigger(TriggerId(tile));
+    let Some((r, _)) = rt.presented(&key) else {
+        return;
+    };
+    let vh = rt
+        .state
+        .lb
+        .measurements()
+        .map_or(720.0, |m| m.viewport.height) as f32;
+    if r[1] >= 0.0 && r[1] + r[3] <= vh {
+        return;
+    }
+    let scroll = rt.state.lb.measurements().map_or(0.0, |m| m.page_scroll.y) as f32;
+    let target = (scroll + r[1] + r[3] / 2.0 - vh / 2.0).max(0.0);
+    rt.update(move |_, tx| tx.scroll_to_instant(keys::page(), 0.0, target));
+    rt.frame(DT);
+}
+
 fn open(rt: &mut Runtime<DemoApp>, tile: u64) {
+    scroll_into_view(rt, tile);
     let (x, y) = rt
         .find(&keys::trigger(TriggerId(tile)))
         .expect("tile on screen");
@@ -74,6 +95,7 @@ fn zoom(rt: &Runtime<DemoApp>, i: usize) -> f64 {
 #[test]
 fn ui_630_click_tile_opens_with_the_spec_geometry_1280() {
     let mut rt = rt(1280.0, 720.0);
+    scroll_into_view(&mut rt, 0);
     let (x, y) = rt.find(&keys::trigger(TriggerId(0))).unwrap();
     click(&mut rt, x, y);
     // The morph runs: a flight exists mid-open and the tile is hidden under it.

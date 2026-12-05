@@ -9,6 +9,7 @@ pub mod app;
 pub mod fixtures;
 pub mod gallery;
 pub mod icons;
+pub mod landing;
 pub mod page;
 pub mod photos;
 pub mod theme;
