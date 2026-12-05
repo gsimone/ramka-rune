@@ -57,7 +57,9 @@ impl CubicBezier {
 pub const EASE: CubicBezier = CubicBezier::new(0.25, 0.1, 0.25, 1.0);
 /// CSS `ease-in-out` = `cubic-bezier(0.42, 0, 0.58, 1)` (also `DISCRETE_ZOOM_EASE`, Chromium smooth scroll).
 pub const EASE_IN_OUT: CubicBezier = CubicBezier::new(0.42, 0.0, 0.58, 1.0);
-/// Tailwind `ease-out` = `cubic-bezier(0, 0, 0.2, 1)`.
+/// CSS `ease-out` keyword = `cubic-bezier(0, 0, 0.58, 1)` (the demo strip's `transition: opacity 200ms ease-out`).
+pub const CSS_EASE_OUT: CubicBezier = CubicBezier::new(0.0, 0.0, 0.58, 1.0);
+/// Tailwind's `--ease-out` token (the `ease-out` utility class) = `cubic-bezier(0, 0, 0.2, 1)`; not the CSS keyword.
 pub const EASE_OUT: CubicBezier = CubicBezier::new(0.0, 0.0, 0.2, 1.0);
 /// Root snapshot fade / demo Content & Backdrop fade `cubic-bezier(0.16, 1, 0.3, 1)` (MOR-001, UI-607/608).
 pub const ROOT_FADE: CubicBezier = CubicBezier::new(0.16, 1.0, 0.3, 1.0);

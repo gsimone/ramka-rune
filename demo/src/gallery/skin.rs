@@ -51,9 +51,12 @@
 //! # Strip fade (UI-620)
 //!
 //! `.lightbox-demo-thumbnail-strip:not([data-positioned]) { opacity: 0 }` (no transition) and
-//! `[data-positioned] { opacity: 1; transition: opacity 200ms ease-out }`. A strip inserted already
-//! positioned therefore paints at 1 on its first frame (client-side opens); only a later `positioned`
-//! flip (SSR hydration) fades in over 200 ms `ease-out`.
+//! `[data-positioned] { opacity: 1; transition: opacity 200ms ease-out }`. The strip's layout effect
+//! measures the thumbs (`refresh` → `measureThumbs`, a forced style + layout while the attribute is still
+//! absent: opacity 0) and only then sets `positioned`, so the re-render before paint transitions 0 → 1:
+//! every inserted strip fades in over 200 ms `ease-out`, starting with the frame that first shows it, in
+//! the same style recalc as the dock's `@starting-style` fade. ramka.dev: the strip's chain opacity is
+//! `ease(p) · ease-out(p)` frame for frame (MOR-open-click-0, MOR-open-tap-narrow, UI-710-layout-toggle).
 //!
 //! # Layout toggle (UI-616, UI-710)
 //!
@@ -67,7 +70,7 @@
 
 use ramka::LightboxState;
 use ramka::core::css::{SkinTransitions, Transition, TransitionSpec, VisibilityTransition};
-use ramka::core::easing::{EASE, EASE_OUT, ROOT_FADE};
+use ramka::core::easing::{CSS_EASE_OUT, EASE, ROOT_FADE};
 use ramka::core::js::{clamp, js_max};
 use ramka::core::{Easing, Ms, ViewState};
 use rune::Tx;
@@ -512,16 +515,18 @@ impl Skin {
                 ghost,
             })
         };
-        // The remounted dock and strip fade in again (UI-620/701; the demo CSS has no reduced-motion override).
+        // The remounted dock and strip fade in again, in the same style recalc (UI-620/701; the demo CSS has
+        // no reduced-motion override).
         self.dock_mount = Transition::mount(1.0, &chrome_mount(), now_ms);
-        self.strip = Transition::new(0.0);
+        self.strip = Transition::mount(self.strip.target(), &strip_mount(), now_ms);
         if self.crossfade.is_some() {
             tx.wake_after(std::time::Duration::ZERO);
         }
     }
 
     /// UI-701: the first painted frame after mount starts at opacity 0 (the `@starting-style` rule) and
-    /// transitions to the resting target; the strip paints at its first value with no fade.
+    /// transitions to the resting target; a positioned strip fades in from its measured unpositioned style
+    /// (UI-620).
     fn insert(&mut self, now: Ms, view: &ViewState) {
         self.read_progress(view);
         let targets = chrome_targets(view);
@@ -532,8 +537,12 @@ impl Skin {
         // value with no transition (unlike opacity, UI-701).
         self.top_visibility = VisibilityTransition::new(targets.top != 0.0);
         self.bottom_visibility = VisibilityTransition::new(targets.bottom != 0.0);
-        // UI-620: an already-positioned strip paints at 1 on its first frame (client-side opens).
-        self.strip = Transition::new(if view.strip.positioned { 1.0 } else { 0.0 });
+        // UI-620: `positioned` lands after the layout effect's measure styled the strip unpositioned.
+        self.strip = Transition::mount(
+            if view.strip.positioned { 1.0 } else { 0.0 },
+            &strip_mount(),
+            now,
+        );
         self.neighbour = Transition::new(1.0 - NEIGHBOUR_OPACITY_FACTOR * self.pull_progress);
         self.crossfade = None;
     }
@@ -739,9 +748,17 @@ fn visibility_step(delay_ms: f64) -> TransitionSpec {
 fn strip_fade() -> TransitionSpec {
     TransitionSpec {
         duration_ms: STRIP_FADE_MS,
-        easing: Easing::Bezier(EASE_OUT),
+        easing: Easing::Bezier(CSS_EASE_OUT),
         delay_ms: 0.0,
         starting_style: None,
+    }
+}
+
+/// UI-620: the strip's fade from the unpositioned style its layout effect measured (opacity 0).
+fn strip_mount() -> TransitionSpec {
+    TransitionSpec {
+        starting_style: Some(0.0),
+        ..strip_fade()
     }
 }
 
@@ -1081,7 +1098,7 @@ mod tests {
         view.content.pulling = false;
         view.content.zoom_progress = Some(0.0);
         view.content.pull_progress = Some(0.0);
-        view.content.pull_snap = Some((300.0, Easing::Bezier(EASE_OUT)));
+        view.content.pull_snap = Some((300.0, Easing::Bezier(ramka::core::easing::EASE_OUT)));
         poll(&mut skin, 300.0, &view);
         poll(&mut skin, 450.0, &view);
         assert!(approx(
@@ -1115,7 +1132,7 @@ mod tests {
     }
 
     /// UI-620: the strip fades in over 200 ms `ease-out` when `positioned` arrives, snaps to 0 when it is
-    /// removed, and paints at 1 on the first frame when it was positioned before mounting.
+    /// removed, and fades in from 0 when it was positioned in the mounting commit.
     #[test]
     fn ui_620_strip_fades_in_only_when_positioned_later() {
         let mut skin = home_skin();
@@ -1126,7 +1143,7 @@ mod tests {
         view.strip.positioned = true;
         poll(&mut skin, 300.0, &view);
         poll(&mut skin, 400.0, &view);
-        assert!(approx(skin.strip_opacity(), 0.839_244_889_220_287_5));
+        assert!(approx(skin.strip_opacity(), CSS_EASE_OUT.eval(0.5)));
         poll(&mut skin, 500.0, &view);
         assert_eq!(skin.strip_opacity(), 1.0);
 
@@ -1138,7 +1155,15 @@ mod tests {
         let mut positioned = mounted();
         positioned.strip.positioned = true;
         poll(&mut fresh, 0.0, &positioned);
-        assert_eq!(fresh.strip_opacity(), 1.0, "first client frame is opaque");
+        assert_eq!(
+            fresh.strip_opacity(),
+            0.0,
+            "first client frame: the measured unpositioned style"
+        );
+        poll(&mut fresh, 100.0, &positioned);
+        assert!(approx(fresh.strip_opacity(), CSS_EASE_OUT.eval(0.5)));
+        poll(&mut fresh, 200.0, &positioned);
+        assert_eq!(fresh.strip_opacity(), 1.0);
     }
 
     /// UI-616/710, AT-H11: the toggle flips and persists the layout and presents a 250 ms `ease` crossfade
