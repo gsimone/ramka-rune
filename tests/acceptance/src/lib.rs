@@ -216,6 +216,8 @@ impl H {
         rt.check_live_only(false);
         // The suites check the reference's open timing, not ramka.dev's main-thread stall (L-COMPARE covers it).
         rt.state.lb.set_open_start_frames(1, 1);
+        rt.state.lb.set_touch_double_tap_delay_frames(0);
+        rt.state.lb.set_pull_touch_cadence(false);
         rt.frame(0.0);
         rt.frame(0.0);
         let last_phase = rt.state.lb.view().morph.phase;

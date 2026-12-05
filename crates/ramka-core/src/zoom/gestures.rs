@@ -77,6 +77,9 @@ pub struct GestureCtx {
     pub wheel_sensitivity: f64,
     /// Platform delivers Safari GestureEvents (WebKit profile).
     pub has_gesture_events: bool,
+    /// Frames a touch double tap's zoom waits after the frame its touchend reaches (0: at once, the reference's
+    /// timing; the binding emulates ramka.dev's 2, see `ZoomGestures::delayed_double_tap`).
+    pub touch_double_tap_delay_frames: u64,
     pub deps: ZoomSessionDeps,
 }
 
@@ -134,6 +137,14 @@ pub struct ZoomGestures {
     tap_start_pos: Option<Point>,
     pending_double_tap: bool,
     double_tap_focal: Option<Point>,
+    /// A touch double tap's zoom waiting for ramka.dev's main thread: `(job, core frame of the touchend)`.
+    /// Its touchend is handled after the frame's rAF and the React render it causes makes the next frame long
+    /// (probes `GES-V8-double-tap-pixel`: touchend handled 15–18 ms late, the next frame 22 ms long), so the
+    /// zoom animation starts two frames after the frame the touchend reaches (p = 0 there) when the host
+    /// emulates it (`GestureCtx::touch_double_tap_delay_frames`).
+    delayed_double_tap: Option<(Deferred, u64)>,
+    /// The last core frame number seen (`on_frame`).
+    frame_no: u64,
     pinch_state: Option<PinchState>,
     /// `data-zooming` present on Content (GES-600).
     zooming: bool,
@@ -175,6 +186,8 @@ impl ZoomGestures {
             tap_start_pos: None,
             pending_double_tap: false,
             double_tap_focal: None,
+            delayed_double_tap: None,
+            frame_no: 0,
             pinch_state: None,
             zooming: false,
             zooming_clears: Vec::new(),
@@ -638,10 +651,13 @@ impl ZoomGestures {
                 let zoom = s.get_zoom();
                 let target_zoom =
                     double_tap_target_zoom(zoom, c.deps.min_zoom, c.deps.max_zoom, c.zoom_step);
-                if let Some(job) = s.when_zoom_animation_settled(Deferred::DoubleTap {
+                let job = Deferred::DoubleTap {
                     target: target_zoom,
                     focal,
-                }) {
+                };
+                if ev.kind == PointerKind::Touch && c.touch_double_tap_delay_frames > 0 {
+                    self.delayed_double_tap = Some((job, self.frame_no));
+                } else if let Some(job) = s.when_zoom_animation_settled(job) {
                     self.run_deferred(job, s, c);
                 }
                 return;
@@ -940,6 +956,15 @@ impl ZoomGestures {
     /// Timers (350 ms `zooming` clear, 120 ms wheel-pinch end) at the frame time. GES-600, GES-631.
     pub fn on_frame(&mut self, fc: FrameClock, s: &mut ZoomSession, c: &GestureCtx) {
         self.now = fc.now;
+        self.frame_no = fc.frame;
+        if self
+            .delayed_double_tap
+            .is_some_and(|(_, f)| fc.frame >= f + c.touch_double_tap_delay_frames)
+            && let Some((job, _)) = self.delayed_double_tap.take()
+            && let Some(job) = s.when_zoom_animation_settled(job)
+        {
+            self.run_deferred(job, s, c);
+        }
         self.fire_timers(fc.now, s, c);
     }
 

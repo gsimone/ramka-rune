@@ -44,7 +44,7 @@ use crate::arbiter::{Arbiter, ArbiterHost, WrapperRect, hit_target};
 use crate::css::{SkinTransitions, Transition, TransitionSpec};
 use crate::input::{
     Action, Activation, Consumed, FocusTarget, HandleCall, HitTarget, Input, Key, KeyInput,
-    MagnifyInput, PointerInput, ScrollPhase, TouchInput, WheelInput,
+    MagnifyInput, PointerInput, PointerPhase, ScrollPhase, TouchInput, TouchPhase, WheelInput,
 };
 use crate::input_guard::WheelVerdict;
 use crate::keyboard::{
@@ -166,6 +166,8 @@ struct Core {
     /// ramka.dev: the zoom animation is at p = 0 in the first frame after the activation, `disabled` in the next,
     /// the focus fix-up one later).
     controls_hold: Option<(u64, bool, bool)>,
+    /// `GestureCtx::touch_double_tap_delay_frames` (0 unless the host emulates ramka.dev's main thread).
+    touch_double_tap_delay_frames: u64,
     items: Vec<ItemSpec>,
     triggers: Vec<TriggerSpec>,
     /// Measurements as the binding sent them.
@@ -204,6 +206,33 @@ struct StructuralKey {
 pub struct LightboxCore {
     arbiter: Arbiter,
     core: Core,
+    js_touch: JsTouchDispatch,
+}
+
+/// ramka.dev's touch dispatch during a pull (emulated when the host enables it): ramka's blocking touch
+/// listeners make Chrome hand the page its next touch input only after the previous one was handled, so a
+/// stream reaches it in pairs every other frame. Every recorded pull (UI-700-pull-release-100/-reverse-midflight,
+/// GES-V6-pull-90/-110-narrow/-flick-30-narrow) updates the item in the first three frames that show the pull,
+/// then in every other frame while the finger moves; a release right behind a move waits for the next such
+/// frame (UI-700-pull-release-100), one after a still finger shows at once (GES-V6-pull-90). Touch input that
+/// would show in the frame right after a dispatch is held and applied at the start of the next frame (moves
+/// with their own times; a lift at its dispatch time: the snap-back starts there).
+#[derive(Clone, Debug, Default)]
+struct JsTouchDispatch {
+    enabled: bool,
+    /// Core frame number of the first frame that showed the pull.
+    engaged: Option<u64>,
+    /// The frame the last dispatched touch input showed in.
+    last: Option<u64>,
+    held: Vec<Input>,
+}
+
+fn is_touch_input(ev: &Input) -> bool {
+    match ev {
+        Input::Touch(_) => true,
+        Input::Pointer(p) => p.kind == crate::types::PointerKind::Touch,
+        _ => false,
+    }
 }
 
 impl LightboxCore {
@@ -232,6 +261,7 @@ impl LightboxCore {
             chrome_zoomed: false,
             chrome_progress: None,
             controls_hold: None,
+            touch_double_tap_delay_frames: 0,
             items: Vec::new(),
             triggers: Vec::new(),
             raw: Measurements::default(),
@@ -249,6 +279,7 @@ impl LightboxCore {
         core.build_view();
         LightboxCore {
             arbiter: Arbiter::new(),
+            js_touch: JsTouchDispatch::default(),
             core,
         }
     }
@@ -313,8 +344,35 @@ impl LightboxCore {
         let wrappers = self.core.wrapper_rects();
         hit_target(&self.core.m, &wrappers, self.core.cfg.has_stage, p)
     }
+    /// Emulate ramka.dev's every-other-frame touch dispatch during a pull ([`JsTouchDispatch`]).
+    pub fn set_pull_touch_cadence(&mut self, on: bool) {
+        self.js_touch.enabled = on;
+    }
+
     /// Fires timers with `due <= t` first (PLAN §3.2 step 1), then dispatches synchronously.
     pub fn input(&mut self, ev: Input, now: Ms) -> Consumed {
+        if self.js_touch.enabled
+            && is_touch_input(&ev)
+            && let Some(e) = self.js_touch.engaged
+        {
+            // The frame this input would first show in.
+            let next = self.core.frame + 1;
+            let in_flight = self.js_touch.last == Some(self.core.frame);
+            if !self.js_touch.held.is_empty() || (next >= e + 3 && in_flight) {
+                self.js_touch.held.push(ev);
+                return Consumed {
+                    prevent_default: true,
+                    stop_propagation: false,
+                };
+            }
+        }
+        if is_touch_input(&ev) {
+            self.js_touch.last = Some(self.core.frame + 1);
+        }
+        self.input_now(ev, now)
+    }
+
+    fn input_now(&mut self, ev: Input, now: Ms) -> Consumed {
         let core = &mut self.core;
         core.advance(now);
         let t = input_time(&ev).unwrap_or(now);
@@ -360,6 +418,10 @@ impl LightboxCore {
     /// keyboard and a touch activation (`Root::set_open_start_frames`).
     pub fn set_open_start_frames(&mut self, mouse: u64, touch: u64) {
         self.core.root.set_open_start_frames(mouse, touch);
+    }
+    /// Emulate ramka.dev's touch double tap: its zoom starts `frames` after the frame its touchend reaches.
+    pub fn set_touch_double_tap_delay_frames(&mut self, frames: u64) {
+        self.core.touch_double_tap_delay_frames = frames;
     }
     /// The pointer of the next trigger activation was a touch (the open morph's start, `Root`).
     pub fn set_activation_touch(&mut self, touch: bool) {
@@ -407,9 +469,43 @@ impl LightboxCore {
         core.build_view();
     }
     pub fn frame(&mut self, now: Ms) -> FrameOut {
+        // Held input is dispatched two frames after the last dispatch showed (one frame skipped).
+        if !self.js_touch.held.is_empty()
+            && self
+                .js_touch
+                .last
+                .is_none_or(|l| self.core.frame + 1 >= l + 2)
+        {
+            self.js_touch.last = Some(self.core.frame + 1);
+            for mut ev in std::mem::take(&mut self.js_touch.held) {
+                match &mut ev {
+                    Input::Pointer(p)
+                        if matches!(p.phase, PointerPhase::Up | PointerPhase::Cancel) =>
+                    {
+                        p.t = p.t.max(now);
+                    }
+                    Input::Touch(t) if matches!(t.phase, TouchPhase::End | TouchPhase::Cancel) => {
+                        t.t = t.t.max(now);
+                    }
+                    _ => {}
+                }
+                self.input_now(ev, now);
+            }
+        }
         let core = &mut self.core;
         core.advance(now);
-        let out = core.frame(now);
+        let mut out = core.frame(now);
+        if self.js_touch.enabled {
+            if core.pull.view().pulling {
+                // The pull engages in this frame's input; its first visible frame is the next one.
+                self.js_touch.engaged.get_or_insert(core.frame + 1);
+            } else if self.js_touch.held.is_empty() {
+                self.js_touch.engaged = None;
+            }
+            if !self.js_touch.held.is_empty() {
+                out.animating = true;
+            }
+        }
         if !core.root.view().mounted {
             self.arbiter.reset();
         }
@@ -608,6 +704,7 @@ impl Core {
             scroll_to_zoom: props.scroll_to_zoom,
             wheel_sensitivity: props.wheel_sensitivity,
             has_gesture_events: self.env.has_gesture_events,
+            touch_double_tap_delay_frames: self.touch_double_tap_delay_frames,
             deps: engine.deps(),
         })
     }

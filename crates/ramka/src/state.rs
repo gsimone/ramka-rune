@@ -123,6 +123,10 @@ impl LightboxState {
         // its modal first animated frame is 3 frames after the capture for a click, 2 for a tap (DEVIATIONS
         // "L-COMPARE latency (open morph)").
         core.set_open_start_frames(3, 2);
+        // ramka.dev's touch double tap: touchend handled after the frame's rAF, then a long frame (DEVIATIONS
+        // FID-pan-coast-pixel / GES-V8-double-tap-pixel).
+        core.set_touch_double_tap_delay_frames(2);
+        core.set_pull_touch_cadence(true);
         let mut s = LightboxState {
             cfg,
             core: Some(core),
@@ -519,6 +523,20 @@ impl LightboxState {
     pub fn set_open_start_frames(&mut self, mouse: u64, touch: u64) {
         if let Some(core) = self.core.as_mut() {
             core.set_open_start_frames(mouse, touch);
+        }
+    }
+
+    /// ramka.dev's every-other-frame touch dispatch during a pull (default on; off: the reference's timing).
+    pub fn set_pull_touch_cadence(&mut self, on: bool) {
+        if let Some(core) = self.core.as_mut() {
+            core.set_pull_touch_cadence(on);
+        }
+    }
+
+    /// Frames a touch double tap's zoom waits (default 2: ramka.dev; 0: the reference's timing).
+    pub fn set_touch_double_tap_delay_frames(&mut self, frames: u64) {
+        if let Some(core) = self.core.as_mut() {
+            core.set_touch_double_tap_delay_frames(frames);
         }
     }
 

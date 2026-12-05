@@ -102,6 +102,7 @@ impl Rig {
                 scroll_to_zoom: false,
                 wheel_sensitivity: 100.0,
                 has_gesture_events: false,
+                touch_double_tap_delay_frames: 0,
                 deps: deps(max_zoom),
             },
             frame: 0,
